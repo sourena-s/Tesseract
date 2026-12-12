@@ -5868,12 +5868,6 @@
 
     /** How many new papers came, and what brought them (a change you made, or the regular check). */
     function updates() { try { var l = JSON.parse(S.getMeta('feed_updates', '[]')); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
-    function newBanner(n) {
-      var why = updates().filter(function (u) { return u.added > 0; }).slice(-4).reverse();
-      return h('div.new-banner', { role: 'status' },
-        h('span.new-banner-count', plural(n, 'new paper') + ' on top'),
-        why.length ? h('span.new-banner-why', why.map(function (u) { return '+' + u.added + ' ' + u.reason; }).join(' \u00b7 ')) : null);
-    }
 
     function removeItem(x) {
       if (x.feed) { S.setFeedState(x.ref._item.key, 2); (x.pairKeys || []).forEach(function (k) { S.setFeedState(k, 2); }); render(); D.toast('Removed from your Public library'); return; }
@@ -6002,7 +5996,7 @@
       var done = list.filter(function (x) { return x.copied && !copiedNow[keyOf(x)]; });
       if (done.length) list = list.filter(function (x) { return !(x.copied && !copiedNow[keyOf(x)]); });
       var fresh = list.filter(function (x) { return x.fresh; }).length;
-      if (fresh && !feedQuery) body.appendChild(newBanner(fresh));
+      // no banner for the new papers: they are shown together, as New, already
       if (boxView && !feedQuery) {
         // folded filters, boxes on: the papers in coloured boxes by the filter page shown, as in the Personal library
         lastShownAll = true;
@@ -7609,6 +7603,16 @@
   }
 
   /** Keywords and Concepts: in host (the Search logic subtab), else as a screen of its own. */
+  // ---- suggestions you cleared (kept on this phone): { signature: when }
+  function dismissed() { try { var o = JSON.parse(S.getMeta('organise_cleared', '{}')); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function saveDismissed(o) { S.setMeta('organise_cleared', JSON.stringify(o)); }
+  /** What a suggestion does, the same each time it is worked out (its kind, its keywords, its papers). */
+  function sigOf(p) {
+    function f(x) { return (Array.isArray(x) ? x : x == null ? [] : [x]).map(function (t) { return U.fold(String(t)); }).sort().join('+'); }
+    return [p.kind, f(p.from), f(p.tag), f(p.shelf), f(p.name), f(p.into || p.to), f(p.ids)].join('|');
+  }
+  function refreshOrganise() { if (roots.library && roots.library.refresh) roots.library.refresh(); }
+
   // ---- the keywords file (Export / Import in the Keywords subtab)
   var pendingVocab = null;
   function vocabNow(withPapers) {
@@ -7842,15 +7846,32 @@
         if (!v) { input.focus(); return; }
         var known = Array.prototype.map.call(rows.querySelectorAll('.concept-drop-word'), function (x) { return x.textContent; });
         var twin = known.filter(function (x) { return sameName(x, v); })[0];
-        if (twin) {   // in the list already: ticked
+        // ticked, and placed just after the last ticked keyword (not at the bottom of the list)
+        var r;
+        if (twin) {   // in the list already
           if (!has(twin)) picked.push(twin);
-          Array.prototype.forEach.call(rows.querySelectorAll('.concept-drop-row'), function (r) { if (r.querySelector('.concept-drop-word').textContent === twin) r.querySelector('input').checked = true; });
-        } else { picked.push(v); rows.appendChild(row(v, true)); }
-        input.value = ''; label(); input.focus();
+          r = Array.prototype.filter.call(rows.querySelectorAll('.concept-drop-row'), function (x) { return x.querySelector('.concept-drop-word').textContent === twin; })[0];
+          if (r) r.querySelector('input').checked = true;
+        } else { picked.push(v); r = row(v, true); }
+        if (r) {
+          var ticked = Array.prototype.filter.call(rows.querySelectorAll('.concept-drop-row'), function (x) { return x !== r && x.querySelector('input').checked; });
+          var last = ticked[ticked.length - 1];
+          rows.insertBefore(r, last ? last.nextSibling : rows.firstChild);
+        }
+        input.value = ''; filterRows(); label(); input.focus();
       }
+      // typing: the ticked keywords stay; of the others, only those matching what is typed (with each key)
+      function filterRows() {
+        var q = U.fold(input.value.trim());
+        Array.prototype.forEach.call(rows.querySelectorAll('.concept-drop-row'), function (x) {
+          var show = !q || x.querySelector('input').checked || U.fold(x.querySelector('.concept-drop-word').textContent).indexOf(q) >= 0;
+          x.hidden = !show;
+        });
+      }
+      input.addEventListener('input', filterRows);
       ok.addEventListener('click', guard(addTyped));
-      no.addEventListener('click', function () { input.value = ''; input.blur(); });
-      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); guard(addTyped)(); } else if (e.key === 'Escape') { input.value = ''; input.blur(); } });
+      no.addEventListener('click', function () { input.value = ''; filterRows(); input.blur(); });
+      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); guard(addTyped)(); } else if (e.key === 'Escape') { input.value = ''; filterRows(); input.blur(); } });
       input.addEventListener('focus', function () { keepAboveKeyboard(input); });
       save.addEventListener('click', guard(function () {
         if (!picked.length) { D.toast('Tick at least one keyword'); return; }
@@ -7907,6 +7928,18 @@
       items.forEach(function (it) { it.on = !all; it.check.checked = !all; if (it.chip) it.refresh(); else it.card.classList.toggle('is-off', all); });
       count();
     }) }, 'Untick all');
+    // Clear: the changes shown go; the app's own suggestions (worked out from your keywords each time, not kept anywhere)
+    // stay away until your keywords change them
+    var clearBtn = h('button.btn.btn-quiet.btn-small.org-clear', { type: 'button', onclick: guard(function () {
+      var gone = dismissed();
+      items.forEach(function (it) { if (it.p.local) gone[sigOf(it.p)] = Date.now(); });
+      saveDismissed(gone);
+      items = [];
+      D.clear(list);
+      drawChanges();
+      emptyNote();
+      count();
+    }) }, 'Clear');
     var apply = h('button.btn.btn-primary.btn-block', { type: 'button', onclick: guard(confirmRun) });
     // the tools first (Add, Delete, Merge, Rename, UK / US, the wand), then the AI models (in the subtab; a screen of its
     // own has them in its top bar), then the keywords, the Concepts and the changes to apply
@@ -7915,7 +7948,7 @@
       host ? h('button.btn.btn-quiet.btn-small.org-ai-models', { type: 'button', onclick: guard(openTagSetup) }, icon('sparkle', 16), 'Setup AI models') : null,
       h('h2.form-section', 'Your keywords'), cloud, aiRow,
       h('h2.form-section', 'Concepts'), conceptBox,
-      h('h2.form-section.org-changes-head', 'Changes', tickAll), fromFile, list);
+      h('h2.form-section.org-changes-head', 'Changes', tickAll, clearBtn), fromFile, list);
     function count() {
       drawFromFile();
       var n = items.filter(function (it) { return it.on; }).length;
@@ -7989,10 +8022,7 @@
           if (!sel.length && selC.length) drawConcepts();
         });
         cloud.appendChild(chip);
-        // its aliases: +2 beside it; tapped, they open in a row under it
-        var al = S.aliasesOf(t);
-        if (al.length) cloud.appendChild(h('button.org-alias-count', { type: 'button', 'aria-label': 'Aliases of ' + t, 'aria-expanded': sameName(openAlias || '', t) ? 'true' : 'false',
-          style: '--c:' + labelColour(t), onclick: guard(function () { openAlias = sameName(openAlias || '', t) ? null : t; drawCloud(); }) }, '+' + al.length));
+        // its aliases open in a row under it (choose the keyword, then Aliases)
         if (openAlias && U.fold(openAlias) === U.fold(t)) cloud.appendChild(aliasRow(t));
       });
       // a new keyword: typed in place, at the end of the keywords (the tick or Enter keeps it, the cross or Esc leaves it)
@@ -8315,10 +8345,16 @@
     function add(p) {
       return addChip(p);
     }
-    var local = G.propose(refs);
+    // the app's own suggestions: worked out from your keywords and papers each time (spellings, keywords on the same
+    // papers, untidy names, papers without keywords); none that you cleared
+    var gone0 = dismissed(), hiddenN = 0;
+    var local = G.propose(refs).filter(function (p) { p.local = true; if (gone0[sigOf(p)]) { hiddenN++; return false; } return true; });
     local.forEach(add);
     function emptyNote() {
-      if (!items.length && !list.querySelector('.org-empty')) list.appendChild(h('p.org-empty', 'No changes yet. Your keywords look tidy: no spellings to merge and nothing for the papers without keywords.'));
+      if (items.length || list.querySelector('.org-empty')) return;
+      var gone = Object.keys(dismissed()).length;
+      list.appendChild(h('p.org-empty', gone ? 'No changes. Suggestions you cleared stay away until your keywords change. ' : 'No changes yet. Your keywords look tidy: no spellings to merge and nothing for the papers without keywords.',
+        gone ? h('button.inline-link', { type: 'button', onclick: guard(function () { saveDismissed({}); D.toast('Cleared suggestions come back next time'); refreshOrganise(); }) }, 'Show them again') : null));
     }
     // AI proposals, when a service is set up: small steps, with progress, a running log and a time estimate
     if (T.configured()) {

@@ -743,12 +743,6 @@
 
     /** How many new papers came, and what brought them (a change you made, or the regular check). */
     function updates() { try { var l = JSON.parse(S.getMeta('feed_updates', '[]')); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
-    function newBanner(n) {
-      var why = updates().filter(function (u) { return u.added > 0; }).slice(-4).reverse();
-      return h('div.new-banner', { role: 'status' },
-        h('span.new-banner-count', plural(n, 'new paper') + ' on top'),
-        why.length ? h('span.new-banner-why', why.map(function (u) { return '+' + u.added + ' ' + u.reason; }).join(' \u00b7 ')) : null);
-    }
 
     function removeItem(x) {
       if (x.feed) { S.setFeedState(x.ref._item.key, 2); (x.pairKeys || []).forEach(function (k) { S.setFeedState(k, 2); }); render(); D.toast('Removed from your Public library'); return; }
@@ -877,7 +871,7 @@
       var done = list.filter(function (x) { return x.copied && !copiedNow[keyOf(x)]; });
       if (done.length) list = list.filter(function (x) { return !(x.copied && !copiedNow[keyOf(x)]); });
       var fresh = list.filter(function (x) { return x.fresh; }).length;
-      if (fresh && !feedQuery) body.appendChild(newBanner(fresh));
+      // no banner for the new papers: they are shown together, as New, already
       if (boxView && !feedQuery) {
         // folded filters, boxes on: the papers in coloured boxes by the filter page shown, as in the Personal library
         lastShownAll = true;
