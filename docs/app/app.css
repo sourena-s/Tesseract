@@ -2512,3 +2512,4 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .org-from-file { margin: 0 0 8px; }
 .org-replace { color: var(--danger); border: 1px solid var(--danger); background: transparent; }
 .org-replace.is-on { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.concept-drop-row[hidden] { display: none; }

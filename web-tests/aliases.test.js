@@ -41,9 +41,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(st.tags.join('|') === 'Alzheimer\u2019s disease:4|Tau:1', 'every paper carries the main name: ' + st.tags.join(', '));
   ok(st.al.sort().join('|') === 'AD|Alzheimer', 'the others kept as its aliases: ' + st.al);
   ok(st.cs.join('|') === 'Alzheimer\u2019s disease', 'the Concept has the main name: ' + st.cs);
-  // +2 beside it; tapped: the aliases in a row, to forget one or add one
-  ok(/^\+2$/.test((await page.textContent('.view-library .org-alias-count')) || ''), '+2 beside the keyword');
-  await page.click('.view-library .org-alias-count'); await wait(200);
+  // chosen, then Aliases: the aliases in a row, to forget one or add one
+  ok(!(await page.$('.view-library .org-alias-count')), 'no alias count beside the keyword');
+  await kw('Alzheimer\u2019s disease').dispatchEvent('contextmenu'); await wait(150);
+  await page.click('.org-sel-tool.is-alias'); await wait(250);
   ok(/AD/.test(await page.textContent('.org-alias-row')) && /Alzheimer/.test(await page.textContent('.org-alias-row')), 'its aliases in a row under it');
   await page.locator('.org-alias-row .org-alias', { hasText: 'Alzheimer' }).locator('.org-alias-x').click(); await wait(200);
   ok(await page.evaluate(() => TESS.store.aliasesOf('Alzheimer\u2019s disease').join('|')) === 'AD', 'one forgotten');
