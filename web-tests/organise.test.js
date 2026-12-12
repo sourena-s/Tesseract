@@ -36,8 +36,8 @@ var refs = [
 ];
 var p = strip(O.propose(refs));
 eq(p[0], { kind: 'merge', from: ['Microglia', 'MICROGLIA_'], into: 'Microglia', papers: 3, why: 'The same topic spelled 2 ways' }, 'spellings merged into the most used (case alone is already one shelf)');
-eq(p[1], { kind: 'merge', from: ['tau', 'tauopathy'], into: 'tau', papers: 2, why: 'These keywords are on nearly the same papers' }, 'overlapping shelves');
-eq(p[2], { kind: 'rename', from: 'deep__learning', to: 'deep learning', papers: 1, why: 'A tidier name' }, 'untidy name');
+eq(p.some(function (x) { return x.kind === 'merge' && x.from.indexOf('tauopathy') >= 0; }), false, 'keywords on the same papers are not merged (they go together)');
+eq(p[1], { kind: 'rename', from: 'deep__learning', to: 'deep learning', papers: 1, why: 'A tidier name' }, 'untidy name');
 eq(p.filter(function (s) { return s.kind === 'shelve'; }).map(function (s) { return [s.shelf, s.ids, s.fresh]; }),
   [['tau', [7], false], ['Microglia', [8], false], ['Sleep', [9, 10, 11], true]], 'untagged papers shelved; a keyword three share becomes a new shelf; status tags never used');
 
@@ -61,7 +61,7 @@ eq(strip(ai).map(function (s) { return [s.kind, s.from || s.shelf, s.into || s.t
   [['merge', ['tau', 'tauopathy'], 'tau', false], ['rename', 'deep__learning', 'synapses', false], ['shelve', 'Misc', [12], true], ['shelve', 'tau', [7], false]], 'AI answer checked against the library');
 eq(O.parse('no json here', pr), null, 'not an answer');
 var kept = O.fresh(O.propose(refs), ai);
-eq(kept.map(function (s) { return s.kind + ':' + (s.shelf || s.from); }), ['shelve:Misc'], 'AI proposals the phone already made are dropped');
+eq(kept.map(function (s) { return s.kind + ':' + (s.shelf || s.from); }), ['merge:tau,tauopathy', 'shelve:Misc'], 'AI proposals the phone already made are dropped (the AI\u2019s merge stays: the phone makes none for these)');
 
 // plain lines, as a small model on the phone writes them
 var sp = O.prompt(refs, 3500, { only: 'shelves' });

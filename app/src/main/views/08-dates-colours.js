@@ -354,9 +354,25 @@
    * Opening a paper keeps it where it is on the screen: the box only grows downward. Another open box is closed at once
    * (no animation), and the scroll is corrected by however far that moved this one.
    */
+  // where the finger last left the screen (a tap that closes a paper: its title comes there)
+  var lastUp = null;
+  // (also while it moves: a swipe may end before the finger is lifted)
+  ['pointerup', 'pointermove'].forEach(function (ev) { root.document.addEventListener(ev, function (e) { lastUp = { y: e.clientY, at: Date.now() }; }, { capture: true, passive: true }); });
+  /** A paper just closed (a tap or a swipe): its title where the finger left the screen. */
+  function titleToFinger(card, scroller) {
+    scroller = scroller || (card.closest ? card.closest('.view-body') : null);
+    if (!scroller || !lastUp || Date.now() - lastUp.at > 1000) return false;
+    var title = card.querySelector('.pcard-title') || card;
+    var r = title.getBoundingClientRect();
+    scroller.scrollTop += (r.top + r.height / 2) - lastUp.y;
+    return true;
+  }
   function keepInPlace(card, scroller, change) {
     var before = card.getBoundingClientRect().top;
+    var closing = card.classList.contains('is-open');
     change();
+    // closed by a tap: the paper's title right where the finger left the screen
+    if (closing && !card.classList.contains('is-open') && titleToFinger(card, scroller)) return;
     var after = card.getBoundingClientRect().top;
     if (scroller && after !== before) scroller.scrollTop += after - before;
   }

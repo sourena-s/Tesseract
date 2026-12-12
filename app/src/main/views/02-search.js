@@ -266,14 +266,23 @@
     var words = String(g).split(',').map(function (w) { return w.trim(); }).filter(Boolean);
     var wrap = paren === undefined ? words.length > 1 : paren && words.length > 1;
     var box = h('span.kw-group', wrap ? h('span.kw-brace', '(') : null);
-    words.forEach(function (w, i) {
-      if (i) box.appendChild(h('span.kw-and', 'and'));
+    function term(w) {
       if (w.charAt(0) === '@') {
         var tag = conceptTag(w.slice(1), 'span.kw-chip.kw-concept', concepts);
         if (expand && !tag.classList.contains('is-missing')) expandable(tag, w.slice(1));
-        box.appendChild(tag);
+        return tag;
       }
-      else box.appendChild(h('span.kw-chip', { style: '--c:' + labelColour(w) }, w));
+      return h('span.kw-chip', { style: '--c:' + labelColour(w) }, w);
+    }
+    words.forEach(function (w, i) {
+      if (i) box.appendChild(h('span.kw-and', 'and'));
+      // a part in parentheses: any one of its terms
+      var ts = TESS.logic.orTerms(w);
+      if (ts.length > 1 || ts[0] !== w) {
+        box.appendChild(h('span.kw-brace', '('));
+        ts.forEach(function (t, k) { if (k) box.appendChild(h('span.kw-or', 'or')); box.appendChild(term(t)); });
+        box.appendChild(h('span.kw-brace', ')'));
+      } else box.appendChild(term(w));
     });
     if (wrap) box.appendChild(h('span.kw-brace', ')'));
     return box;
@@ -387,8 +396,6 @@
   function groupEditor(initial, emptyText, onChange) {
     var groups = (initial || []).slice();
     var list = h('div.kw-groups');
-    var input = h('input.input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
-      placeholder: 'e.g. Tau, Microglia', 'aria-label': 'Keywords that must all appear' });
     function draw() {
       D.clear(list);
       if (!groups.length) list.appendChild(h('p.note-line', emptyText || 'No keywords: every new paper comes through.'));
@@ -403,12 +410,13 @@
     // (all): every keyword, or every Concept, as a group of its own, so any one of them lets a paper through (union,
     // not intersection); tapped again, those groups go
     var allKw = S.tagCounts().map(function (t) { return t.tag; });
-    var allCs = S.concepts().map(function (c) { return '@' + c.name; });
+    var cs = S.concepts();
+    var allCs = cs.map(function (c) { return '@' + c.name; });
     function has(w) { return groups.some(function (g) { return U.fold(g) === U.fold(w); }); }
-    function allOn(list) { return list.length > 0 && list.every(has); }
-    function toggleAll(list) {
-      if (allOn(list)) groups = groups.filter(function (g) { return !list.some(function (w) { return U.fold(w) === U.fold(g); }); });
-      else list.forEach(function (w) { if (!has(w)) groups.push(w); });
+    function allOn(l) { return l.length > 0 && l.every(has); }
+    function toggleAll(l) {
+      if (allOn(l)) groups = groups.filter(function (g) { return !l.some(function (w) { return U.fold(w) === U.fold(g); }); });
+      else l.forEach(function (w) { if (!has(w)) groups.push(w); });
       draw();
     }
     // a plain yellow word: All (adds each as a group of its own), then None (takes them away)
@@ -423,34 +431,126 @@
         x[0].setAttribute('aria-label', on ? 'None of them' : 'All of them, any one');
       });
     }
+    /** A line typed with commas (Tau, Glia), as before: added as it is; a Concept by its name becomes @name. */
     function add(text) {
-      // a Concept is written by its name (no @ needed): kept as @name, which the reading logic expands to its keywords
-      var cs0 = S.concepts();
       var g = String(text).split(',').map(function (w) { return w.replace(/\s+/g, ' ').trim(); }).filter(function (w) { return w.length > 1; }).map(function (w) {
         var bare = w.charAt(0) === '@' ? w.slice(1) : w;
-        var c = cs0.filter(function (x) { return U.fold(x.name) === U.fold(bare); })[0];
+        var c = cs.filter(function (x) { return U.fold(x.name) === U.fold(bare); })[0];
         return c ? '@' + c.name : w;
       }).join(', ');
       if (g && !groups.some(function (x) { return U.fold(x) === U.fold(g); })) { groups.push(g); draw(); }
     }
-    function addTyped() { add(input.value); input.value = ''; input.focus(); }
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); guard(addTyped)(); } });
-    // your Concepts, to put into the group being typed: @name stands for any one of its keywords
-    var cs = S.concepts();
-    var kwRow = kwAllBtn ? h('div.chip-wrap.flush.concept-offer', h('span.concept-offer-label', 'Keywords:'), kwAllBtn) : null;
-    var conceptRow = cs.length ? h('div.chip-wrap.flush.concept-offer', h('span.concept-offer-label', 'Concepts:'), csAllBtn, cs.map(function (c) {
-      return h('button.chip.kw-concept-chip', { type: 'button', title: c.words.join(', '), onclick: function () {
-        var t = input.value.trim();
-        input.value = (t && !/,\s*$/.test(t) ? t + ', ' : t) + c.name;
-        input.focus();
-      } }, h('span.concept-n', String((c.words || []).length)), c.name);
-    })) : null;
-    draw();
+
+    // ---- the line being built: chips tapped are joined by "and"; between ( and ) by "or"
+    var parts = [], open = false;
+    var build = h('div.kw-build');
+    function lineNow() {
+      return parts.filter(function (p) { return p.length; }).map(function (p) { return p.length > 1 ? '(' + p.join(' | ') + ')' : p[0]; }).join(', ');
+    }
+    function drawBuild() {
+      D.clear(build);
+      var line = lineNow();
+      var shown = line ? groupNode(line, false) : null;
+      build.appendChild(h('div.kw-build-line', shown || h('span.kw-build-empty', open ? '' : 'Tap keywords and Concepts'),
+        open ? h('span.kw-brace.is-open', parts.length && parts[parts.length - 1].length ? '\u2026)' : '(') : null));
+      openBtn.disabled = open; closeBtn.disabled = !open;
+      backBtn.disabled = !parts.length; addBtn.disabled = !line;
+    }
+    function term(t) {
+      var last = parts[parts.length - 1];
+      if (open && last) { if (!last.some(function (x) { return U.fold(x) === U.fold(t); })) last.push(t); }
+      else if (!parts.some(function (p) { return p.length === 1 && U.fold(p[0]) === U.fold(t); })) parts.push([t]);
+      drawBuild();
+    }
+    var openBtn = h('button.kw-paren', { type: 'button', 'aria-label': 'Open brackets: any one of the next' }, '(');
+    var closeBtn = h('button.kw-paren', { type: 'button', 'aria-label': 'Close brackets' }, ')');
+    var backBtn = D.iconButton('back', 'Take the last one back', null, 'kw-back');
+    var addBtn = h('button.btn.btn-small.btn-primary.kw-build-add', { type: 'button' }, 'Add');
+    openBtn.addEventListener('click', function () { if (open) return; open = true; parts.push([]); drawBuild(); });
+    closeBtn.addEventListener('click', function () { if (!open) return; open = false; if (parts.length && !parts[parts.length - 1].length) parts.pop(); drawBuild(); });
+    backBtn.addEventListener('click', function () {
+      var last = parts[parts.length - 1];
+      if (!last) return;
+      if (last.length) last.pop();
+      if (!last.length) { parts.pop(); if (open) open = false; }
+      drawBuild();
+    });
+    function commit() {
+      var line = lineNow();
+      if (line && !groups.some(function (x) { return U.fold(x) === U.fold(line); })) { groups.push(line); draw(); }
+      parts = []; open = false; drawBuild();
+    }
+    addBtn.addEventListener('click', guard(commit));
+
+    // ---- the chips: as in the Keywords subtab (no editing here); tapped: into the line; held: a Concept's keywords
+    // or a keyword's aliases open under it (tap one of them to put it in the line)
+    var kwCloud = h('div.label-cloud.org-cloud.kw-pick-cloud'), csCloud = h('div.label-cloud.concept-cloud.kw-pick-concepts');
+    var openRow = null;
+    function holdTap(chip, onHold, onTap) {
+      var timer = null, held = false;
+      chip.addEventListener('pointerdown', function () { held = false; timer = root.setTimeout(function () { held = true; onHold(); }, 480); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { chip.addEventListener(ev, function () { if (timer) root.clearTimeout(timer); timer = null; }); });
+      chip.addEventListener('contextmenu', function (e) { e.preventDefault(); if (held) return; if (timer) root.clearTimeout(timer); held = true; onHold(); });
+      chip.addEventListener('click', function () { if (held) { held = false; return; } onTap(); });
+      chip.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    }
+    function toggleRow(chip, words, label) {
+      var was = openRow && openRow.chip === chip;
+      if (openRow) { openRow.row.parentNode && openRow.row.parentNode.removeChild(openRow.row); openRow = null; }
+      if (was) return;
+      var row = h('div.kw-pick-row', h('p.concept-panel-head', label),
+        words.length ? h('div.kw-pick-words', words.map(function (w) { return h('button.kw-pick-word', { type: 'button', onclick: function () { term(w); } }, w); })) : h('p.note-line', 'None'));
+      chip.parentNode.insertBefore(row, chip.nextSibling);
+      openRow = { chip: chip, row: row };
+    }
+    var filterQ = '';
+    function drawChips() {
+      D.clear(kwCloud); D.clear(csCloud); openRow = null;
+      var q = U.fold(filterQ.trim());
+      cs.forEach(function (c) {
+        if (q && U.fold(c.name).indexOf(q) < 0) return;
+        var chip = h('button.label-chip.concept-chip', { type: 'button', style: '--c:' + labelColour(c.name), 'aria-label': c.name + ': tap to add, hold for its keywords' },
+          h('span.concept-count', String((c.words || []).length)), h('span.concept-name', c.name));
+        holdTap(chip, function () { toggleRow(chip, c.words || [], 'Keywords of ' + c.name); }, function () { term('@' + c.name); });
+        csCloud.appendChild(chip);
+      });
+      allKw.forEach(function (t) {
+        if (q && U.fold(t).indexOf(q) < 0) return;
+        var chip = h('button.label-chip', { type: 'button', style: '--c:' + labelColour(t), 'aria-label': t + ': tap to add, hold for its aliases' }, t);
+        holdTap(chip, function () { toggleRow(chip, S.aliasesOf ? S.aliasesOf(t) : [], 'Aliases of ' + t); }, function () { term(t); });
+        kwCloud.appendChild(chip);
+      });
+    }
+    // a small box: narrows the chips as you type; Enter puts what is typed in the line (with commas: a line of its own)
+    var input = h('input.input.kw-find', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
+      placeholder: 'Find or type a keyword', 'aria-label': 'Find or type a keyword' });
+    input.addEventListener('input', function () { filterQ = input.value; drawChips(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      var v = input.value.replace(/\s+/g, ' ').trim();
+      if (!v) { commit(); return; }
+      if (v.indexOf(',') >= 0) add(v);
+      else {
+        var c = cs.filter(function (x) { return U.fold(x.name) === U.fold(v.replace(/^@/, '')); })[0];
+        term(c ? '@' + c.name : v);
+      }
+      input.value = ''; filterQ = ''; drawChips();
+    });
+    draw(); drawChips(); drawBuild();
     return {
-      node: h('div.kw-editor', list, h('div.picker-new', input, h('button.btn.btn-outline.tag-plus', { type: 'button', 'aria-label': 'Add this group', onclick: guard(addTyped) }, icon('plus', 20))), kwRow, conceptRow),
+      node: h('div.kw-editor', list,
+        h('div.kw-build-box', build, h('div.kw-build-tools', openBtn, closeBtn, backBtn, addBtn)),
+        input,
+        allKw.length ? h('div.kw-pick-head', h('span.concept-offer-label', 'Keywords'), kwAllBtn) : null, kwCloud,
+        cs.length ? h('div.kw-pick-head', h('span.concept-offer-label', 'Concepts'), csAllBtn) : null, cs.length ? csCloud : null),
       add: add,
-      /** The groups, with anything typed but not yet added. */
-      value: function () { if (input.value.trim()) { add(input.value); input.value = ''; } return groups.slice(); }
+      /** The groups, with the line being built and anything typed but not yet added. */
+      value: function () {
+        if (lineNow()) commit();
+        if (input.value.trim()) { add(input.value); input.value = ''; }
+        return groups.slice();
+      }
     };
   }
 
@@ -472,9 +572,9 @@
       h('p.help-note.sheet-note.flush', opts.note || 'A paper comes through if it has every word of any one line. A Concept stands for any of its keywords.'),
       ed.node,
       toggle,
-      h('div.sheet-buttons',
-        h('button.btn.btn-quiet', { type: 'button', onclick: function () { entry.close(); } }, 'Cancel'),
-        h('button.btn.btn-primary', { type: 'button', onclick: guard(function () { var g = ed.value(); entry.close(); opts.onSave(g, on); }) }, opts.confirm || 'Save'))));
+      h('div.sheet-buttons.is-compact',
+        h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: function () { entry.close(); } }, 'Cancel'),
+        h('button.btn.btn-primary.btn-small', { type: 'button', onclick: guard(function () { var g = ed.value(); entry.close(); opts.onSave(g, on); }) }, opts.confirm || 'Save'))));
     return entry;
   }
 
@@ -586,14 +686,14 @@
     (opts.suggest || []).slice(0, 10).forEach(function (t) {
       chips.appendChild(h('button.chip', { type: 'button', onclick: function () { ed.add(t); } }, '+ ' + t));
     });
-    var kwInner = h('div', h('p.sheet-note.flush.read-label', 'Only papers with these personal keywords'), ed.node, opts.suggest && opts.suggest.length ? chips : null);
+    var kwInner = h('div', h('p.sheet-note.flush.read-label', 'Only papers with these personal keywords'), ed.node);
     var kwBox = h('div.read-kw', kwInner);
     var notifyBox = h('button.read-all.read-all-row.read-notify', { type: 'button', role: 'checkbox', onclick: function () { notify = !notify; sync(); } },
       h('span.pick-box', h('span.check', icon('check', 14))), h('span', 'Notify me of each new paper'));
     // the ticks first (all papers, the global keywords, notifications), then the author position and the keywords
     var boxes = h('div.read-boxes', allBox, globalBox, notifyBox);
     var sw = null;
-    var save = h('button.btn.btn-primary', { type: 'button' }, opts.confirm || 'Read');
+    var save = h('button.btn.btn-primary.btn-small', { type: 'button' }, opts.confirm || 'Read');
     function sync() {
       var all = radios.querySelectorAll('.choice');
       for (var i = 0; i < all.length; i++) {
@@ -640,9 +740,9 @@
       boxes, warn,
       h('p.sheet-note.flush.read-label', 'Their new papers'),
       radios, kwBox,
-      h('div.sheet-buttons',
-        opts.reading && opts.onStop ? h('button.btn.btn-quiet.read-stop', { type: 'button', onclick: guard(function () { entry.close(); opts.onStop(); }) }, 'Stop reading') : null,
-        h('button.btn.btn-quiet', { type: 'button', onclick: function () { entry.close(); } }, 'Cancel'),
+      h('div.sheet-buttons.is-compact',
+        opts.reading && opts.onStop ? h('button.btn.btn-quiet.btn-small.read-stop', { type: 'button', onclick: guard(function () { entry.close(); opts.onStop(); }) }, 'Stop reading') : null,
+        h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: function () { entry.close(); } }, 'Cancel'),
         save)));
     sync();
     return entry;

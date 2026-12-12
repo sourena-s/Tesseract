@@ -448,7 +448,16 @@
         }));
         // one state for every topic: a cross while chips are on (on any topic), the round arrow while they can come back
         box.paint(picked.length ? 'on' : headMemo ? 'off' : '', title);
-        var head = h('div.filter-head.is-toggle.kw-head', { 'class': picked.length ? 'has-on' : '' }, box);
+        // above the cross: All, every chip of this topic on (tapped again: off)
+        var keys = list.map(function (src) { return src.key; });
+        var allOn = keys.length && activeAt === i && keys.every(function (k) { return picked.indexOf(k) >= 0; });
+        var allBtn = h('button.filter-all' + (allOn ? '.is-on' : ''), { type: 'button', 'aria-label': 'Every chip of ' + title + ' on', onclick: guard(function () {
+          if (!keys.length) return;
+          headMemo = null;
+          if (allOn) { picked = []; activeAt = -1; } else { picked = keys.slice(); activeAt = i; }
+          redraw();
+        }) }, 'All');
+        var head = h('div.filter-head.is-toggle.kw-head.has-all', { 'class': picked.length ? 'has-on' : '' }, h('div.filter-head-tools', allBtn, box));
         return h('div.filter-sec.is-open', head, h('div.label-cloud.filter-body', chips));
       }
       // every chip starts off (outlined) and nothing is filtered; tapping one switches it on: only its papers, and
@@ -714,6 +723,7 @@
         if (cp) cp.parentNode.removeChild(cp);
         var hd = card.querySelector('.pcard-head'), line = card.querySelector('.pcard-doomline');
         if (hd && !line) hd.appendChild(h('span.pcard-doomline', 'It also leaves your Personal library.'));
+        redNow(card, true);
       }
     }
     function keepSaved(x, card) {
@@ -932,7 +942,7 @@
       var oaId = f.kind === 'author' ? f.oa.replace(/^filter=author\.id:/, '').replace(/;.*$/, '') : '';
       D.actionSheet(who, [
         oaId ? { icon: 'person', label: 'Open their page', hint: 'Their papers and profile', action: guard(function () { openPerson({ id: oaId, name: f.label, topics: [] }); }) } : null,
-        { icon: 'tag', label: 'Change keywords', hint: f.keywords.length ? f.keywords.map(function (g) { return g.split(',').map(function (w) { return w.trim(); }).join(' and '); }).join('; or ') : f.kind === 'journal' || f.kind === 'author' ? noneHint(f) : 'None: all new papers come through', action: guard(function () {
+        { icon: 'tag', label: 'Change keywords', hint: f.keywords.length ? f.keywords.map(function (g) { return g.split(',').map(function (w) { return w.trim().replace(/\s*\|\s*/g, ' or '); }).join(' and '); }).join('; or ') : f.kind === 'journal' || f.kind === 'author' ? noneHint(f) : 'None: all new papers come through', action: guard(function () {
           function saved(kw) {
             S.setFollowKeywords(f.id, kw);
             refreshing = true; render();

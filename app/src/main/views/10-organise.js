@@ -120,15 +120,8 @@
    * journals or authors afresh).
    */
   function renameConceptInLogic(from, to) {
-    function fixGroup(g) {
-      var parts = String(g).split(',').map(function (p) { return p.trim(); }).filter(Boolean), out = [];
-      parts.forEach(function (p) {
-        var q = isConceptPart(p, from) ? '@' + to : p;
-        if (!out.some(function (x) { return U.fold(x) === U.fold(q) || (q.charAt(0) === '@' && isConceptPart(x, q.slice(1))); })) out.push(q);
-      });
-      return out.join(', ');
-    }
-    function uses(groups) { return groups.some(function (g) { return String(g).split(',').some(function (p) { return isConceptPart(p, from); }); }); }
+    function fixGroup(g) { return TESS.logic.mapTerms(g, function (t) { return isConceptPart(t, from) ? '@' + to : t; }); }
+    function uses(groups) { return groups.some(function (g) { return TESS.logic.termsOf(g).some(function (p) { return isConceptPart(p, from); }); }); }
     var jg = S.journalGroups().groups, ag = S.authorGroups().groups;
     if (uses(jg)) S.setJournalGroups(jg.map(fixGroup));
     if (uses(ag)) S.setAuthorGroups(ag.map(fixGroup));
@@ -137,7 +130,7 @@
   /** How many keyword groups in the reading logic use the Concept named name. */
   function conceptUses(name) {
     var n = 0;
-    function count(groups) { groups.forEach(function (g) { if (String(g).split(',').some(function (p) { return isConceptPart(p, name); })) n++; }); }
+    function count(groups) { groups.forEach(function (g) { if (TESS.logic.termsOf(g).some(function (p) { return isConceptPart(p, name); })) n++; }); }
     count(S.journalGroups().groups); count(S.authorGroups().groups);
     S.follows().forEach(function (f) { count(f.keywords); });
     return n;

@@ -172,8 +172,22 @@
     return card;
   }
 
+  /**
+   * A paper just swiped left, on screen: its box keeps its height, and only its title (faint) and the red line stay
+   * (keywords, sources, the abstract and the rest go). Off: as it was.
+   */
+  function redNow(card, on) {
+    if (on && card.offsetHeight && !card.classList.contains('is-red-now')) {
+      card.style.height = card.offsetHeight + 'px';
+      card.classList.add('is-red-now');
+    } else if (!on) {
+      card.classList.remove('is-red-now');
+      card.style.height = '';
+    }
+  }
   /** A low-priority paper: a faint grey outline, fainter text, and a line saying so. */
   function markLow(card, on) {
+    redNow(card, on);
     card.classList.toggle('is-low', on);
     var head = card.querySelector('.pcard-head'), line = card.querySelector('.pcard-lowline');
     if (on && !line && head) head.appendChild(h('span.pcard-lowline', 'This paper is out of scope. Tap to override.'));
@@ -272,12 +286,13 @@
         return;
       }
       if (s0.dx < 0 && s0.level === -1) {
-        if (card.classList.contains('is-open')) card.classList.remove('is-open');   // swiped away: the open paper closes
+        if (card.classList.contains('is-open')) { card.classList.remove('is-open'); titleToFinger(card, ctx.scroller); }   // swiped away: the open paper closes
         closePanel(card);
         if (ctx.left) ctx.left(x, card); else ctx.setLow(x, !low, card);
         return;
       }
-      if (s0.dx > 0 && s0.level > 0 && card.classList.contains('is-open')) card.classList.remove('is-open');   // the abstract closes
+      // the abstract closes: its title where the finger left the screen
+      if (s0.dx > 0 && s0.level > 0 && card.classList.contains('is-open')) { card.classList.remove('is-open'); titleToFinger(card, ctx.scroller); }
       // Public library: the first swipe saves it (green, in your Personal library), the next opens its panel
       if (s0.dx > 0 && ctx.saveBySwipe && !card.querySelector('.pcard-panel') && !card.classList.contains('is-copied') && s0.level > 0) { ctx.add(x, card); return; }
       // swiped right again (Public library), or once (Personal library): the share box, with your note on the paper
@@ -579,6 +594,7 @@
   // kept.
   var doomed = {};
   function markDoomed(card, on) {
+    redNow(card, on);
     card.classList.toggle('is-doomed', on);
     var hd = card.querySelector('.pcard-head'), line = card.querySelector('.pcard-doomline');
     if (on && !line && hd) hd.appendChild(h('span.pcard-doomline', 'This paper will be deleted. Tap to override.'));
@@ -625,6 +641,31 @@
   }
 
   /** Adds a Public library paper to the Personal library. Returns its id. */
+  /** What brought a Public library paper: its keywords, a keyword of a Concept as the Concept (its name joins it). */
+  function carriedWords(x) {
+    var cs = S.concepts(), out = [], joinC = [];
+    function add(w) { if (w && !out.some(function (y) { return U.fold(y) === U.fold(w); })) out.push(w); }
+    function conceptOf(w) {
+      var m = S.mainOf ? S.mainOf(w) : w;
+      return cs.filter(function (c) { return (c.words || []).some(function (k) { return U.fold(k) === U.fold(m); }); })[0] || null;
+    }
+    (x.sources || []).forEach(function (src) {
+      (src.matched || []).forEach(function (g) {
+        String(g).split(',').forEach(function (w) {
+          w = w.trim();
+          if (!w) return;
+          var c = w.charAt(0) === '@' ? cs.filter(function (k) { return U.fold(k.name) === U.fold(w.slice(1)); })[0] : conceptOf(w);
+          if (c) { add(c.name); if (joinC.indexOf(c) < 0) joinC.push(c); }
+          else if (w.charAt(0) !== '@') add(U.capital(S.mainOf ? S.mainOf(w) : w));
+        });
+      });
+    });
+    // a Concept given to a paper by its name: the name is one of its keywords
+    var changed = false;
+    joinC.forEach(function (c) { if (!(c.words || []).some(function (k) { return U.fold(k) === U.fold(c.name); })) { c.words = (c.words || []).concat([c.name]); changed = true; } });
+    if (changed) S.setConcepts(cs);
+    return out;
+  }
   function addFromPublic(x) {
     var r = x.ref, share = x.share;
     var have = x.have;
@@ -633,6 +674,14 @@
     if (have === null || have === undefined) {
       var res = S.importRefs([r]);
       id = res.ids[0];
+      // the keywords and Concepts that brought it here go with it: a keyword in one of your Concepts as that Concept
+      // (the Concept's name, which joins it), any other keyword as itself
+      var carry = carriedWords(x);
+      if (carry.length && id) patchRef(id, function (fresh) {
+        var t = (fresh.tags || []).slice();
+        carry.forEach(function (w) { if (!t.some(function (y) { return U.fold(y) === U.fold(w); })) t.push(w); });
+        fresh.tags = t;
+      });
       // the note that came with it is kept as the paper's own note
       if (share && share.note && id) patchRef(id, function (fresh) { fresh.notes = U.clean((fresh.notes ? fresh.notes + '\n\n' : '') + (share.by ? 'From ' + share.by.name + ': ' : '') + share.note); });
       autoSuggest(id);

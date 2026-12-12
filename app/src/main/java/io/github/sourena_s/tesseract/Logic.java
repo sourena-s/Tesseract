@@ -156,7 +156,23 @@ final class Logic {
         return java.util.regex.Pattern.compile("(^|[^A-Za-z0-9])" + java.util.regex.Pattern.quote(word) + "([^A-Za-z0-9]|$)").matcher(raw).find();
     }
 
+    /** A part in parentheses, (Tau | @Dementia): any one of its terms (as logic.js); otherwise the part itself. */
+    static List<String> orTerms(String part) {
+        List<String> out = new ArrayList<String>();
+        String p = part.trim();
+        if (p.startsWith("(") && p.endsWith(")")) {
+            for (String t : p.substring(1, p.length() - 1).split("\\|")) { t = t.trim(); if (!t.isEmpty()) out.add(t); }
+        } else out.add(p);
+        return out;
+    }
+
     private static List<String> wordsOnly(String part, Map<String, List<String>> map) {
+        List<String> terms = orTerms(part);
+        if (terms.size() != 1 || !terms.get(0).equals(part.trim())) {
+            List<String> all = new ArrayList<String>();
+            for (String t : terms) for (String w : wordsOnly(t, map)) if (!all.contains(w)) all.add(w);
+            return all;
+        }
         List<String> words = new ArrayList<String>();
         if (part.startsWith("@")) {
             // a Concept inside a Concept counts once (one level), as logic.js

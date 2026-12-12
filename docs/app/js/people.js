@@ -384,7 +384,8 @@
         // every group needs a Concept that does not exist (any more): nothing can match
         var cs = S.concepts(), known = {};
         cs.forEach(function (c) { known[TESS.logic.canonWords(c.name).join(' ')] = c.words.length > 0; });
-        var dead = own.every(function (g) { return String(g).split(',').some(function (p) { p = p.trim(); return p.charAt(0) === '@' && !known[TESS.logic.canonWords(p.slice(1)).join(' ')]; }); });
+        // a line is dead when one of its parts has only Concepts that do not exist ((A | @Gone) still works by A)
+        var dead = own.every(function (g) { return String(g).split(',').some(function (p) { return p.trim() && TESS.logic.orTerms(p).every(function (t) { return t.charAt(0) === '@' && !known[TESS.logic.canonWords(t.slice(1)).join(' ')]; }); }); });
         if (dead && !useGlobal) reads = h('span', reads, h('span.person-sub.is-warn', 'Nothing comes: a Concept these keywords need does not exist. Tap to change them.'));
       }
       if (reads) row.appendChild(h('button.person-row.logic-reads', { type: 'button', onclick: ui.guard(open) },
@@ -1833,7 +1834,7 @@
     // the Concepts a logic uses go with it, so it reads the same for them
     function conceptsIn(groups) {
       var names = [];
-      (groups || []).forEach(function (g) { String(g).split(',').forEach(function (p) { p = p.trim(); if (p.charAt(0) === '@') names.push(U.fold(p.slice(1))); }); });
+      (groups || []).forEach(function (g) { TESS.logic.termsOf(g).forEach(function (p) { if (p.charAt(0) === '@') names.push(U.fold(p.slice(1))); }); });
       return cs.filter(function (c) { return names.indexOf(U.fold(c.name)) >= 0; });
     }
     function item(f) {
