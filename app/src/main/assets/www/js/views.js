@@ -7603,16 +7603,6 @@
   }
 
   /** Keywords and Concepts: in host (the Search logic subtab), else as a screen of its own. */
-  // ---- suggestions you cleared (kept on this phone): { signature: when }
-  function dismissed() { try { var o = JSON.parse(S.getMeta('organise_cleared', '{}')); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
-  function saveDismissed(o) { S.setMeta('organise_cleared', JSON.stringify(o)); }
-  /** What a suggestion does, the same each time it is worked out (its kind, its keywords, its papers). */
-  function sigOf(p) {
-    function f(x) { return (Array.isArray(x) ? x : x == null ? [] : [x]).map(function (t) { return U.fold(String(t)); }).sort().join('+'); }
-    return [p.kind, f(p.from), f(p.tag), f(p.shelf), f(p.name), f(p.into || p.to), f(p.ids)].join('|');
-  }
-  function refreshOrganise() { if (roots.library && roots.library.refresh) roots.library.refresh(); }
-
   // ---- the keywords file (Export / Import in the Keywords subtab)
   var pendingVocab = null;
   function vocabNow(withPapers) {
@@ -7928,12 +7918,8 @@
       items.forEach(function (it) { it.on = !all; it.check.checked = !all; if (it.chip) it.refresh(); else it.card.classList.toggle('is-off', all); });
       count();
     }) }, 'Untick all');
-    // Clear: the changes shown go; the app's own suggestions (worked out from your keywords each time, not kept anywhere)
-    // stay away until your keywords change them
+    // Clear: the changes shown go, for this visit (nothing is kept: the app's own suggestions are worked out again next time)
     var clearBtn = h('button.btn.btn-quiet.btn-small.org-clear', { type: 'button', onclick: guard(function () {
-      var gone = dismissed();
-      items.forEach(function (it) { if (it.p.local) gone[sigOf(it.p)] = Date.now(); });
-      saveDismissed(gone);
       items = [];
       D.clear(list);
       drawChanges();
@@ -8346,15 +8332,11 @@
       return addChip(p);
     }
     // the app's own suggestions: worked out from your keywords and papers each time (spellings, keywords on the same
-    // papers, untidy names, papers without keywords); none that you cleared
-    var gone0 = dismissed(), hiddenN = 0;
-    var local = G.propose(refs).filter(function (p) { p.local = true; if (gone0[sigOf(p)]) { hiddenN++; return false; } return true; });
+    // papers, untidy names, papers without keywords)
+    var local = G.propose(refs);
     local.forEach(add);
     function emptyNote() {
-      if (items.length || list.querySelector('.org-empty')) return;
-      var gone = Object.keys(dismissed()).length;
-      list.appendChild(h('p.org-empty', gone ? 'No changes. Suggestions you cleared stay away until your keywords change. ' : 'No changes yet. Your keywords look tidy: no spellings to merge and nothing for the papers without keywords.',
-        gone ? h('button.inline-link', { type: 'button', onclick: guard(function () { saveDismissed({}); D.toast('Cleared suggestions come back next time'); refreshOrganise(); }) }, 'Show them again') : null));
+      if (!items.length && !list.querySelector('.org-empty')) list.appendChild(h('p.org-empty', 'No changes yet. Your keywords look tidy: no spellings to merge and nothing for the papers without keywords.'));
     }
     // AI proposals, when a service is set up: small steps, with progress, a running log and a time estimate
     if (T.configured()) {
@@ -8860,6 +8842,7 @@
     } catch (e) { /* keep the links */ }
     // a preprint and its journal version kept as two papers (from before they were joined on arrival): joined now
     try {
+      if (S.dropOldMeta) S.dropOldMeta();
       var joinedN = S.joinVersionPairs ? S.joinVersionPairs() : 0;
       if (joinedN) root.setTimeout(function () { D.toast(joinedN === 1 ? 'A preprint joined its journal version' : joinedN + ' preprints joined their journal versions'); }, 1600);
     } catch (e) { /* the library as it is */ }

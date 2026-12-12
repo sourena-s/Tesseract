@@ -109,6 +109,7 @@
     } catch (e) { /* keep the links */ }
     // a preprint and its journal version kept as two papers (from before they were joined on arrival): joined now
     try {
+      if (S.dropOldMeta) S.dropOldMeta();
       var joinedN = S.joinVersionPairs ? S.joinVersionPairs() : 0;
       if (joinedN) root.setTimeout(function () { D.toast(joinedN === 1 ? 'A preprint joined its journal version' : joinedN + ' preprints joined their journal versions'); }, 1600);
     } catch (e) { /* the library as it is */ }

@@ -724,6 +724,10 @@
   // main name only; the aliases are looked for in titles and abstracts too, and a paper that comes with one gets the
   // main name. Kept as [{ name, aliases: [...] }].
   var aliasMemo = null;
+  /** Values no longer kept (organise_cleared: v1.0.229 only): removed once. */
+  function dropOldMeta() {
+    try { if (getMeta('organise_cleared', '')) exec('DELETE FROM meta WHERE k = ?', ['organise_cleared']); } catch (e) { /* none */ }
+  }
   function aliasList() {
     try { var l = JSON.parse(getMeta('keyword_aliases', '[]')); return Array.isArray(l) ? l.filter(function (x) { return x && x.name; }) : []; } catch (e) { return []; }
   }
@@ -1354,7 +1358,7 @@
   var BACKUP_META = ['label_colours', 'spare_tags', 'sort', 'unpaywall_email', 'journal_groups', 'author_groups', 'gemini_auto', 'ai_base_custom', 'msgs_deleted', 'threads_cleared', 'concepts', 'deleted_keys', 'keyword_changes', 'library_picks', 'keyword_aliases'];
 
   // the library's own state besides papers and what you read (a library of another account starts without them)
-  var LIBRARY_STATE = ['public_shares', 'public_hidden', 'public_low', 'public_low_refs', 'organise_cleared', 'feed_updates', 'shares_seen', 'people_seen', 'records', 'preprint_names',
+  var LIBRARY_STATE = ['public_shares', 'public_hidden', 'public_low', 'public_low_refs', 'feed_updates', 'shares_seen', 'people_seen', 'records', 'preprint_names',
     'account_backup_at', 'account_backup_server_at', 'reading_net_state', 'public_network'];
   /** Empties the library: papers, what you read, its Public library and its settings (the device's own stay). */
   function wipeLibrary() {
@@ -1542,7 +1546,7 @@
     setNotices: setNotices, dueForCheck: dueForCheck, withPdfs: withPdfs,
     shelf: shelf, follows: follows, findFollow: findFollow, addFollow: addFollow, removeFollow: removeFollow, setFollowKeywords: setFollowKeywords, forgetIndex: forgetIndex, generation: generation, fullBackup: fullBackup, profileExport: profileExport, restoreFull: restoreFull, lastChange: lastChange, journalGroups: journalGroups, setJournalGroups: setJournalGroups, authorGroups: authorGroups, setAuthorGroups: setAuthorGroups, readsAll: readsAll, setReadsAll: setReadsAll, setFollow: setFollow,
     feedSig: feedSig, feedItems: feedItems, feedUnseen: feedUnseen, setFeedState: setFeedState,
-    checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, isPreprint: isPre, backupStats: function () { return backupStats; },
+    checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, dropOldMeta: dropOldMeta, isPreprint: isPre, backupStats: function () { return backupStats; },
     getMeta: getMeta, setMeta: setMeta, buildBackup: buildBackup, restoreBackup: restoreBackup,
     unreferencedFiles: unreferencedFiles, SORT_LABELS: SORT_LABELS
   };
