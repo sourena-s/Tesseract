@@ -809,6 +809,13 @@
    * groups of the authors and journals you read follow a rename or merge (a deletion leaves them: they are words looked
    * for in titles and abstracts, not your library's keywords). Only what changed starts afresh.
    */
+  /** Each term of a logic line changed by fn (logic.js does it, brackets and all; without it, the parts between commas). */
+  function mapLine(line, fn) {
+    if (TESS.logic && TESS.logic.mapTerms) return TESS.logic.mapTerms(line, fn);
+    var out = [];
+    String(line || '').split(',').forEach(function (p) { var x = p.trim() && fn(p.trim()); if (x && out.map(U.fold).indexOf(U.fold(x)) < 0) out.push(x); });
+    return out.join(', ');
+  }
   function renameInLogic(gone, to) {
     var cs = concepts(), csChanged = false;
     cs.forEach(function (c) {
@@ -825,12 +832,11 @@
     function fixLines(lines) {
       var changed = false;
       var out = lines.map(function (line) {
-        var parts = String(line).split(',').map(function (p) {
-          var t = p.trim();
-          if (t && t.charAt(0) !== '@' && has(gone, U.fold(t))) { changed = true; return to; }
+        // each term, in parentheses too ((Tau | Amyloid), Glia)
+        return mapLine(line, function (t) {
+          if (t.charAt(0) !== '@' && has(gone, U.fold(t))) { changed = true; return to; }
           return t;
         });
-        return parts.filter(function (p, i) { return p && parts.map(U.fold).indexOf(U.fold(p)) === i; }).join(', ');
       });
       return changed ? out : null;
     }
@@ -972,7 +978,7 @@
     return U.uniq((list || []).map(function (k) {
       var line = U.capital(U.cleanLine(k));
       if (!line || !getMeta('keyword_aliases', '')) return line;
-      return line.split(',').map(function (p) { var t = p.trim(); return t && t.charAt(0) !== '@' ? mainOf(t) : t; }).join(', ');
+      return mapLine(line, function (t) { return t.charAt(0) !== '@' ? mainOf(t) : t; });
     }).filter(function (k) { return k.length > 1; }));
   }
 

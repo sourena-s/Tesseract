@@ -273,7 +273,16 @@
         if (path.length) { headMemo = path.slice(); go([]); }
         else if (headMemo) { var back = headMemo; headMemo = null; go(back); }
       }));
-      var head = h('div.filter-head.is-toggle.kw-head', box);
+      // above the cross: All, every chip of the page on (tapped again: off)
+      var allBtn = h('button.filter-all', { type: 'button', 'aria-label': 'Every chip of ' + pg[1] + ' on', onclick: guard(function () {
+        var keys = Array.prototype.map.call(pg[2][0].querySelectorAll('.label-chip[data-key]'), function (c) { return c.getAttribute('data-key'); });
+        if (!keys.length) return;
+        headMemo = null;
+        var i = PAGES.indexOf(pg);
+        var all = activePage() === i && keys.every(function (k) { return path.indexOf(k) >= 0; });
+        go(all ? [] : keys);
+      }) }, 'All');
+      var head = h('div.filter-head.is-toggle.kw-head.has-all', h('div.filter-head-tools', allBtn, box));
       head.box = box;
       return head;
     });

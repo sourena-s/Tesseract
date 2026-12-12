@@ -2513,3 +2513,33 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .org-replace { color: var(--danger); border: 1px solid var(--danger); background: transparent; }
 .org-replace.is-on { background: color-mix(in srgb, var(--danger) 14%, transparent); }
 .concept-drop-row[hidden] { display: none; }
+/* the logic editor: the line being built (and / or by brackets), small tools, a small find box, chips as in Organise */
+.kw-build-box { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0 6px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 10px; }
+.kw-build { flex: 1 1 160px; min-width: 0; }
+.kw-build-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 26px; }
+.kw-build-empty { color: var(--text-3); font-size: var(--fs-xs); }
+.kw-brace.is-open { color: var(--link); font-weight: 600; }
+.kw-build-tools { display: flex; align-items: center; gap: 4px; }
+.kw-paren { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font-size: var(--fs-l); line-height: 1; padding: 0; }
+.kw-paren:disabled, .kw-back:disabled, .kw-build-add:disabled { opacity: .4; }
+.kw-back { width: 28px; height: 28px; }
+.kw-build-add { min-height: 28px; padding: 2px 10px; }
+.kw-editor .input.kw-find { height: 32px; min-height: 32px; padding: 4px 10px; font-size: var(--fs-input); border-radius: 8px; margin: 0 0 6px; }
+.kw-pick-head { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; font-size: var(--fs-xs); color: var(--text-3); }
+.kw-pick-row { flex-basis: 100%; margin: 2px 0 6px; padding: 6px 10px; border-left: 3px solid var(--line); background: var(--surface); border-radius: 0 8px 8px 0; }
+.kw-pick-words { display: flex; flex-wrap: wrap; gap: 4px; }
+.kw-pick-word { padding: 2px 8px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--text); font-size: var(--fs-xs); }
+.sheet-buttons.is-compact { gap: 6px; }
+.sheet-buttons.is-compact .btn { min-height: 32px; padding: 4px 12px; font-size: var(--fs-s); }
+/* a paper just swiped left: the same height, its title (faint) and the red line only */
+.pcard.is-red-now { overflow: hidden; }
+.pcard.is-red-now .pcard-meta, .pcard.is-red-now .pcard-tags, .pcard.is-red-now .pcard-src, .pcard.is-red-now .pcard-preview,
+.pcard.is-red-now .pcard-copied, .pcard.is-red-now .pcard-ago, .pcard.is-red-now .pcard-fold, .pcard.is-red-now .pcard-panel,
+.pcard.is-red-now .pcard-retracted, .pcard.is-red-now .pcard-edit { display: none !important; }
+.pcard.is-red-now .pcard-lowline, .pcard.is-red-now .pcard-doomline { display: block; margin-top: 6px; font-size: var(--fs-s); color: var(--danger); opacity: 1; }
+/* above each topic's cross in the chip view: All (every chip on) */
+.filter-head.has-all { align-items: flex-start; }
+.filter-head-tools { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-left: auto; }
+.filter-head-tools .filter-box { margin: 0 2px; }
+.filter-all { padding: 0 4px; border: 0; background: transparent; color: var(--amber); font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; }
+.filter-all.is-on { text-decoration: underline; }

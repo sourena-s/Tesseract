@@ -103,3 +103,8 @@ match	Alzheimer's disease, tau	Tau in Alzheimer disease	0
 concept	Dementia	Alzheimer's disease|Lewy bodies
 match	@Dementia	Cortical tau in AD.	0
 search	Alzheimer's disease	("alzheimer's disease" OR "alzheimer disease" OR "ad" OR "alzheimer")
+
+# a part in parentheses: any one of its terms (OR inside, AND between parts)
+match	(Tau | Amyloid), Microglia	Amyloid and microglia in mice	0
+match	(Tau | Amyloid), Microglia	Tau in neurons	-
+match	(Tau | @Dementia), Glia	Glia in Lewy bodies	0

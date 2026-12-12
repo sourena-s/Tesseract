@@ -114,7 +114,41 @@
     wordsOnly(p, map).forEach(function (w) { family(w).forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); }); });
     return out;
   }
+  /** A part in parentheses, (Tau | @Dementia): any one of its terms; otherwise the part itself. */
+  function orTerms(p) {
+    p = String(p).trim();
+    if (p.charAt(0) === '(' && p.charAt(p.length - 1) === ')') return p.slice(1, -1).split('|').map(function (t) { return t.trim(); }).filter(Boolean);
+    return [p];
+  }
+  /** Every term of a logic line (in parentheses too). */
+  function termsOf(line) {
+    var out = [];
+    String(line || '').split(',').forEach(function (p) { if (p.trim()) orTerms(p).forEach(function (t) { out.push(t); }); });
+    return out;
+  }
+  /**
+   * A logic line with each term changed by fn(term) (a new term, or '' to drop it): parts in parentheses keep the
+   * rest, and lose their parentheses when one term is left; a term twice in a part, or a part twice, is kept once.
+   */
+  function mapTerms(line, fn) {
+    var parts = [];
+    String(line || '').split(',').forEach(function (p) {
+      if (!p.trim()) return;
+      var ts = [];
+      orTerms(p).forEach(function (t) { var x = fn(t); if (x && !ts.some(function (y) { return y.toLowerCase() === String(x).toLowerCase(); })) ts.push(String(x)); });
+      if (!ts.length) return;
+      var part = ts.length === 1 ? ts[0] : '(' + ts.join(' | ') + ')';
+      if (!parts.some(function (y) { return y.toLowerCase() === part.toLowerCase(); })) parts.push(part);
+    });
+    return parts.join(', ');
+  }
   function wordsOnly(p, map) {
+    var terms = orTerms(p);
+    if (terms.length !== 1 || terms[0] !== String(p).trim()) {
+      var all = [];
+      terms.forEach(function (t) { wordsOnly(t, map).forEach(function (w) { if (all.indexOf(w) < 0) all.push(w); }); });
+      return all;
+    }
     if (p.charAt(0) !== '@') return [p];
     var out = [];
     (map[canonWords(p.slice(1)).join(' ')] || []).forEach(function (w) {
@@ -195,8 +229,11 @@
           String(lines[gi]).split(',').forEach(function (p) {
             p = p.trim();
             if (!p) return;
-            var hit = wordsOf(p, map).some(function (w) { return keyForms(w).some(function (f) { return found(raw, t, f); }); });
-            if (hit && out.indexOf(p) < 0) out.push(p);
+            // a part in parentheses: each of its terms found, as written
+            orTerms(p).forEach(function (term) {
+              var hit = wordsOf(term, map).some(function (w) { return keyForms(w).some(function (f) { return found(raw, t, f); }); });
+              if (hit && out.indexOf(term) < 0) out.push(term);
+            });
           });
         });
         return out;
@@ -318,5 +355,5 @@
     return '';
   }
 
-  TESS.logic = { keyForms: keyForms, reviewPiece: reviewPiece, noticeKind: noticeKind, spellAs: spellAs, canon: canon, canonWords: canonWords, canonWord: canonWord, compile: compile, search: search, spellings: spellings, britWord: britWord, abstractText: abstractText, hasPhrase: hasPhrase };
+  TESS.logic = { orTerms: orTerms, termsOf: termsOf, mapTerms: mapTerms, keyForms: keyForms, reviewPiece: reviewPiece, noticeKind: noticeKind, spellAs: spellAs, canon: canon, canonWords: canonWords, canonWord: canonWord, compile: compile, search: search, spellings: spellings, britWord: britWord, abstractText: abstractText, hasPhrase: hasPhrase };
 })(typeof window !== 'undefined' ? window : this);

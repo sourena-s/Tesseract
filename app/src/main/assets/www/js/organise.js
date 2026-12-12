@@ -110,18 +110,7 @@
       out.push(make({ kind: 'merge', from: g.map(function (s) { return s.tag; }), into: into, papers: Object.keys(n).length,
         why: 'The same topic spelled ' + g.length + ' ways' }));
     });
-    // two shelves holding nearly the same papers
-    var live = list.filter(function (s) { return !gone[U.fold(s.tag)] && s.count >= 2 && !STATUS[fold(s.tag)]; });
-    for (var i = 0; i < live.length; i++) {
-      for (var j = i + 1; j < live.length; j++) {
-        var a = live[i], b = live[j];
-        if (gone[U.fold(a.tag)] || gone[U.fold(b.tag)]) continue;
-        if (overlap(a, b) < 0.8) continue;
-        gone[U.fold(b.tag)] = true;
-        out.push(make({ kind: 'merge', from: [a.tag, b.tag], into: a.tag, papers: union(a, b),
-          why: 'These keywords are on nearly the same papers' }));
-      }
-    }
+    // (keywords on nearly the same papers are not merged: keywords that go together are not the same topic)
     // untidy names
     list.forEach(function (s) {
       if (gone[U.fold(s.tag)]) return;
