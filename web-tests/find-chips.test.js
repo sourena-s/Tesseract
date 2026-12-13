@@ -58,8 +58,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await cons()).length === 3, 'the Concepts are not touched by the keywords box');
   // a chosen keyword stays whatever is typed, and the box keeps what was typed when the chips are drawn again
   await boxK.fill('tau'); await wait(150);
-  await page.locator(form + ' .org-cloud > .label-chip', { hasText: /^Tau$/ }).click(); await wait(250);
-  ok((await kws()).join('|') === 'Tau' && await boxK.inputValue() === 'tau', 'a chip tapped: the chips drawn again, still only what was found');
+  await page.locator(form + ' .org-cloud > .label-chip', { hasText: /^Tau$/ }).dispatchEvent('contextmenu'); await wait(250);
+  ok((await kws()).join('|') === 'Tau' && await boxK.inputValue() === 'tau', 'a chip held: the chips drawn again, still only what was found');
   await boxK.fill('sleep'); await wait(150);
   ok((await kws()).sort().join('|') === 'Sleep|Tau', 'the chosen keyword stays beside what is found: ' + (await kws()));
   await page.locator(form + ' .org-cloud > .label-chip.is-on').click(); await wait(250);

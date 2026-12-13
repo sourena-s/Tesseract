@@ -19,7 +19,8 @@
 
 html {
   /* one type scale: every font-size in the app is one of these */
-  --fs-xs: 12px;     /* labels, badges, small print (nothing smaller) */
+  --fs-xxs: 10.5px;  /* a paper card's keywords only (the owner's choice: as small and close together as they go) */
+  --fs-xs: 12px;     /* labels, badges, small print (nothing smaller, but the cards' keywords) */
   --fs-s: 13px;      /* meta lines, hints */
   --fs-m: 14px;      /* controls, paper titles */
   --fs-body: 15px;   /* reading text, abstracts, forms */
@@ -2655,3 +2656,29 @@ html[data-theme="day"] { color-scheme: light; }
 .empty .keeper .empty-text + .btn { margin-top: 16px; }
 .form > .field + .btn-block { margin-top: 12px; }
 .btn-quiet:active { opacity: 0.6; }
+
+/* the tick and cross beside a box being typed in: a green tick and a red cross, no filled square; a soft round shade on press */
+.org-kw-ok, .org-kw-no { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; transition: background-color .12s; }
+.org-kw-ok { color: #22a447; }
+.org-kw-no { color: var(--danger); }
+.org-kw-ok .icon, .org-kw-no .icon { stroke-width: 2.4; }
+.org-kw-ok:hover, .org-kw-ok:active { background: color-mix(in srgb, #22a447 14%, transparent); }
+.org-kw-no:hover, .org-kw-no:active { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.org-kw-ok:focus-visible, .org-kw-no:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.org-kw-new { gap: 2px; }
+/* a keyword's list: its Concepts above the line, its aliases below */
+.org-kw-drop .kw-drop-sep { margin: 8px 0 6px; border: 0; border-top: 1px solid var(--line); }
+.org-kw-drop .org-alias-list { margin: 2px 0 2px; }
+.org-kw-drop .org-alias-list .concept-drop-hint { margin: 0; }
+
+/* a paper card's keywords: small, and as close together as they go (across and between lines) */
+.pcard-tags { gap: 0 4px; column-gap: 4px; row-gap: 0; margin-top: 1px; min-height: 0; }
+.pcard .ltag:not(.ltag-add):not(.pcard-note-add), .pcard-tags .ltag:not(.ltag-add):not(.pcard-note-add), .pcard-src .ltag {
+  font-size: var(--fs-xxs); height: 13px; line-height: 13px; padding-top: 0; padding-bottom: 0; margin: 0; }
+.pcard-src { gap: 0 4px; column-gap: 4px; row-gap: 0; }
+.pcard .ltag.is-dashed { text-underline-offset: 2px; }
+/* Your keywords: those in a Concept above the line, those in none below */
+.org-kw-sep { flex: 0 0 100%; height: 0; margin: 4px 0; border-top: 1px solid var(--line); }
+/* the Share chip among a card's keywords: as small as they are */
+.pcard-tags .pcard-share-chip { height: 13px; padding: 0 5px; font-size: var(--fs-xxs); line-height: 11px; border-width: 1px; }
+.pcard-tags .pcard-share-chip .icon { width: 9px; height: 9px; }

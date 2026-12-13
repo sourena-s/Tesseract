@@ -164,7 +164,7 @@ async function phone() {
   ok(await page.evaluate(() => TESS.store.tagCounts().some((t) => t.tag === 'Owl pellets')) && await page.locator('.view-library .org-cloud > .label-chip', { hasText: /^Owl pellets$/ }).count() === 1,
     'and it is one of your keywords now, among their chips');
   // chosen keywords: Delete, Merge and Rename beside the search box, in colour; gone when nothing is chosen
-  await page.locator('.view-library .org-cloud .label-chip:not(.label-add)').first().click(); await page.waitForTimeout(200);
+  await page.locator('.view-library .org-cloud .label-chip:not(.label-add)').first().dispatchEvent('contextmenu'); await page.waitForTimeout(200);
   ok(await page.isVisible('.view-library .ribbon .org-sel-tools .org-sel-tool.is-delete') && await page.isVisible('.view-library .ribbon .org-sel-tool.is-rename'), 'a keyword chosen: the tools beside the search box');
   ok(!(await page.$('.view-library .org-bar-tools .org-tool[aria-label=Delete]')), 'and not in the toolbox');
   await page.locator('.view-library .org-cloud .label-chip.is-on').first().click(); await page.waitForTimeout(200);

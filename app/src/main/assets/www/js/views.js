@@ -3263,8 +3263,8 @@
         // a keyword not in this Concept yet: typed at the bottom; it goes into the Concept and onto the paper
         var input = h('input.input.org-chip-edit', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
           placeholder: 'Another keyword', 'aria-label': 'Another keyword for ' + c.name });
-        var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Add this keyword' }, icon('check', 12));
-        var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Clear' }, icon('close', 12));
+        var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Add this keyword' }, icon('check', 18));
+        var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Clear' }, icon('close', 18));
         [ok, no].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
         function addTyped() {
           var v = input.value.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
@@ -7883,8 +7883,8 @@
       var box = h('input.input.org-chip-edit', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
         placeholder: placeholder, 'aria-label': placeholder });
       box.style.width = Math.max(12, placeholder.length + 2) + 'ch';
-      var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Save', title: 'Save' }, icon('check', 12));
-      var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Cancel', title: 'Cancel' }, icon('close', 12));
+      var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Save', title: 'Save' }, icon('check', 18));
+      var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Cancel', title: 'Cancel' }, icon('close', 18));
       var line = h('span.org-kw-new' + (cls ? '.' + cls + '-box' : ''), box, ok, no);
       // the buttons do not take the focus from the box (so a tap on them is not a blur first)
       [ok, no].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
@@ -8163,7 +8163,7 @@
           last = !words.length || el.classList.contains('is-on') || !!(keepToo && keepToo(el)) || findHit(words, el.findNames);
           if (last) shown++;
           el.hidden = !last;
-        } else if (el.classList.contains('org-alias-row')) el.hidden = !last;
+        } else if (el.classList.contains('org-alias-row')) el.hidden = !last && !el.classList.contains('org-kw-drop');
       });
       box.el.hidden = !chips;
       box.none.hidden = !(chips && !shown);
@@ -8297,8 +8297,8 @@
       var input = h('input.input.org-chip-edit', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
         placeholder: 'Find or add a keyword', 'aria-label': 'Find or add a keyword for ' + n });
       var hint = h('p.concept-drop-hint');
-      var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Add this keyword', title: 'Add' }, icon('check', 12));
-      var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Clear', title: 'Clear' }, icon('close', 12));
+      var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Add this keyword', title: 'Add' }, icon('check', 18));
+      var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Clear', title: 'Clear' }, icon('close', 18));
       [ok, no].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
       function addTyped() {
         var v = U.capital(input.value.replace(/,/g, ' ').replace(/\s+/g, ' ').trim());
@@ -8457,26 +8457,107 @@
     function toggleSelC(n) { if (isSelC(n)) selC = selC.filter(function (x) { return U.fold(x) !== U.fold(n); }); else selC.push(n); }
     function endChoice() { choosing = false; sel = []; selC = []; }
     function redrawChoice() { drawConcepts(); drawCloud(); }
-    // a keyword's aliases: other names looked for with it (AD for Alzheimer's disease); papers and chips show it only
-    var openAlias = null;
+    // a keyword tapped: a list in place under it, as a Concept's. Above a line, the Concepts it is in (ticked; your
+    // others come once three letters are typed in its box); below, its aliases (other names looked for with it, AD for
+    // Alzheimer's disease; papers and chips show it only), and a box that adds one. Nothing changes until Save.
+    var openAlias = null, kwEdit = null;
     function aliasRow(t) {
-      var row = h('div.org-alias-row', { style: '--c:' + labelColour(t) },
-        h('p.concept-panel-head', 'Aliases of ', h('b', t)));
-      var list = h('div.org-alias-list');
-      S.aliasesOf(t).forEach(function (a) {
-        list.appendChild(h('span.org-alias', a, h('button.org-alias-x', { type: 'button', 'aria-label': 'Forget the alias ' + a, onclick: guard(function () { stayPut(function () { S.removeAlias(t, a); drawCloud(); }); }) }, icon('close', 11))));
+      if (!kwEdit || U.fold(kwEdit.name) !== U.fold(t)) {
+        kwEdit = { name: t, inC: S.concepts().filter(function (c) { return c.words.some(function (w) { return U.fold(w) === U.fold(t); }); }).map(function (c) { return c.name; }),
+          aliases: S.aliasesOf(t), q: '' };
+        kwEdit.mine = kwEdit.inC.slice();   // listed whatever is typed (ticked, or ticked once)
+      }
+      var st = kwEdit;
+      function inC(n) { return st.inC.some(function (x) { return U.fold(x) === U.fold(n); }); }
+      // the Concepts
+      var rows = h('div.concept-drop-list', { role: 'group', 'aria-label': 'Concepts with ' + t });
+      var hint = h('p.concept-drop-hint');
+      S.concepts().forEach(function (c) {
+        var box = h('input', { type: 'checkbox' });
+        box.checked = inC(c.name);
+        var r = h('label.concept-drop-row', box, h('span.concept-drop-word', c.name), h('span.concept-drop-n', String(c.words.length)));
+        r.cname = c.name;
+        box.addEventListener('change', function () {
+          if (box.checked) { if (!inC(c.name)) st.inC.push(c.name); if (st.mine.indexOf(c.name) < 0) st.mine.push(c.name); }
+          else st.inC = st.inC.filter(function (x) { return U.fold(x) !== U.fold(c.name); });
+        });
+        rows.appendChild(r);
       });
-      list.appendChild(inlineAdd('Add alias', 'Alias', function (v) {
-        if (sameName(v, t)) return false;
-        var has = preview().filter(function (x) { return U.fold(x) === U.fold(v); })[0];
-        // a keyword of yours made an alias: its papers get this keyword (as a merge)
-        S.addAliases(t, [has || v]);
-        refreshLibrary(false);
-        drawCloud();
-        drawConcepts();
-      }, 'org-alias-add'));
-      row.appendChild(list);
-      row.appendChild(h('div.org-drop-buttons', h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: guard(function () { stayPut(function () { openAlias = null; drawCloud(); }); }) }, 'Done')));
+      var find = h('input.input.org-chip-edit.kw-drop-find', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'search',
+        placeholder: 'Find a Concept', 'aria-label': 'Find a Concept for ' + t });
+      find.value = st.q;
+      function filterRows() {
+        st.q = find.value;
+        var words = U.fold(find.value).split(' ').filter(function (w) { return w; });
+        var enough = words.join(' ').length >= 3, found = 0;
+        Array.prototype.forEach.call(rows.querySelectorAll('.concept-drop-row'), function (x) {
+          var mine = st.mine.indexOf(x.cname) >= 0 || x.querySelector('input').checked;
+          var hit = enough && findHit(words, [U.fold(x.cname)]);
+          if (hit) found++;
+          x.hidden = !(mine || hit);
+        });
+        hint.textContent = !S.concepts().length ? 'No Concepts yet.' : !enough ? (st.mine.length ? 'Type three letters to find other Concepts' : 'Not in a Concept. Type three letters to find one.') : found ? '' : 'No Concept has that.';
+        hint.hidden = !hint.textContent;
+      }
+      find.addEventListener('input', filterRows);
+      find.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); find.blur(); } else if (e.key === 'Escape') { find.value = ''; filterRows(); find.blur(); } });
+      filterRows();
+      // the aliases
+      var list = h('div.org-alias-list');
+      function drawAliases() {
+        D.clear(list);
+        st.aliases.forEach(function (a) {
+          list.appendChild(h('span.org-alias', a, h('button.org-alias-x', { type: 'button', 'aria-label': 'Forget the alias ' + a, onclick: guard(function () {
+            st.aliases = st.aliases.filter(function (x) { return x !== a; }); drawAliases();
+          }) }, icon('close', 12))));
+        });
+        if (!st.aliases.length) list.appendChild(h('span.concept-drop-hint', 'No aliases yet.'));
+      }
+      drawAliases();
+      var aliasBox = h('input.input.org-chip-edit', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
+        placeholder: 'New alias', 'aria-label': 'A new alias for ' + t });
+      function addAlias() {
+        var v = aliasBox.value.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!v) { aliasBox.focus(); return; }
+        if (sameName(v, t)) { D.toast('That is the keyword itself'); return; }
+        if (st.aliases.some(function (x) { return sameName(x, v); })) { D.toast('Already an alias'); return; }
+        st.aliases.push(v); aliasBox.value = ''; drawAliases(); aliasBox.focus();
+      }
+      var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Add this alias', title: 'Add' }, icon('check', 18));
+      var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Clear', title: 'Clear' }, icon('close', 18));
+      [ok, no].forEach(function (x) { x.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
+      ok.addEventListener('click', guard(addAlias));
+      no.addEventListener('click', function () { aliasBox.value = ''; aliasBox.blur(); });
+      aliasBox.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); guard(addAlias)(); } else if (e.key === 'Escape') { aliasBox.value = ''; aliasBox.blur(); } });
+      aliasBox.addEventListener('focus', function () { keepAboveKeyboard(aliasBox); });
+      function close() { stayPut(function () { kwEdit = null; openAlias = null; drawCloud(); }); }
+      var save = h('button.btn.btn-primary.btn-small', { type: 'button', onclick: guard(function () {
+        stayPut(function () {
+          // the Concepts: this keyword in the ticked ones, out of the others
+          var list2 = S.concepts().map(function (c) {
+            var had = c.words.some(function (w) { return U.fold(w) === U.fold(t); }), want = inC(c.name);
+            if (had === want) return c;
+            return { name: c.name, words: want ? c.words.concat([t]) : c.words.filter(function (w) { return U.fold(w) !== U.fold(t); }) };
+          }).filter(function (c) { return c.words.length; });
+          S.setConcepts(list2);
+          // the aliases: those taken away forgotten, the new ones kept (a keyword of yours made an alias: its papers get this one)
+          var before = S.aliasesOf(t);
+          before.forEach(function (a) { if (st.aliases.indexOf(a) < 0) S.removeAlias(t, a); });
+          var added = st.aliases.filter(function (a) { return before.indexOf(a) < 0; }).map(function (v) { return preview().filter(function (x) { return U.fold(x) === U.fold(v); })[0] || v; });
+          if (added.length) S.addAliases(t, added);
+          if (added.length || before.length !== st.aliases.length) refreshLibrary(false);
+          kwEdit = null; openAlias = null;
+          drawConcepts(); drawCloud();
+        });
+        D.toast('Keyword ' + t + ' saved');
+      }) }, 'Save');
+      var row = h('div.org-alias-row.org-concept-drop.org-kw-drop', { style: '--c:' + labelColour(t) },
+        h('p.concept-panel-head', 'In Concepts'), rows, hint,
+        h('span.org-kw-new.concept-drop-add', find),
+        h('hr.kw-drop-sep'),
+        h('p.concept-panel-head', 'Aliases of ', h('b', t)), list,
+        h('span.org-kw-new.concept-drop-add', aliasBox, ok, no),
+        h('div.org-drop-buttons', h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: guard(close) }, 'Cancel'), save));
       return row;
     }
     function drawCloud() { holdPlace(cloud, drawCloudNow); }
@@ -8487,18 +8568,37 @@
       selC = selC.filter(function (n) { return S.concepts().some(function (c) { return U.fold(c.name) === U.fold(n); }); });
       if (choosing && !sel.length && !selC.length) { choosing = false; drawConcepts(); }
       cloud.classList.toggle('is-choosing', choosing);
-      now.forEach(function (t) {
+      // the keywords in at least one Concept first, then a line, then those in none
+      var inSome = {};
+      S.concepts().forEach(function (c) { c.words.forEach(function (w) { inSome[U.fold(w)] = 1; }); });
+      var withC = now.filter(function (t) { return inSome[U.fold(t)]; }), without = now.filter(function (t) { return !inSome[U.fold(t)]; });
+      now = withC.concat(without);
+      now.forEach(function (t, i) {
+        if (i === withC.length && withC.length && without.length) cloud.appendChild(h('div.org-kw-sep', { role: 'separator', 'aria-label': 'Keywords in no Concept below' }));
         var on = choosing && isSel(t);
         var chip = h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', style: '--c:' + labelColour(t) }, t);
         chip.findNames = withAliases([t]);
-        holdOrTap(chip, function () { if (!choosing) { choosing = true; sel = [t]; drawCloud(); } }, function () {
-          choosing = true;
-          if (isSel(t)) sel = sel.filter(function (x) { return U.fold(x) !== U.fold(t); }); else sel.push(t);
+        // hold: start choosing with it (then a tap chooses or leaves one); tap: its Concepts and aliases in a list under it
+        holdOrTap(chip, function () {
+          if (choosing) { if (isSel(t)) sel = sel.filter(function (x) { return U.fold(x) !== U.fold(t); }); else sel.push(t); }
+          else { choosing = true; sel = [t]; }
+          kwEdit = null; openAlias = null;
           drawCloud();
           if (!sel.length && selC.length) drawConcepts();
+        }, function () {
+          if (choosing) {
+            if (isSel(t)) sel = sel.filter(function (x) { return U.fold(x) !== U.fold(t); }); else sel.push(t);
+            drawCloud();
+            if (!sel.length && selC.length) drawConcepts();
+            return;
+          }
+          if (openAlias && U.fold(openAlias) === U.fold(t)) { kwEdit = null; openAlias = null; } else { kwEdit = null; openAlias = t; }
+          drawCloud();
+          var d = cloud.querySelector('.org-kw-drop');
+          if (d) revealUnder(d, chip);
         });
         cloud.appendChild(chip);
-        // its aliases open in a row under it (choose the keyword, then Aliases)
+        // its Concepts and aliases open in a row under it
         if (openAlias && U.fold(openAlias) === U.fold(t)) cloud.appendChild(aliasRow(t));
       });
       // a new keyword: typed in place, at the end of the keywords (the tick or Enter keeps it, the cross or Esc leaves it)

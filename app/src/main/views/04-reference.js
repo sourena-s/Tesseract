@@ -250,8 +250,8 @@
         // a keyword not in this Concept yet: typed at the bottom; it goes into the Concept and onto the paper
         var input = h('input.input.org-chip-edit', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
           placeholder: 'Another keyword', 'aria-label': 'Another keyword for ' + c.name });
-        var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Add this keyword' }, icon('check', 12));
-        var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Clear' }, icon('close', 12));
+        var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Add this keyword' }, icon('check', 18));
+        var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Clear' }, icon('close', 18));
         [ok, no].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
         function addTyped() {
           var v = input.value.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
