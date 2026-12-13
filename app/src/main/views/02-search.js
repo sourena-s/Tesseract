@@ -56,7 +56,7 @@
       D.clear(seg);
       // the search box above is for searching; the subtabs are the Search logic: the keywords and Concepts it is written
       // with, the authors and the journals you read (tapped again: back to the search)
-      [['concepts', 'Keywords'], ['authors', 'Authors'], ['journals', 'Journals'], ['tree', 'Tree']].forEach(function (t) {
+      [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']].forEach(function (t) {
         seg.appendChild(h('button', { type: 'button', role: 'tab', 'data-sub': t[0], 'class': sub === t[0] ? 'is-on' : '', 'aria-selected': sub === t[0] ? 'true' : 'false',
           onclick: guard(function () { showSub(sub === t[0] ? 'search' : t[0]); }) }, t[1]));
       });

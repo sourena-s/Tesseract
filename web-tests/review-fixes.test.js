@@ -115,7 +115,7 @@ async function phone() {
   for (let k = 0; k < 3; k++) { await page.evaluate(() => TESS.views.back()); await page.waitForTimeout(200); }
   await page.click('.tab[data-root=library]'); await page.waitForTimeout(400);
   const subs = await page.$$eval('.search-tabs button', (n) => n.map((x) => x.textContent));
-  ok(subs.join('|') === 'Keywords|Authors|Journals|Tree', 'Search logic has four subtabs: ' + subs);
+  ok(subs.join('|') === 'Keywords|Tree|Authors|Journals', 'Search logic has four subtabs: ' + subs);
   await page.evaluate(() => { const b = document.querySelector('.search-tabs [data-sub=concepts]'); if (!b.classList.contains('is-on')) b.click(); }); await page.waitForTimeout(500);
   ok(await page.isVisible('.view-library .org-inline .org-cloud'), 'Keywords and Concepts open in the subtab');
   ok(await page.evaluate(() => { const b = document.querySelector('.view-library .org-inline-apply'); const n = document.querySelectorAll('.view-library .org-list .org-chip.is-on').length; return n ? !b.hidden : b.hidden; }), 'Apply only when there is something to apply (no Nothing chosen)');
