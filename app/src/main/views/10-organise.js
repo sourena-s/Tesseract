@@ -275,6 +275,53 @@
     // Concepts: a name for several related keywords (aging pathology: Alzheimer, dementia, brain ageing), usable in the
     // reading logic as one element (@aging pathology); saved at once, not with Apply
     var conceptBox = h('div.org-concepts');
+    // A box over the Concepts and one over the keywords: as you type, the chips with those letters stay and the
+    // others step aside. A keyword is found by its name or one of its aliases; a Concept by its name only (not by
+    // the keywords in it). Chips that are chosen always stay. Nothing typed: all of them.
+    function findBox(placeholder, nothing, onType) {
+      // (classes of their own: the search box in the ribbon is the view's one .search-input)
+      var input = h('input.org-find-input', { type: 'text', inputmode: 'search', placeholder: placeholder, 'aria-label': placeholder,
+        autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search' });
+      var clear = D.iconButton('close', 'Clear', guard(function () { input.value = ''; clear.hidden = true; onType(); input.focus(); }), 'org-find-clear');
+      clear.hidden = true;
+      input.addEventListener('input', guard(function () { clear.hidden = !input.value; onType(); }));
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+        else if (e.key === 'Escape' && input.value) { e.preventDefault(); e.stopPropagation(); input.value = ''; clear.hidden = true; onType(); }
+      });
+      return { el: h('div.org-find', icon('search', 18), input, clear), none: h('p.org-find-none', { hidden: 'hidden' }, nothing),
+        words: function () { return U.fold(input.value).split(' ').filter(function (w) { return w; }); } };
+    }
+    /** Every word typed is part of one of the names (no matter capitals or accents). */
+    function findHit(words, names) {
+      return words.every(function (w) { return names.some(function (n) { return n.indexOf(w) >= 0; }); });
+    }
+    /** The chips of one cloud that stay for what is typed in its box; what hangs under a chip (its aliases) goes with it. */
+    function findIn(box, cloudEl, keepToo) {
+      var words = box.words(), chips = 0, shown = 0, last = true;
+      Array.prototype.forEach.call(cloudEl ? cloudEl.children : [], function (el) {
+        if (el.findNames) {
+          chips++;
+          last = !words.length || el.classList.contains('is-on') || !!(keepToo && keepToo(el)) || findHit(words, el.findNames);
+          if (last) shown++;
+          el.hidden = !last;
+        } else if (el.classList.contains('org-alias-row')) el.hidden = !last;
+      });
+      box.el.hidden = !chips;
+      box.none.hidden = !(chips && !shown);
+    }
+    function withAliases(names) {
+      var out = [];
+      names.forEach(function (n) { out.push(U.fold(n)); S.aliasesOf(n).forEach(function (a) { out.push(U.fold(a)); }); });
+      return out;
+    }
+    var findC = findBox('Find a Concept', 'No Concept has that', function () { findConcepts(); });
+    var findK = findBox('Find a keyword or an alias', 'No keyword or alias has that', function () { findKeywords(); });
+    function findConcepts() {
+      // the Concept whose list is open below stays too
+      findIn(findC, conceptBox.querySelector('.concept-cloud'), function (el) { return !!(conceptDrop && conceptDrop.forName && U.fold(conceptDrop.forName) === U.fold(el.findName)); });
+    }
+    function findKeywords() { findIn(findK, cloud); }
     function drawConcepts() {
       D.clear(conceptBox);
       conceptDrop = null;   // drawn afresh: an open Concept list goes with the rest
@@ -284,6 +331,8 @@
         var on = choosing && isSelC(c.name);
         var chip = h('button.label-chip.concept-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', style: '--c:' + labelColour(c.name) },
           h('span.concept-count', String(c.words.length)), h('span.concept-name', c.name));
+        chip.findName = c.name;
+        chip.findNames = [U.fold(c.name)];
         // tap: its keywords in a list below (or, while choosing, chosen or not); hold: start choosing with it
         holdOrTap(chip, function () { if (!choosing) { choosing = true; selC = [c.name]; redrawChoice(); } }, function () {
           if (choosing) { toggleSelC(c.name); redrawChoice(); return; }
@@ -300,6 +349,7 @@
       }, 'org-new-concept');
       row.appendChild(addC);
       conceptBox.appendChild(row);
+      findConcepts();
     }
     /** A chip tapped or held: the screen stays where it is (the chips drawn again do not move it to the tools). */
     function stayPut(fn) {
@@ -462,12 +512,13 @@
     }) }, 'Clear');
     var apply = h('button.btn.btn-primary.btn-block', { type: 'button', onclick: guard(confirmRun) });
     // the tools first (Add, Delete, Merge, Rename, UK / US, the wand), then the AI models (in the subtab; a screen of its
-    // own has them in its top bar), then the keywords, the Concepts and the changes to apply
+    // own has them in its top bar), then the Concepts and the keywords (each under its box to find among them) and
+    // the changes to apply
     var form = h('div.form.org-form',
       bar,
       host ? h('button.btn.btn-quiet.btn-small.org-ai-models', { type: 'button', onclick: guard(openTagSetup) }, icon('sparkle', 16), 'Setup AI models') : null,
-      h('h2.form-section', 'Your keywords'), cloud, aiRow,
-      h('h2.form-section', 'Concepts'), conceptBox,
+      h('h2.form-section', 'Concepts'), findC.el, findC.none, conceptBox,
+      h('h2.form-section', 'Your keywords'), findK.el, findK.none, cloud, aiRow,
       h('h2.form-section.org-changes-head', 'Changes', tickAll, clearBtn), fromFile, list);
     function count() {
       drawFromFile();
@@ -535,6 +586,7 @@
       now.forEach(function (t) {
         var on = choosing && isSel(t);
         var chip = h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', style: '--c:' + labelColour(t) }, t);
+        chip.findNames = withAliases([t]);
         holdOrTap(chip, function () { if (!choosing) { choosing = true; sel = [t]; drawCloud(); } }, function () {
           choosing = true;
           if (isSel(t)) sel = sel.filter(function (x) { return U.fold(x) !== U.fold(t); }); else sel.push(t);
@@ -552,6 +604,7 @@
         manual({ kind: 'new', tag: v });
       }, 'org-new-kw');
       cloud.appendChild(addK);
+      findKeywords();
       drawBar();
       drawChoiceTools();
     }
