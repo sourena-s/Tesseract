@@ -520,9 +520,15 @@
   function openTools() {
     var body = h('div.tools');
     var view = frame('Export and settings', null, body);
-    function tool(ic, label, hint, action, danger) {
-      return h('button.tool', { type: 'button', onclick: guard(action), 'class': danger ? 'is-danger' : '' },
-        icon(ic), h('span.tool-text', h('span.tool-label', label), hint ? h('span.tool-hint', hint) : null));
+    // go: a row that opens another screen (an arrow at its end); the others act at once
+    function tool(ic, label, hint, action, go) {
+      return h('button.tool', { type: 'button', onclick: guard(action) },
+        icon(ic), h('span.tool-text', h('span.tool-label', label), hint ? h('span.tool-hint', hint) : null), go ? h('span.tool-go', { 'aria-hidden': 'true' }, icon('next', 18)) : null);
+    }
+    // the rows of one section, in one box
+    function group(title, rows) {
+      body.appendChild(h('h2.form-section', title));
+      body.appendChild(h('div.tool-group', rows));
     }
     function render() {
       D.clear(body);
@@ -532,32 +538,31 @@
       body.appendChild(h('div.summary',
         h('p.summary-big', plural(st.count, 'reference')),
         h('p.summary-sub', st.withPdf ? plural(st.withPdf, 'PDF') + ' attached, ' + U.formatBytes(st.pdfBytes) + ' on this phone' : 'No PDFs attached yet')));
-      // the records for other reference managers; the whole profile (logic, Concepts, keywords) for Tesseract itself
-      body.appendChild(h('h2.form-section', 'Export'));
-      body.appendChild(tool('export', 'For Zotero', '.json', function () { exportLibrary('csl'); }));
-      body.appendChild(tool('export', 'For EndNote', '.enw', function () { exportLibrary('enw'); }));
-      body.appendChild(tool('export', 'As RIS', 'Mendeley, Paperpile (.ris)', function () { exportLibrary('ris'); }));
-      body.appendChild(tool('export', 'As BibTeX', 'LaTeX, Overleaf (.bib)', function () { exportLibrary('bib'); }));
-      // one backup: the whole profile (papers, notes, keywords, reading logic) as a small .zip, or with PDFs ticked, the
-      // library and its PDFs
+      // the records for other reference managers; the whole profile (logic, Concepts, keywords) for Tesseract itself:
+      // one backup, a small .zip, or with PDFs ticked, the library and its PDFs
       var withPdfs = h('input', { type: 'checkbox', 'aria-label': 'With PDFs' });
       withPdfs.checked = false;
-      body.appendChild(tool('shelf', 'Back up', 'One .zip: papers, notes, keywords, logic', function () {
-        if (withPdfs.checked) { bridge.backup('tesseract-backup-' + U.isoDay(Date.now()) + '.zip', S.buildBackup()); return; }
-        if (!bridge.saveProfile) { D.toast('Update the app to back up'); return; }
-        bridge.saveProfile('tesseract-profile-' + U.isoDay(Date.now()) + '.zip', S.profileExport());
-      }));
-      // a browser keeps no PDFs, so there is nothing to tick there
-      if (!WEB) body.appendChild(h('label.ai-fulltext.backup-pdfs', withPdfs, h('span', h('span.ai-fulltext-title', 'With PDFs'))));
+      group('Export', [
+        tool('export', 'For Zotero', '.json', function () { exportLibrary('csl'); }),
+        tool('export', 'For EndNote', '.enw', function () { exportLibrary('enw'); }),
+        tool('export', 'As RIS', 'Mendeley, Paperpile (.ris)', function () { exportLibrary('ris'); }),
+        tool('export', 'As BibTeX', 'LaTeX, Overleaf (.bib)', function () { exportLibrary('bib'); }),
+        tool('shelf', 'Back up', 'One .zip: papers, notes, keywords, logic', function () {
+          if (withPdfs.checked) { bridge.backup('tesseract-backup-' + U.isoDay(Date.now()) + '.zip', S.buildBackup()); return; }
+          if (!bridge.saveProfile) { D.toast('Update the app to back up'); return; }
+          bridge.saveProfile('tesseract-profile-' + U.isoDay(Date.now()) + '.zip', S.profileExport());
+        }),
+        // a browser keeps no PDFs, so there is nothing to tick there
+        WEB ? null : h('label.ai-fulltext.backup-pdfs', withPdfs, h('span', h('span.ai-fulltext-title', 'With PDFs')))]);
+      var saving = [];
       if (hasDataFolder()) {
         var df = dataFolder();
-        body.appendChild(h('h2.form-section', 'Saving'));
-        body.appendChild(tool('folder', df.granted ? 'Save folder' : 'Save a copy in a folder',
+        saving.push(tool('folder', df.granted ? 'Save folder' : 'Save a copy in a folder',
           df.granted ? folderName() + '; tap to change' : 'Keeps the library if the app is deleted',
           function () { chooseSaveFolder(); }));
-      } else if (!WEB) body.appendChild(tool('import', 'Save folder', folderInfo().label, openDownloadSettings));
+      } else if (!WEB) saving.push(tool('import', 'Save folder', folderInfo().label, openDownloadSettings, true));
       var at = Number(S.getMeta('account_backup_at', '0'));
-      body.appendChild(tool('restore', 'Account copy', accountReady() ? (at ? 'Saved ' + new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '; tap to restore' : 'Tap to restore') : 'Sign in to keep one',
+      saving.push(tool('restore', 'Account copy', accountReady() ? (at ? 'Saved ' + new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '; tap to restore' : 'Tap to restore') : 'Sign in to keep one',
         restoreFromAccount));
       var stray = [];
       try {
@@ -566,15 +571,19 @@
       } catch (e) { stray = []; }
       if (stray.length) {
         var bytes = stray.reduce(function (a, f) { return a + (f.size || 0); }, 0);
-        body.appendChild(tool('trash', 'Clear ' + plural(stray.length, 'unattached PDF'), U.formatBytes(bytes) + ' left over from cancelled imports', function () {
+        saving.push(tool('trash', 'Clear ' + plural(stray.length, 'unattached PDF'), U.formatBytes(bytes) + ' left over from cancelled imports', function () {
           stray.forEach(function (f) { bridge.deleteFile(f.name); });
           render();
           D.toast('Cleared');
         }));
       }
-      // OpenAlex: not AI, but the key the Public library, citations and author search run on
-      body.appendChild(h('h2.form-section', 'Lookups'));
-      body.appendChild(tool('search', 'OpenAlex key', S.getMeta('openalex_key', '') ? 'Ready' : 'Not set up: a few lookups a day', function () { openOpenAlexKey(render); }));
+      group('Saving', saving);
+      // OpenAlex: not AI, but the key the Public library, citations and author search run on; Unpaywall: your email,
+      // with which it says where a paper's free PDF is
+      var mail = S.getMeta('unpaywall_email', '');
+      group('Lookups', [
+        tool('search', 'OpenAlex key', S.getMeta('openalex_key', '') ? 'Ready' : 'Not set up: a few lookups a day', function () { openOpenAlexKey(render); }, true),
+        tool('file', 'Free PDFs', mail ? 'Unpaywall, as ' + mail : 'Add your email to find more', function () { openUnpaywall(render); }, true)]);
       body.appendChild(h('h2.form-section', 'Appearance'));
       var themeSeg = h('div.segment.segment-inline.theme-seg', { role: 'group', 'aria-label': 'Theme' });
       [['night', 'Night'], ['day', 'Day'], ['system', 'As the ' + (WEB ? 'computer' : 'phone')]].forEach(function (t) {
@@ -583,8 +592,7 @@
           onclick: guard(function () { S.setMeta('theme', t[0]); applyTheme(); render(); }) }, t[1]));
       });
       body.appendChild(themeSeg);
-      body.appendChild(h('h2.section-title', 'Help'));
-      body.appendChild(tool('help', 'How adding works', 'Scholar, PubMed, journals, PDFs', openHelp));
+      group('Help', [tool('help', 'How adding works', 'Scholar, PubMed, journals, PDFs', openHelp, true)]);
       body.appendChild(h('p.about', 'Tesseract ' + (info.version || '') + '. The library stays on this ' + (WEB ? 'browser' : 'phone') +
         (accountReady() ? ', with a copy on your Tesseract account' : '') + '. Lookups go to the services named in each step (doi.org, Crossref, PubMed, OpenAlex and others), and AI requests to the services you set up. Text is set in STIX Two (SIL Open Font License).'));
     }

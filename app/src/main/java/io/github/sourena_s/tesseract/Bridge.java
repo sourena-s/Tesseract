@@ -341,6 +341,88 @@ final class Bridge {
         request(id, "GET", url, accept, null, null, false);
     }
 
+    /**
+     * GET a paper's own page (a journal, publisher or preprint page shared to the app), which the page reads for the
+     * DOI the paper names for itself: any https address on the public internet, never one on this phone or its local
+     * network, also when the page sends the request on (each address on the way is checked). Only the start of the
+     * page is read. The answer arrives as an "http" event, as httpGet's.
+     */
+    @JavascriptInterface
+    public void pageGet(final String id, final String url) {
+        network.execute(new Runnable() {
+            @Override
+            public void run() {
+                JSONObject ev = Library.event("http");
+                HttpURLConnection c = null;
+                InputStream in = null;
+                try {
+                    ev.put("id", id);
+                    URL u = new URL(url);
+                    int status;
+                    for (int hop = 0; ; hop++) {
+                        if (!"https".equals(u.getProtocol()) || !publicHost(u.getHost())) throw new IOException("Address not allowed");
+                        c = (HttpURLConnection) u.openConnection();
+                        c.setConnectTimeout(15000);
+                        c.setReadTimeout(25000);
+                        c.setInstanceFollowRedirects(false);
+                        c.setRequestProperty("User-Agent", "Tesseract/" + activity.versionName() + " (Android reference manager)");
+                        c.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+                        status = c.getResponseCode();
+                        String to = c.getHeaderField("Location");
+                        if (status < 300 || status >= 400 || status == 304 || to == null || hop >= 5) break;
+                        u = new URL(u, to);
+                        c.disconnect();
+                        c = null;
+                    }
+                    in = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                    String text = "";
+                    if (in != null) text = new String(readSome(in, 1024 * 1024), StandardCharsets.UTF_8);
+                    ev.put("status", status);
+                    ev.put("body", text);
+                } catch (Throwable t) {
+                    try {
+                        ev.put("status", 0);
+                        ev.put("error", String.valueOf(t.getMessage()));
+                    } catch (JSONException ignored) {
+                        // constant keys
+                    }
+                } finally {
+                    Ingest.close(in);
+                    if (c != null) c.disconnect();
+                }
+                lib.post(ev);
+            }
+        });
+    }
+
+    /** A host on the public internet: not this phone, and no address of a home, office or carrier network. */
+    private static boolean publicHost(String host) {
+        if (host == null || host.isEmpty() || host.indexOf('.') < 0) return false;
+        try {
+            for (java.net.InetAddress a : java.net.InetAddress.getAllByName(host)) {
+                if (a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress() || a.isAnyLocalAddress() || a.isMulticastAddress()) return false;
+                byte[] b = a.getAddress();
+                if (b.length == 16 && (b[0] & 0xfe) == 0xfc) return false;                        // IPv6 unique local (fc00::/7)
+                if (b.length == 4 && (b[0] & 0xff) == 100 && (b[1] & 0xc0) == 64) return false;    // shared carrier space (100.64.0.0/10)
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** The first max bytes of a stream (what a page says of itself is at its start). */
+    private static byte[] readSome(InputStream in, int max) throws IOException {
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream(1 << 16);
+        byte[] buf = new byte[1 << 16];
+        while (bos.size() < max) {
+            int n = in.read(buf, 0, Math.min(buf.length, max - bos.size()));
+            if (n < 0) break;
+            bos.write(buf, 0, n);
+        }
+        return bos.toByteArray();
+    }
+
     /** POST to the Gemini API with the owner's key (tag suggestions). Answer: an "http" event with the same id. */
     @JavascriptInterface
     public void aiPost(String id, String url, String key, String body) {

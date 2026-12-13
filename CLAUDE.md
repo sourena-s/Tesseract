@@ -38,7 +38,8 @@ them, deploy by hand (this computer is signed in and linked to the project):
 ## Code map
 
 - `app/src/main/assets/www/js`: all UI and logic (`views.js` screens, built from `app/src/main/views`, `people.js` network and profile, `dom.js`
-  helpers and the tesseract drawing, `store.js` SQL, `cloud.js` server calls). JavaScript must be pure ASCII: run
+  helpers and the tesseract drawing, `store.js` SQL, `cloud.js` server calls, `lookup.js` and `online.js` the lookup
+  services: every OpenAlex address is built by `TESS.online.oaUrl`, which adds the key and email). JavaScript must be pure ASCII: run
   `python3 tools/ascii_js.py` (special characters as `\uXXXX`).
 - The screens' code is kept in parts in `app/src/main/views/*.js` (navigation, shared, search, adding, reference,
   tools and reading network, AI, paper boxes, Public library, dates and colours, Personal library, organise, theme
@@ -57,7 +58,7 @@ them, deploy by hand (this computer is signed in and linked to the project):
 npm test                                          # check its exit code, not only its output
 node supabase/tests/functions.test.mjs
 sh supabase/tests/run.sh                          # needs a local Postgres (PGHOST, PGPORT, PGUSER)
-node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words
+node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words, search-online
 ```
 
 The older browser tests (`ui`, `people`, `ribbon`, `tags` and others) already fail on main; see the README's *Later*.

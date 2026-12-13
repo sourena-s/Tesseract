@@ -103,6 +103,16 @@ if (typeof window !== 'undefined' && window.TESS_ALL_MESSAGES === undefined) win
           else push({ type: 'http', id: id, status: 0, error: 'Unable to resolve host' });
         }, 30);
       },
+      // a paper's own page (any public https address in the app): answered from the same table
+      pageGet: function (id, url) {
+        calls.push(['pageGet', id, url]);
+        var keys = Object.keys(http), hit = null;
+        for (var i = 0; i < keys.length; i++) if (url.indexOf(keys[i]) >= 0) { hit = http[keys[i]]; break; }
+        setTimeout(function () {
+          if (hit) push({ type: 'http', id: id, status: hit.status, body: hit.body });
+          else push({ type: 'http', id: id, status: 0, error: 'Unable to resolve host' });
+        }, 30);
+      },
       aiPost: function (id, url, key, body) {
         calls.push(['aiPost', id, url, key, body]);
         var reply = (typeof api.__ai === 'function' ? api.__ai(url, body) : api.__ai) || { status: 0, error: 'no network' };
@@ -562,6 +572,7 @@ if (typeof window !== 'undefined' && window.TESS_ALL_MESSAGES === undefined) win
     api.__push = push;
     api.__calls = calls;
     api.__files = files;
+    api.__http = http;   // a test may change an answer between two requests
     api.__db = db;
     api.__net = net;
     api.__push = push;

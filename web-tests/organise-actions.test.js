@@ -14,7 +14,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   const page = app.page;
   await page.evaluate(() => {
     const S = TESS.store;
-    S.insert({ type: 'article', title: 'Ageing mice', authors: ['Noctua, A'], year: 2024, tags: ['ageing', 'Aging', 'mri', 'misc'] });
+    S.insert({ type: 'article', title: 'Ageing mice', authors: ['Noctua, A'], year: 2024, tags: ['ageing', 'Aging', 'scans', 'misc'] });
     S.insert({ type: 'article', title: 'Aging flies', authors: ['Noctua, A'], year: 2024, tags: ['Aging', 'Sleep'] });
     S.insert({ type: 'article', title: 'Owl sight', authors: ['Alba, T'], year: 2025, tags: ['Sleep', 'Vision'] });
     S.setConcepts([{ name: 'Brain ageing', words: ['Ageing', 'Atrophy'] }, { name: 'Ageing brain', words: ['Ageing', 'Dementia'] }, { name: 'Odds', words: ['Misc'] }]);
@@ -31,7 +31,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
       } else if (/Look at all the keywords/.test(text)) {
         window.__asked.push('shelves');
         if (!shelvesTries++) return { status: 200, body: JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Sorry, here are some thoughts about your keywords.' }] } }] }) };
-        actions = [{ op: 'merge_keywords', from: [K(text, 'ageing'), K(text, 'Aging')], into: 'Ageing' }, { op: 'rename_keyword', keyword: K(text, 'mri'), to: 'MRI' },
+        actions = [{ op: 'merge_keywords', from: [K(text, 'ageing'), K(text, 'Aging')], into: 'Ageing' }, { op: 'rename_keyword', keyword: K(text, 'scans'), to: 'MRI' },
           { op: 'delete_keyword', keyword: K(text, 'misc') }];
       } else if (/Papers with keywords/.test(text)) {
         window.__asked.push('moves');
@@ -49,7 +49,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   ok(asked.filter((x) => x === 'shelves').length === 2, 'an answer that could not be read: asked once more (' + asked + ')');
   ok(/could not be read; asking/.test(await page.textContent('.org-log, .view:not(.is-hidden)')), 'and the log says so');
   const chipTexts = await page.$$eval('.org-ai-chips .org-chip', (n) => n.map((c) => c.textContent + (c.querySelector('.icon') ? '+icon' : '')));
-  ok(chipTexts.some((t) => /ageing \+ Aging \u2192 Ageing/i.test(t)) && chipTexts.some((t) => /mri \u2192 MRI/i.test(t)) && chipTexts.some((t) => /^misc/i.test(t)), 'keyword chips from the numbered answer: ' + chipTexts.join(' | '));
+  ok(chipTexts.some((t) => /ageing \+ Aging \u2192 Ageing/i.test(t)) && chipTexts.some((t) => /scans \u2192 MRI/i.test(t)) && chipTexts.some((t) => /^misc/i.test(t)), 'keyword chips from the numbered answer: ' + chipTexts.join(' | '));
   ok(chipTexts.every((t) => /\+icon$/.test(t)), 'each with its tool icon');
   ok(chipTexts.some((t) => /^Sleep \u00b7 1 paper/.test(t)), 'a keyword taken off a paper');
   ok(chipTexts.some((t) => /Brain ageing \+ Ageing brain \u2192 Brain ageing/.test(t)) && chipTexts.some((t) => /^Odds/.test(t)), 'Concepts merged and removed');

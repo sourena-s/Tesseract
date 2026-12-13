@@ -866,7 +866,7 @@
 
   /** Find DOIs and PubMed IDs in a shared link, a pasted citation, or a bare identifier. */
   function findIdentifiers(text) {
-    var out = { dois: [], pmids: [], urls: [] };
+    var out = { dois: [], pmids: [], pmcids: [], urls: [] };
     var s = String(text || '');
     if (!s.trim()) return out;
     var m, re;
@@ -896,6 +896,12 @@
     m = /\barxiv:\s*(\d{4}\.\d{4,5})(?:v\d+)?\b/i.exec(bare);
     if (m) pushUnique(out.dois, '10.48550/arXiv.' + m[1]);
     if (!out.dois.length && !out.pmids.length && /^\s*\d{5,9}\s*$/.test(s)) out.pmids.push(s.trim());
+    // a PubMed Central ID (PMC7505483, as text or in a PMC link), when nothing names a DOI or a PubMed ID
+    out.pmcids = [];
+    if (!out.dois.length && !out.pmids.length) {
+      re = /\bPMC(\d{5,9})\b/g;
+      while ((m = re.exec(s))) pushUnique(out.pmcids, 'PMC' + m[1]);
+    }
     return out;
   }
 

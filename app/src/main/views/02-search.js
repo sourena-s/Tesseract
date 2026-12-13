@@ -1,12 +1,11 @@
   // =====================================================================
-  // Library
+  // Search (online): papers, people on the network, authors and journals; and, on its subtabs, the Search logic
   // =====================================================================
 
-  var lib = { q: '', filter: '', sort: 'added', loaded: 0, total: 0, pageSize: 60, busy: false };
+  var lib = { q: '' };
 
   function buildLibrary() {
     var searchTimer = null;
-    lib.sort = S.getMeta('sort', 'added');
     lib.input = h('input.search-input', {
       type: 'search', placeholder: 'Search online', 'aria-label': 'Search papers, people, authors and journals online',
       autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search',
@@ -24,24 +23,27 @@
     });
     lib.clear = D.iconButton('close', 'Clear search', guard(function () { setQuery(''); lib.input.focus(); }), 'search-clear');
     lib.clear.hidden = true;
-    lib.select = h('select', { 'aria-label': 'Sort order', onchange: guard(function () {
-      lib.sort = lib.select.value;
-      S.setMeta('sort', lib.sort);
-      refreshLibrary(true);
-    }) });
-    S.SORT_LABELS.forEach(function (s) { lib.select.appendChild(h('option', { value: s[0] }, s[1])); });
-    lib.select.value = lib.sort;
-    lib.count = h('span.list-count');
-    lib.list = h('div.list', { role: 'list' });
-    lib.end = h('div.list-end');
     // everything here is online: people on the network, journals and published authors (with Read), then papers.
     // Your own papers are searched in the Personal library.
     lib.found = h('div.author-results.online-found');
     lib.papers = h('div.online-papers');
     lib.online = h('div.search-online', { hidden: true }, lib.found, lib.papers);
-    lib.hint = h('div.empty.search-hint', icon('search', 40), h('p.empty-text', 'Search online for papers, people on the network, authors and journals. To search your own papers, use the Personal library.'));
+    // nothing typed: what can be searched for, the ways to narrow it, and the last searches
+    lib.recent = h('div.search-recent');
+    // what the search box takes, each with what it does (a line of code alone told nobody)
+    function tip(code, what) { return h('li', h('span.search-tip-key', h('code', code)), h('span.search-tip-what', what)); }
+    lib.hint = h('div.search-hint',
+      h('h2.search-hint-title', 'Search online'),
+      h('p.search-hint-text', 'Papers, authors, journals and people on the network. Your own papers are in the Personal library.'),
+      h('ul.search-tips',
+        tip('"exact phrase"', 'These words, together'),
+        tip('-word', 'Papers without it'),
+        tip('year:2020-2024', 'Published in those years'),
+        tip('title:word', 'In the title'),
+        tip('author:name', 'By that author')),
+      h('p.search-tips-more', 'A DOI, a PubMed ID or a link to a paper finds that paper.'),
+      lib.recent);
     lib.body = h('div.view-body', lib.online, lib.hint);
-    lib.meta = h('div.list-meta', lib.count, h('label.sort', lib.select));
     // the reading logic: the authors and the journals you read, each with its keywords, on subtabs of their own
     var readHost = h('div', { role: 'list' });
     var readLead = h('p.note-line.reading-lead');
@@ -63,21 +65,23 @@
       D.iconButton('menu', 'Menu', guard(function () {
         openMainMenu();
       }), 'ribbon-menu'));
-    var fab = h('button.fab', { type: 'button', 'aria-label': 'Add references', onclick: guard(openAddSheet) }, icon('plus', 28));
+    // the + that adds papers: away while results are shown (it would lie over them)
+    lib.fab = h('button.fab', { type: 'button', 'aria-label': 'Add references', onclick: guard(openAddSheet) }, icon('plus', 28));
     function showSub(name) {
       if (name === 'reading') name = 'authors';
       if (name !== 'concepts') Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
       sub = name;
       drawSeg();
       var reading = sub !== 'search';
-      lib.meta.hidden = reading; lib.body.hidden = reading; fab.hidden = reading;
+      lib.body.hidden = reading;
       readBody.hidden = !reading;
       lib.view.isReading = reading;
-      if (reading) lib.view.refresh();
+      lib.fab.hidden = reading || !!onlineQuery();
+      if (reading) lib.view.refresh(); else drawRecent();
     }
     var el = h('section.view.view-library',
       h('header.lib-head', bar, seg),
-      lib.body, readBody, fab);
+      lib.body, readBody, lib.fab);
     drawSeg();
     lib.view = {
       el: el, body: lib.body,
@@ -100,17 +104,33 @@
         if (sub !== 'search') { showSub('search'); return true; }
         if (lib.q) { setQuery(''); return true; }
         return false;
-      },
-      // every paper the list shows (all matches of the search), for Select all
-      allIds: function () {
-        return S.list({ q: libQuery(), filter: lib.filter, sort: lib.sort, limit: Math.max(lib.total, 1), offset: 0 }).rows.map(function (r) { return r.id; });
       }
     };
     return lib.view;
   }
 
-  function libQuery() {
-    return lib.q;
+  // ---- the last searches (on this device only, not in the backups): tapped, searched again
+  var RECENT_MAX = 8;
+  function recentSearches() {
+    try { var l = JSON.parse(OWN.getMeta('recent_searches', '[]')); return Array.isArray(l) ? l.filter(function (x) { return typeof x === 'string' && x; }) : []; } catch (e) { return []; }
+  }
+  function keepSearch(q) {
+    q = String(q || '').replace(/\s+/g, ' ').trim();
+    if (q.length < 3 || demo) return;
+    var l = recentSearches().filter(function (x) { return U.fold(x) !== U.fold(q); });
+    l.unshift(q);
+    OWN.setMeta('recent_searches', JSON.stringify(l.slice(0, RECENT_MAX)));
+  }
+  function drawRecent() {
+    if (!lib.recent) return;
+    D.clear(lib.recent);
+    var l = demo ? [] : recentSearches();
+    if (!l.length) return;
+    lib.recent.appendChild(h('div.search-recent-head', h('span', 'Recent searches'),
+      h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: guard(function () { OWN.setMeta('recent_searches', '[]'); drawRecent(); }) }, 'Clear')));
+    lib.recent.appendChild(h('div.chip-wrap.flush', l.map(function (q) {
+      return h('button.chip.search-recent-chip', { type: 'button', onclick: guard(function () { setQuery(q); }) }, q);
+    })));
   }
 
   /** Search online as you type (after a pause): people, journals and authors with Read, then the papers found. */
@@ -119,18 +139,27 @@
     var q = onlineQuery();
     lib.online.hidden = !q;
     lib.hint.hidden = !!q;
-    if (!q) { lib.findSeq = (lib.findSeq || 0) + 1; D.clear(lib.found); D.clear(lib.papers); lib.lastFind = ''; return; }
+    if (lib.fab) lib.fab.hidden = !!q || !!(lib.view && lib.view.isReading);
+    if (!q) { lib.findSeq = (lib.findSeq || 0) + 1; D.clear(lib.found); D.clear(lib.papers); lib.lastFind = ''; drawRecent(); return; }
     if (q === lib.lastFind) return;
     lib.findTimer = root.setTimeout(guard(function () {
       if (onlineQuery() !== q) return;
       lib.lastFind = q;
-      if (TESS.people && TESS.people.findOnline) TESS.people.findOnline(q, [], lib.found);
+      // a DOI or an ID names one paper, and a search with filters or many words is for papers: no people or journals
+      // are looked for then (each lookup is a request to OpenAlex, and counts)
+      var who = whoToFind(q);
+      if (TESS.people && TESS.people.findOnline && (who.authors || who.journals)) TESS.people.findOnline(q, [], lib.found, who);
+      else D.clear(lib.found);
       onlinePapers(q, lib.papers);
-    }), ms === undefined ? 600 : ms);
+    }), ms === undefined ? 700 : ms);
   }
 
-
-
+  /** Whether what is typed could be a person's name or a journal's: short, plain words (no filters, no numbers). */
+  function whoToFind(q) {
+    if (O.oneId(q) || /(^|\s)-\S|"|\b(?:year|title|author|keyword|tag):|\b(?:AND|OR|NOT)\b|[()]/.test(q)) return { authors: false, journals: false };
+    var words = q.split(/\s+/).filter(Boolean);
+    return { authors: words.length <= 4 && !/\d/.test(q), journals: words.length <= 8 };
+  }
 
   function setQuery(q) {
     lib.q = q;
@@ -146,90 +175,84 @@
     setQuery(q);
   }
 
-  function appendRows(rows) {
-    rows.forEach(function (r) {
-      if (lib.list.firstChild) lib.list.appendChild(h('div.list-divider'));
-      lib.list.appendChild(choosable(rowNode(r, null), r.id, lib.view, function () { openDetail(r.id); }));
-    });
-  }
+  /**
+   * The lists of your own papers are drawn by the Personal library; the Search tab searches online only. Kept for the
+   * many places that say "the library changed" (it once redrew a list here, read from the database at every call).
+   */
+  function refreshLibrary() { /* nothing to draw here */ }
 
-  /** Re-read the list. toTop: start again from the first page (new search); otherwise keep what is loaded and the scroll position. */
-  function refreshLibrary(toTop) {
-    var keep = toTop ? 0 : lib.body.scrollTop;
-    var want = toTop ? lib.pageSize : Math.max(lib.pageSize, lib.loaded);
-    var res = S.list({ q: libQuery(), filter: lib.filter, sort: lib.sort, limit: want, offset: 0 });
-    D.clear(lib.list);
-    lib.total = res.total;
-    lib.loaded = res.rows.length;
-    appendRows(res.rows);
-    var searching = !!(lib.q.trim() || lib.filter);
-    lib.count.textContent = searching ? plural(res.total, 'match', 'matches') : plural(res.total, 'reference');
-    lib.meta.style.display = (res.total || searching) ? '' : 'none';
-    D.clear(lib.end);
-    if (!res.total) {
-      lib.end.appendChild(searching ? emptySearch() : emptyLibrary());
-    } else {
-      if (lib.loaded >= lib.total && lib.total > 12) lib.end.appendChild(h('p', 'End of list'));
-    }
-    lib.body.scrollTop = keep;
-  }
-
-
-  function emptyLibrary() {
-    return h('div.empty',
-      D.mark(96),
-      h('h2.empty-title', 'Nothing to read yet'),
-      h('p.empty-text', 'Share a citation, an article page or a PDF to Tesseract from your browser, or add one here.'),
-      h('button.btn.btn-primary', { type: 'button', onclick: guard(openAddSheet) }, 'Add references'),
-      h('div', h('button.btn.btn-quiet', { type: 'button', onclick: guard(openHelp) }, 'How adding works')));
-  }
-
-  /** Plain words typed in the search box can also be searched for online. */
+  /** What is typed, when it is worth searching for: three characters of words, a filter with a word, or an identifier. */
   function onlineQuery() {
-    var q = lib.q.trim();
-    if (q.length < 3 || /\b(?:year|tag|title):/.test(q)) return '';
-    return q.replace(/(^|\s)-\S+/g, ' ').replace(/"/g, '').replace(/\s+/g, ' ').trim();
-  }
-
-  function emptySearch() {
-    return h('div.empty',
-      h('h2.empty-title', 'No matches'),
-      h('p.empty-text', 'Nothing in your library matches \u201c' + lib.q.trim() + '\u201d.'),
-      h('div', h('button.btn.btn-quiet', { type: 'button', onclick: guard(function () { setQuery(''); }) }, 'Show everything')));
+    var q = lib.q.replace(/\s+/g, ' ').trim();
+    if (q.length < 3) return '';
+    if (O.oneId(q)) return q;
+    return O.parseOnline(q).empty ? '' : q;
   }
 
   // =====================================================================
   // Online search
   // =====================================================================
 
-  /** Papers found online for q, into host: a Follow for the search, then each paper (tap to add). */
+  /** Papers found online for q, into host: a Follow for the search, then each paper (tap to add), 25 at a time. */
   function onlinePapers(q, host) {
     var seq = lib.findSeq = (lib.findSeq || 0) + 1;
     D.clear(host);
-    var list = h('div', { role: 'list' });
-    var status = h('div.online-status', h('div.spinner', { 'aria-hidden': 'true' }), h('span', 'Searching papers\u2026'));
-    host.appendChild(h('div.online-papers-head', h('h2.section-title', 'Papers'), followButton(function (kw) { return O.searchFollow(q, kw); }, tagSuggestions())));
+    var list = h('div.online-list', { role: 'list' });
+    var status = h('div.online-status');
+    var count = h('span.section-count');
+    var one = !!O.oneId(q);
+    // following a search: its plain words (a DOI names one paper; filters are for searching now)
+    var words = one ? '' : O.parseOnline(q).plain;
+    var follow = words ? followButton(function (kw) { return O.searchFollow(words, kw); }, tagSuggestions()) : null;
+    var more = h('button.btn.btn-outline.btn-block.online-more', { type: 'button', hidden: true }, 'Show more');
+    host.appendChild(h('div.online-papers-head', h('h2.section-title', 'Papers', count), follow));
     host.appendChild(status);
     host.appendChild(list);
-    O.search(q, guard(function (res) {
-      if (seq !== lib.findSeq) return;
-      D.clear(status);
-      if (!res.results.length) {
-        status.appendChild(h('p', res.failed >= 2 ? 'The search services could not be reached. Check the internet connection.' : 'No papers were found online for \u201c' + q + '\u201d.'));
-        return;
-      }
-      status.appendChild(h('p', plural(res.results.length, 'paper') + ' from ' + res.source + '. Tap one to add it.' +
-        (res.failed ? ' OpenAlex did not answer; a free OpenAlex key (Export and settings) fixes that.' : '')));
-      res.results.forEach(function (r, i) {
-        if (i) list.appendChild(h('div.list-divider'));
-        var node = rowNode({ id: 0, title: r.title, authors: r.authors, editors: r.editors, year: r.year, journal: r.journal, journalAbbr: r.journalAbbr,
-          volume: r.volume, issue: r.issue, pages: r.pages, publisher: r.publisher, type: r.type, starred: false, pdf: '' }, guard(function () { chooseOnline(r); }));
-        var flags = node.querySelector('.row-flags');
-        if (r._inLibrary !== null) flags.appendChild(h('span.badge-have', 'Have'));
-        else if (r._free) flags.appendChild(h('span.badge-free', 'Free'));
-        list.appendChild(node);
-      });
-    }));
+    host.appendChild(more);
+    var page = 1, shown = 0;
+    function busy(text) { D.clear(status); status.appendChild(h('div.spinner.spinner-small', { 'aria-hidden': 'true' })); status.appendChild(h('span', text)); }
+    function say(text, button) { D.clear(status); status.appendChild(h('p', text)); if (button) status.appendChild(button); }
+    function row(r) {
+      var node = rowNode({ id: 0, title: r.title, authors: r.authors, editors: r.editors, year: r.year, journal: r.journal, journalAbbr: r.journalAbbr,
+        volume: r.volume, issue: r.issue, pages: r.pages, publisher: r.publisher, type: r.type, starred: false, pdf: '' }, guard(function () { chooseOnline(r); }));
+      var flags = node.querySelector('.row-flags');
+      if (r._inLibrary !== null) flags.appendChild(h('span.badge-have', 'Have'));
+      else if (r._free) flags.appendChild(h('span.badge-free', 'Free'));
+      return node;
+    }
+    function load() {
+      O.search(q, guard(function (res) {
+        if (seq !== lib.findSeq) return;
+        more.disabled = false; more.textContent = 'Show more';
+        if (res.failed >= 2) {
+          // nothing answered: said once, here, with a way to try again
+          if (page > 1) { page--; D.toast('The next papers could not be fetched. Try again.'); return; }
+          say('The search services could not be reached. Check the internet connection.',
+            h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: guard(function () { busy('Searching papers\u2026'); load(); }) }, 'Try again'));
+          return;
+        }
+        var why = res.failed && res.why ? ' ' + O.trouble(res.why) : '';
+        var key = res.why === 'budget' && !O.hasKey() ? h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: guard(function () { openOpenAlexKey(); }) }, 'Add a key') : null;
+        if (!res.results.length && page === 1) {
+          say(res.exact ? 'No paper was found for that identifier.' : 'No papers were found for \u201c' + q + '\u201d.' + why, key);
+          return;
+        }
+        res.results.forEach(function (r) {
+          if (list.firstChild) list.appendChild(h('div.list-divider'));
+          list.appendChild(row(r));
+        });
+        shown += res.results.length;
+        more.hidden = !res.more;
+        if (page === 1) keepSearch(q);
+        count.textContent = res.exact || res.failed ? '' : res.total.toLocaleString('en');
+        if (res.exact) say('Found by its ' + (O.oneId(q).doi ? 'DOI' : 'ID') + ', from ' + res.source + '.');
+        else if (res.failed) say(plural(shown, 'paper') + ' from ' + res.source + '.' + why, key);
+        else say(res.total > shown ? 'The ' + shown + ' that fit best.' : plural(shown, 'paper') + '.');
+      }), { page: page });
+    }
+    more.addEventListener('click', guard(function () { page++; more.disabled = true; more.textContent = 'Searching\u2026'; load(); }));
+    busy('Searching papers\u2026');
+    load();
   }
 
   function chooseOnline(r) {
@@ -238,7 +261,6 @@
     function add(withPdf) {
       var res = S.importRefs([r]);
       r._inLibrary = res.ids[0];
-      refreshLibrary(false);
       openDetail(res.ids[0]);
       D.toast('Added to your library');
       if (withPdf) getPdf(res.ids[0], r._pdf);
@@ -251,7 +273,7 @@
       { icon: 'share', label: 'Share', hint: 'Privately, publicly or to another app', action: guard(function () {
         // a note or a public share keeps the paper in your library first
         var x = { ref: r };
-        openShareSheet(null, x, { add: function () { var res = S.importRefs([r]); x.have = res && res.ids ? res.ids[0] : null; refreshLibrary(false); } });
+        openShareSheet(null, x, { add: function () { var res = S.importRefs([r]); x.have = res && res.ids ? res.ids[0] : null; } });
       }) }
     ]);
   }
@@ -754,7 +776,8 @@
     var btn = h('button.btn.btn-quiet.follow-btn', { type: 'button' });
     function sync() {
       var on = S.findFollow(f.kind, f.label, f.oa) !== null;
-      btn.textContent = f.kind === 'author' ? (on ? 'Reading' : 'Read') : (on ? 'Following' : 'Follow');
+      // a search: said in full, so "Follow" beside the papers is not taken for following somebody
+      btn.textContent = f.kind === 'author' ? (on ? 'Reading' : 'Read') : f.kind === 'search' ? (on ? 'Following this search' : 'Follow this search') : (on ? 'Following' : 'Follow');
       btn.classList[on ? 'add' : 'remove']('is-on');
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     }

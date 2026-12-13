@@ -19,10 +19,40 @@
     w.done(ev);
   }
 
-  function httpGet(url, accept, done) {
+  /** OpenAlex said the day's allowance is used up (HTTP 429 with that reason), not "too fast". */
+  function budgetGone(ev) {
+    if (!ev || ev.status !== 429) return false;
+    var o = null;
+    try { o = JSON.parse(ev.body); } catch (e) { o = null; }
+    // the answer names its reason (daily_budget) or its error (not_enough_credits); a per-second limit names another
+    var reason = o && (o.reason || o.error) ? String(o.reason || o.error) : '';
+    if (reason) return /budget|credit/i.test(reason);
+    return /daily[_ ]budget|not_enough_credits/i.test(String(ev.body || ''));
+  }
+
+  /**
+   * Worth asking again: OpenAlex answering "too fast" (HTTP 429: it counts requests per second, and a refused one
+   * costs nothing), or any service with a short hiccup (502 to 504, once). Not a used-up daily allowance, which stays
+   * used up, and not "no connection", which the screen reports at once.
+   */
+  function askAgain(ev, url, tries) {
+    if (!ev || tries >= RETRY_AFTER.length) return false;
+    // OpenAlex's "too fast": twice. Another service's 429 is its shared allowance used up (Semantic Scholar's often
+    // is), and asking again would only keep the screen waiting
+    if (ev.status === 429) return /^https:\/\/api\.openalex\.org\//.test(url) && !budgetGone(ev);
+    return tries === 0 && (ev.status === 502 || ev.status === 503 || ev.status === 504);
+  }
+  var RETRY_AFTER = [1200, 2600];   // ms before the second and the third try
+
+  function httpGet(url, accept, done) { send(url, accept, done, 0); }
+
+  function send(url, accept, done, tries) {
     var id = 'h' + (++seq);
     waiting[id] = {
-      done: done,
+      done: function (ev) {
+        if (askAgain(ev, url, tries)) { setTimeout(function () { send(url, accept, done, tries + 1); }, RETRY_AFTER[tries]); return; }
+        done(ev);
+      },
       timer: setTimeout(function () {
         if (!waiting[id]) return;
         delete waiting[id];
@@ -55,6 +85,19 @@
       var ref = firstRef(ev.body || '');
       if (!ref || !ref.title) { cb({ kind: 'notfound', message: 'No record was found for PubMed ID ' + pmid + '.' }); return; }
       if (!ref.pmid) ref.pmid = String(pmid);
+      cb(null, ref);
+    });
+  }
+
+  /** The paper with this PubMed Central ID (PMC7505483), from Europe PMC. cb(err, ref) */
+  function lookupPmcid(pmcid, cb) {
+    httpGet('https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=1&query=' + encodeURIComponent('PMCID:' + pmcid), 'application/json', function (ev) {
+      if (ev.status !== 200) { cb(failure(ev, pmcid)); return; }
+      var hit = null;
+      try { hit = JSON.parse(ev.body).resultList.result[0] || null; } catch (e) { hit = null; }
+      if (!hit || !TESS.online || !TESS.online.epmcToRef) { cb({ kind: 'notfound', message: 'No record was found for ' + pmcid + '.' }); return; }
+      var ref = TESS.online.epmcToRef(hit);
+      if (!ref.pmcid) ref.pmcid = pmcid;
       cb(null, ref);
     });
   }
@@ -122,6 +165,7 @@
       pmids.forEach(function (p) { jobs.push({ kind: 'pmid', id: p }); });
       dois.forEach(function (d) { jobs.push({ kind: 'doi', id: d }); });
     }
+    (ids.pmcids || []).forEach(function (p) { jobs.push({ kind: 'pmcid', id: p }); });
     jobs = jobs.slice(0, 150);
     var results = [], i = 0;
     function next() {
@@ -133,6 +177,7 @@
         next();
       }
       if (job.kind === 'doi') { lookupDoi(job.id, finish); return; }
+      if (job.kind === 'pmcid') { lookupPmcid(job.id, finish); return; }
       lookupPmid(job.id, function (err, ref) {
         if (err && job.fallback) { lookupDoi(job.fallback, finish); return; }
         finish(err, ref);
@@ -147,8 +192,16 @@
    * others) or its canonical link. Never a DOI from the page's text, which may be a cited paper's.
    * done({ dois: [], pmids: [] }), empty when the page names none or cannot be read.
    */
+  /** A paper's own page: the app fetches any public https page for this (pageGet); an older app only its lookup services. */
+  function pageGet(url, done) {
+    if (!bridge.pageGet) { httpGet(url, 'text/html,application/xhtml+xml', done); return; }
+    var id = 'h' + (++seq);
+    waiting[id] = { done: done, timer: setTimeout(function () { if (!waiting[id]) return; delete waiting[id]; done({ status: 0, error: 'timeout' }); }, 30000) };
+    bridge.pageGet(id, url);
+  }
+
   function idsFromPage(url, done) {
-    httpGet(url, 'text/html,application/xhtml+xml', function (ev) {
+    pageGet(url, function (ev) {
       var out = { dois: [], pmids: [], title: '' };
       if (!ev.status || ev.status >= 400 || !ev.body) { done(out); return; }
       var html = String(ev.body).slice(0, 600000);
@@ -198,7 +251,8 @@
     var q = String(text || '').replace(/https?:\/\/\S+/g, ' ').replace(/["\u201c\u201d,|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 250);
     if (q.length < 12 || !TESS.online || !TESS.online.oaToRef) { cb([]); return; }
     function ask(field, label, next) {
-      httpGet('https://api.openalex.org/works?per-page=10&filter=' + field + '.search:' + encodeURIComponent('"' + q + '"'), 'application/json', function (ev) {
+      // with your OpenAlex key (as every OpenAlex call), and only the fields a paper is drawn from
+      httpGet(TESS.online.oaUrl('works?per-page=10&filter=' + field + '.search:' + encodeURIComponent('"' + q + '"') + '&select=' + TESS.online.OA_FIELDS), 'application/json', function (ev) {
         var list = [];
         try { list = ev.status === 200 ? (JSON.parse(ev.body).results || []) : []; } catch (e) { list = []; }
         var refs = list.map(function (w) { var r = TESS.online.oaToRef(w); r._from = label; return r; }).filter(function (r) { return r && r.title; });
@@ -209,5 +263,5 @@
   }
   function decodeURIComponentSafe(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
 
-  TESS.lookup = { init: init, onHttpEvent: onHttpEvent, get: httpGet, idsFromPage: idsFromPage, searchPhrase: searchPhrase, lookupDoi: lookupDoi, lookupPmid: lookupPmid, pubmedFor: pubmedFor, resolve: resolve };
+  TESS.lookup = { init: init, onHttpEvent: onHttpEvent, get: httpGet, budgetGone: budgetGone, idsFromPage: idsFromPage, searchPhrase: searchPhrase, lookupDoi: lookupDoi, lookupPmid: lookupPmid, lookupPmcid: lookupPmcid, pubmedFor: pubmedFor, resolve: resolve };
 })(typeof window !== 'undefined' ? window : global);

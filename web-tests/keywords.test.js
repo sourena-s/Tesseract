@@ -47,6 +47,11 @@ initSqlJs().then(function (SQL) {
 
   eq(['miRNA', 'lncRNA', 'scRNA-seq', 'p53', 'p-tau', 'mRNA', 'tau', 'tau, sleep', '@memory'].map(U.capital),
     ['miRNA', 'lncRNA', 'scRNA-seq', 'p53', 'p-tau', 'mRNA', 'Tau', 'Tau, Sleep', '@Memory'], 'capitals: acronyms and p53 kept');
+  // acronyms typed in lower case; a word that is also an acronym only when typed all in lower case
+  eq(['dna', 'brain mri', 'Gwas', 'crispr screens', 'mrna', 'uk biobank', 'pet imaging', 'Pet scans', 'also', 'adhd, sleep'].map(U.capital),
+    ['DNA', 'Brain MRI', 'GWAS', 'CRISPR screens', 'mRNA', 'UK biobank', 'PET imaging', 'Pet scans', 'Also', 'ADHD, Sleep'], 'capitals: acronyms typed in lower case');
+  var c = S.insert({ type: 'article', title: 'Scans', authors: ['Strix, B'], tags: ['mri', 'gwas'], doi: '10.1/c' });
+  eq(S.get(c).tags.slice().sort(), ['GWAS', 'MRI'], 'and kept that way on a paper');
   eq(T.parseTags('["3D imaging","16S rRNA","5-HT"]', []), ['3D imaging', '16S rRNA', '5-HT'], 'AI keywords keep their digits');
   eq(T.parseTags('Tau; Sleep; Microglia', []), ['Tau', 'Sleep', 'Microglia'], 'and are split on semicolons');
   eq(T.parseTags('1) tau 2) sleep', []), ['Tau', 'Sleep'], 'and numbered on one line');

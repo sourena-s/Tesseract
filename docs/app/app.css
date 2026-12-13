@@ -197,12 +197,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .chip { flex: none; height: 32px; padding: 0 11px; margin-right: 6px; border: 1px solid var(--line); border-radius: 3px; background: none; font-size: var(--fs-m); color: var(--text-2); }
 .chip.is-on { background: var(--raised); border-color: var(--text-3); color: var(--text); font-weight: 500; }
 
-.list-meta { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px 6px; min-height: 40px; border-bottom: 1px solid var(--line); }
-.list-count { font-size: var(--fs-m); color: var(--text-3); }
-.sort { position: relative; display: flex; align-items: center; color: var(--text-2); font-size: var(--fs-m); }
-.sort select { -webkit-appearance: none; appearance: none; border: 0; background: transparent; padding: 6px 18px 6px 6px; font-size: var(--fs-m); color: var(--text-2); text-align: right; direction: rtl; }
-.sort select option { direction: ltr; color: #171B34; }
-.sort::after { content: ""; position: absolute; right: 2px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); pointer-events: none; }
 
 /* A reference list set like a bibliography: the year hangs in the margin, the entry follows. */
 .row { display: flex; width: 100%; padding: 14px 16px 14px 0; align-items: flex-start; }
@@ -218,7 +212,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .row-flags .icon { color: var(--amber); margin-bottom: 6px; }
 .badge-pdf { display: block; padding: 2px 6px 1px; border-radius: 5px; background: var(--amber); color: var(--amber-ink); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.05em; }
 .list-divider { height: 1px; margin-left: 60px; background: var(--line); }
-.list-end { padding: 18px 16px 96px; text-align: center; font-size: var(--fs-s); color: var(--text-3); }
 .online-btn { margin-top: 14px; max-width: 100%; }
 .online-status { display: flex; align-items: center; padding: 6px 20px 12px; font-size: var(--fs-m); color: var(--text-2); }
 .online-status .spinner { margin-right: 12px; width: 20px; height: 20px; }
@@ -1298,7 +1291,6 @@ html[data-theme="day"] .pcard-copied { color: #1a7f45; }
 /* Search tab: online only */
 .online-papers-head { display: flex; align-items: center; justify-content: space-between; padding-right: 12px; }
 .online-papers .online-status { padding: 2px 20px 8px; color: var(--text-3); font-size: var(--fs-s); }
-.search-hint { padding-top: 48px; color: var(--text-3); }
 .search-hint[hidden] { display: none; }
 /* a filter page's name, in yellow; at its right a small square: a cross while its chips are on, empty to bring them back */
 .filter-panel .filter-head.is-toggle { min-height: 0; padding: 4px 2px 3px; }
@@ -2555,3 +2547,92 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
   border: 1px solid var(--line); border-radius: 10px; background: var(--bg); z-index: 3; }
 .fold-handle.has-topics:not(.is-open) { padding-top: 6px; }
 .fold-grip { flex-direction: row; gap: 0; }
+
+/* ------------------------------------------------------------------ review, December 2026: settings in groups, the
+   search screen on one grid, and the loose ends of spacing. Rows of text start 20px from the edge and boxes 16px, as
+   everywhere else; on the search screen names and titles share one column, with badges and years hanging before it. */
+html {
+  --edge: 20px;       /* where a row of text starts */
+  --box-edge: 16px;   /* where a box (a field, a card, a group of rows) starts */
+  --hang: 76px;       /* the search screen's text column: a 44px badge or a year hangs before it */
+  --r-s: 8px;         /* small buttons */
+  --r-m: 12px;        /* fields, buttons, cards */
+  --r-l: 16px;        /* groups of rows */
+  --ok: #3FAE6A;      /* done, ready, added */
+}
+html[data-theme="day"] { --ok: #1A7F45; }
+/* tick boxes, lists that drop down and scroll bars in the app's theme, not the phone's (a white box on black) */
+html { color-scheme: dark; }
+html[data-theme="day"] { color-scheme: light; }
+
+/* Export and settings: each section's rows in one box, a line between them, an arrow on the rows that open a screen */
+.tools .form-section { margin: 24px var(--edge) 8px; font-size: var(--fs-s); font-weight: 600; color: var(--text-3); text-transform: none; letter-spacing: 0; }
+.tools .summary { margin: 4px var(--box-edge) 0; border-radius: var(--r-l); }
+.tool-group { margin: 0 var(--box-edge); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); overflow: hidden; }
+.tool-group > .tool { min-height: 58px; padding: 9px 10px 9px 14px; }
+.tool-group > .tool + .tool { border-top: 1px solid var(--line); }
+.tool-group > .tool:active { background: var(--raised); }
+.tool-group > .tool > .icon { margin-right: 14px; }
+.tool-go { flex: none; display: flex; margin-left: 6px; color: var(--text-3); }
+.tool .tool-go .icon { margin-right: 0; color: inherit; }
+.tool-hint { overflow-wrap: anywhere; }
+/* With PDFs belongs to Back up: under its words, no box of its own */
+.tool-group > .backup-pdfs { align-items: center; margin: -4px 0 0; padding: 0 14px 12px 50px; border: 0; border-radius: 0; }
+.tool-group > .backup-pdfs input { margin-top: 0; }
+.tool-group > .backup-pdfs .ai-fulltext-title { font-size: var(--fs-m); color: var(--text-2); }
+.tools .theme-seg { margin: 0 var(--box-edge); background: var(--surface); }
+.tools .about { padding: 22px var(--edge) 0; }
+
+/* Search logic, nothing typed: what the box takes, then the last searches */
+.search-hint { padding: 22px var(--box-edge) 120px; color: var(--text-2); }
+.search-hint-title { padding: 0 4px; font-family: var(--serif); font-size: var(--fs-xl); line-height: 1.25; font-weight: 600; color: var(--text); }
+.search-hint-text { margin-top: 6px; padding: 0 4px; max-width: 34em; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+.search-tips { list-style: none; margin: 18px 0 0; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); }
+.search-tips li { display: flex; align-items: center; min-height: 46px; padding: 8px 0; }
+.search-tips li + li { border-top: 1px solid var(--line); }
+.search-tip-key { flex: none; width: 9.5em; font-size: var(--fs-m); }
+.search-tips code { display: inline-block; padding: 2px 7px; border-radius: 6px; background: var(--raised); color: var(--text); font-family: var(--sans); font-size: var(--fs-m); white-space: nowrap; }
+.search-tip-what { flex: 1 1 auto; min-width: 0; font-size: var(--fs-m); line-height: 1.35; color: var(--text-2); }
+.search-tips-more { margin-top: 12px; padding: 0 4px; font-size: var(--fs-m); line-height: 1.45; color: var(--text-3); }
+.search-recent { margin-top: 22px; }
+.search-recent:empty { display: none; }
+.search-recent-head { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 0 0 4px; font-size: var(--fs-s); font-weight: 600; color: var(--text-3); }
+.search-recent-head .btn { margin-right: -8px; font-weight: 500; }
+.search-recent .chip-wrap { padding: 4px 0 0; }
+.search-recent-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+
+/* Search logic, found: the names of sections at the row edge; journals, authors and papers in one text column */
+.search-online .section-title { padding: 18px var(--edge) 4px; font-size: var(--fs-s); font-weight: 600; color: var(--text-3); }
+.search-online .note-line { padding-top: 2px; padding-bottom: 4px; font-size: var(--fs-s); color: var(--text-3); }
+.search-online .result-row > .person-row { padding: 11px 8px 11px var(--box-edge); }
+.search-online .person-row.has-avatar .journal-badge, .search-online .person-row.has-avatar .scholar-badge, .search-online .person-row.has-avatar .avatar { margin-right: 0; }
+.search-online .person-row.has-avatar > .person-text { margin-left: 16px; }
+.search-online .person-name { font-size: var(--fs-l); line-height: 1.27; }
+.search-online .person-sub { font-size: var(--fs-s); line-height: 1.4; }
+.search-online .result-actions { padding-right: var(--box-edge); }
+.search-online .result-actions .btn-small { min-width: 68px; min-height: 34px; padding: 0 12px; }
+.online-papers { padding: 6px 0 2px; }
+.online-papers-head { align-items: center; min-height: 44px; margin-top: 12px; padding: 0 8px 0 var(--edge); }
+.online-papers-head .section-title { padding: 0; }
+.online-papers-head .btn { min-height: 36px; flex: none; }
+.section-count { margin-left: 8px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.online-papers .online-status { align-items: center; padding: 0 var(--edge) 6px; }
+.online-status > p { flex: 1 1 auto; min-width: 0; line-height: 1.4; }
+.online-status .btn { flex: none; min-height: 36px; margin-left: 8px; }
+.online-list .row { padding-left: var(--box-edge); }
+.online-list .list-divider { margin-left: var(--hang); margin-right: var(--box-edge); }
+.search-online .author-results { padding-bottom: 4px; }
+.online-papers .online-more { width: auto; margin: 10px var(--box-edge) 0; }
+.online-papers .online-more[hidden] { display: none; }
+
+/* Reading authors and journals: the opening lines at the row edge (they were indented twice) */
+.note-line.reading-lead { margin-left: 0; margin-right: 0; }
+
+/* loose ends: an icon above an empty screen's words stands in the middle; the ways back to a library are one width;
+   a button under a field keeps clear of it */
+.empty > .icon { margin-left: auto; margin-right: auto; }
+.empty .keeper { margin-top: 30px; }
+.empty .keeper .btn { display: flex; width: 100%; max-width: 280px; margin: 10px auto 0; }
+.empty .keeper .empty-text + .btn { margin-top: 16px; }
+.form > .field + .btn-block { margin-top: 12px; }
+.btn-quiet:active { opacity: 0.6; }
