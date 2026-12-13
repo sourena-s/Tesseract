@@ -2702,11 +2702,14 @@ html[data-theme="day"] { color-scheme: light; }
 .tree-del { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--tree-w); height: var(--tree-h); padding: 0; border: 0; border-radius: 6px; background: none; color: var(--danger); opacity: .8; cursor: pointer; }
 .tree-del:hover, .tree-del:active, .tree-del.is-on { opacity: 1; background: color-mix(in srgb, var(--danger) 16%, transparent); }
 .tree-del .icon { width: 14px; height: 14px; }
-.tree-del + .tree-add, .tree-del + .tree-add-box { margin-left: 6px; }
-.tree-name { line-height: var(--tree-h); padding: 0 3px 0 4px; }
-.tree-concept { font-weight: 600; color: color-mix(in srgb, var(--c, #888) 85%, white); }
+.tree-del + .tree-add, .tree-del + .tree-add-box, .tree-name + .tree-add, .tree-name + .tree-add-box { margin-left: 6px; }
+.tree-name { line-height: var(--tree-h); padding: 0 3px 0 4px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.tree-name.is-editable { cursor: pointer; }
+/* a Concept: a chip in its colour, its name white (keywords and aliases are plain names) */
+.tree-name.tree-concept { align-self: center; box-sizing: border-box; height: 22px; line-height: 20px; margin: 3px 3px 3px 2px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--c, #888) 70%, transparent); border-radius: 5px; background: color-mix(in srgb, var(--c, #888) 22%, transparent); color: #fff; font-weight: 600; }
+html[data-theme="day"] .tree-name.tree-concept { color: var(--text); }
 .tree-kw { color: color-mix(in srgb, var(--c, #888) 85%, white); }
-html[data-theme="day"] .tree-concept, html[data-theme="day"] .tree-kw { color: color-mix(in srgb, var(--c, #888) 75%, black); }
+html[data-theme="day"] .tree-kw { color: color-mix(in srgb, var(--c, #888) 75%, black); }
 .tree-alias { color: var(--text-2); font-style: italic; }
 .tree-none { color: var(--text-3); }
 .tree-name.is-marked { text-decoration: line-through; text-decoration-color: var(--danger); opacity: .6; }
@@ -2716,5 +2719,6 @@ html[data-theme="day"] .tree-concept, html[data-theme="day"] .tree-kw { color: c
 .kw-tree .tree-add-box .org-chip-edit { height: 28px; }
 .kw-tree .tree-add-box .org-kw-ok, .kw-tree .tree-add-box .org-kw-no { width: 28px; height: 28px; }
 .kw-tree .tree-drop { box-sizing: border-box; width: min(320px, calc(100vw - 96px)); margin: 2px 0 8px 2px; white-space: normal; }
-.tree-marks { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: flex-end; gap: 8px; margin: 0 -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+.tree-marks { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
 .tree-marks[hidden] { display: none; }
+.tree-marks-hint { flex: 1 1 auto; min-width: 0; font-size: var(--fs-xs); line-height: 1.3; color: var(--text-3); }
