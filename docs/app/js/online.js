@@ -264,16 +264,18 @@
     var url = 'works?per-page=' + PER_PAGE + (page > 1 ? '&page=' + page : '') + '&select=' + OA_FIELDS +
       (pq.oaSearch ? '&search=' + encodeURIComponent(pq.oaSearch) : '') + (pq.oaFilter ? '&filter=' + pq.oaFilter : '');
     L.get(oaUrl(url), 'application/json', function (ev) {
-      var list = null, count = 0;
+      var list = null, count = 0, got = 0;
       if (ev.status === 200) {
         try {
           var d = JSON.parse(ev.body);
+          got = d.results.length;
           list = d.results.map(oaToRef).filter(function (r) { return r.title; });
           count = Number(d.meta && d.meta.count) || 0;
         } catch (e) { list = null; }
       }
       if (list) {
-        var kept = { results: merged(list), total: Math.max(count, list.length), more: list.length >= PER_PAGE && page * PER_PAGE < count && page < MAX_PAGES };
+        // a further page only after a full one (a short page is the last)
+        var kept = { results: merged(list), total: Math.max(count, list.length), more: got >= PER_PAGE && page * PER_PAGE < count && page < MAX_PAGES };
         remember(key, kept);
         done({ results: kept.results.slice(), failed: 0, source: 'OpenAlex', total: kept.total, more: kept.more, why: '' });
         return;

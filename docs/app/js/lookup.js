@@ -31,14 +31,16 @@
   }
 
   /**
-   * Worth asking once more: a service that answered "too fast" (HTTP 429: OpenAlex counts requests per second, and a
-   * refused one costs nothing) or had a short hiccup (502 to 504). Not a used-up daily allowance, which stays used up,
-   * and not "no connection", which the screen reports at once.
+   * Worth asking again: OpenAlex answering "too fast" (HTTP 429: it counts requests per second, and a refused one
+   * costs nothing), or any service with a short hiccup (502 to 504, once). Not a used-up daily allowance, which stays
+   * used up, and not "no connection", which the screen reports at once.
    */
-  function askAgain(ev) {
-    if (!ev) return false;
-    if (ev.status === 429) return !budgetGone(ev);
-    return ev.status === 502 || ev.status === 503 || ev.status === 504;
+  function askAgain(ev, url, tries) {
+    if (!ev || tries >= RETRY_AFTER.length) return false;
+    // OpenAlex's "too fast": twice. Another service's 429 is its shared allowance used up (Semantic Scholar's often
+    // is), and asking again would only keep the screen waiting
+    if (ev.status === 429) return /^https:\/\/api\.openalex\.org\//.test(url) && !budgetGone(ev);
+    return tries === 0 && (ev.status === 502 || ev.status === 503 || ev.status === 504);
   }
   var RETRY_AFTER = [1200, 2600];   // ms before the second and the third try
 
@@ -48,7 +50,7 @@
     var id = 'h' + (++seq);
     waiting[id] = {
       done: function (ev) {
-        if (tries < RETRY_AFTER.length && askAgain(ev)) { setTimeout(function () { send(url, accept, done, tries + 1); }, RETRY_AFTER[tries]); return; }
+        if (askAgain(ev, url, tries)) { setTimeout(function () { send(url, accept, done, tries + 1); }, RETRY_AFTER[tries]); return; }
         done(ev);
       },
       timer: setTimeout(function () {
