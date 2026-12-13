@@ -8486,8 +8486,8 @@
     function startRename(key, text, info) {
       closeBoxes();
       remember();
-      // (two lines, no wider than the screen leaves: a long name wraps in it; Enter saves)
-      var box = h('textarea.input.org-chip-edit.tree-rename-input', { rows: '2', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
+      // (one line, short: a long name scrolls in it)
+      var box = h('input.input.org-chip-edit.tree-rename-input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
         'aria-label': 'New name for ' + text });
       box.value = text;
       function fit() { /* (its size is set by the page) */ }
