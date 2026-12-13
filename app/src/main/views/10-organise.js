@@ -2,6 +2,10 @@
   // Organise: proposals to merge, rename and fill shelves, each accepted or skipped by the person
   // =====================================================================
 
+  // a chip held in Search logic, Keywords: true from the hold until the next press anywhere (see holdOrTap)
+  var pressHeld = false;
+  doc.addEventListener('pointerdown', function () { pressHeld = false; }, true);
+
   /** Two names the same, whatever the case, spacing or British and American spelling (Ageing, aging). */
   function sameName(a, b) { return TESS.logic.canonWords(a).join(' ') === TESS.logic.canonWords(b).join(' '); }
   /**
@@ -272,6 +276,81 @@
     cs.forEach(function (c) { if (!fileC[key(c.name)]) out.push({ kind: 'concept-delete', name: c.name, papers: 0, why: 'Not in the keywords file', off: true }); });
     return out;
   }
+  /**
+   * Tree (an experiment): everything as the tree command draws folders. Concepts first, under each its keywords, under
+   * each keyword its aliases (the leaves); the keywords in no Concept at the end. At every level a + that becomes a box
+   * in place: a new Concept (it starts with a keyword of its own name: a Concept has at least one), a keyword for that
+   * Concept (one of yours, or a new one), an alias for that keyword. What is added is kept at once.
+   */
+  function openKeywordTree(host) {
+    var EL = '\u251c\u2500\u2500 ', LAST = '\u2514\u2500\u2500 ', BAR = '\u2502   ', GAP = '    ';
+    function line(prefix, last, node, cls) {
+      return h('div.tree-line' + (cls ? '.' + cls : ''), { role: 'treeitem' }, h('span.tree-branch', { 'aria-hidden': 'true' }, prefix + (last ? LAST : EL)), node);
+    }
+    function plus(label, placeholder, onSave) {
+      return inlineAdd(label, placeholder, function (v) { var kept = onSave(v); if (kept !== false) draw(); return kept; }, 'tree-add');
+    }
+    function clean(v) { return U.capital(v.replace(/[,@]/g, ' ').replace(/\s+/g, ' ').trim()); }
+    /** One of your keywords by this name (or the keyword it is an alias of); else the name itself, new. */
+    function keywordFor(v) {
+      var all = S.tagCounts().map(function (t) { return t.tag; });
+      return all.filter(function (x) { return sameName(x, v); })[0] || all.filter(function (x) { return U.fold(x) === U.fold(S.mainOf(v)); })[0] || v;
+    }
+    function keywordLines(box, prefix, words, addKeyword) {
+      words.forEach(function (w) {
+        box.appendChild(line(prefix, false, h('span.tree-kw', { style: '--c:' + labelColour(w) }, w)));
+        var deeper = prefix + BAR;
+        S.aliasesOf(w).forEach(function (a) { box.appendChild(line(deeper, false, h('span.tree-alias', a))); });
+        box.appendChild(line(deeper, true, plus('alias', 'Alias of ' + w, function (v) {
+          v = v.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+          if (sameName(v, w)) { D.toast('That is the keyword itself'); return false; }
+          // a keyword of yours made an alias: its papers get this keyword (as a merge)
+          var mine = S.tagCounts().filter(function (t) { return U.fold(t.tag) === U.fold(v); })[0];
+          S.addAliases(w, [mine ? mine.tag : v]);
+          if (mine) refreshLibrary(false);
+        })));
+      });
+      box.appendChild(line(prefix, true, plus('keyword', 'Keyword', addKeyword)));
+    }
+    function draw() {
+      holdPlace(host, function () {
+        D.clear(host);
+        var box = h('div.kw-tree', { role: 'tree', 'aria-label': 'Concepts, keywords and aliases' });
+        var concepts = S.concepts(), inSome = {};
+        concepts.forEach(function (c) { c.words.forEach(function (w) { inSome[U.fold(w)] = 1; }); });
+        var loose = S.tagCounts().map(function (t) { return t.tag; }).filter(function (t) { return !inSome[U.fold(t)]; });
+        box.appendChild(h('div.tree-line.tree-root', h('span.tree-root-name', 'Search logic')));
+        concepts.forEach(function (c) {
+          box.appendChild(line('', false, h('span.tree-concept', { style: '--c:' + labelColour(c.name) }, c.name)));
+          keywordLines(box, BAR, c.words, function (v) {
+            var k = keywordFor(clean(v));
+            if (c.words.some(function (x) { return U.fold(x) === U.fold(k); })) { D.toast(k + ' is in ' + c.name + ' already'); return false; }
+            keepNewKeywords([k]);
+            S.setConcepts(S.concepts().map(function (x) { return U.fold(x.name) === U.fold(c.name) ? { name: x.name, words: x.words.concat([k]) } : x; }));
+          });
+        });
+        if (loose.length || !concepts.length) {
+          box.appendChild(line('', false, h('span.tree-none', 'In no Concept')));
+          keywordLines(box, BAR, loose, function (v) {
+            var n = clean(v), twin = S.tagCounts().filter(function (t) { return sameName(t.tag, n); })[0];
+            if (twin || U.fold(S.mainOf(n)) !== U.fold(n)) { D.toast('There is a keyword with that name' + (twin ? '' : ': ' + S.mainOf(n))); return false; }
+            S.addTag(n);
+          });
+        }
+        box.appendChild(line('', true, plus('Concept', 'Concept name', function (v) {
+          var n = clean(v);
+          if (S.concepts().some(function (x) { return sameName(x.name, n); })) { D.toast('There is a Concept with that name'); return false; }
+          var name = conceptName(n);   // its name is a keyword too (added when new), and its first one
+          if (!name) return false;
+          S.setConcepts(S.concepts().concat([{ name: name, words: [name] }]));
+        })));
+        host.appendChild(h('div.form.org-form.tree-form',
+          h('p.note-line.tree-lead', 'An experiment: your Concepts, their keywords and their aliases as a tree. A + adds one in place.'), box));
+      });
+    }
+    draw();
+  }
+
   function openOrganise(host) {
     var refs = S.all({});
     if (!refs.length) {
@@ -392,24 +471,29 @@
       }), 40);
     }
     /** A chip that does one thing when held (a moment, or a right click) and another when tapped. */
+    // A hold redraws the chips, so the finger is then on a new chip: the phone's own long press (contextmenu) and the
+    // click when the finger lifts reach that new chip, which knows nothing of the hold. Shared by all the chips, this
+    // keeps them from counting it again (it chose the chip, then took it back), until the next press.
+    // (pressHeld is reset by the next press anywhere on the page: see the top of this part)
     function holdOrTap(chip, onHold, onTap) {
-      var timer = null, held = false;
+      var timer = null;
+      function hold() { pressHeld = true; stayPut(onHold, { anchor: chip }); }
       chip.addEventListener('pointerdown', function () {
-        held = false;
         timer = root.setTimeout(guard(function () {
-          timer = null; held = true;
+          timer = null;
           if (root.navigator && root.navigator.vibrate) { try { root.navigator.vibrate(18); } catch (err) { /* none */ } }
-          stayPut(onHold, { anchor: chip });
+          hold();
         }), HOLD_MS);
       });
       function stop() { if (timer) { root.clearTimeout(timer); timer = null; } }
       chip.addEventListener('pointerup', stop);
       chip.addEventListener('pointerleave', stop);
       chip.addEventListener('pointercancel', stop);
-      chip.addEventListener('contextmenu', guard(function (e) { e.preventDefault(); if (held) return; stop(); held = true; stayPut(onHold, { anchor: chip }); held = false; }));
+      // a right click (or the phone's long press, when the timer has not fired): a hold, once
+      chip.addEventListener('contextmenu', guard(function (e) { e.preventDefault(); stop(); if (pressHeld) return; hold(); }));
       // no focus left on a chip that is drawn again (the browser would scroll to where the focus goes)
       chip.addEventListener('mousedown', function (e) { e.preventDefault(); });
-      chip.addEventListener('click', guard(function () { if (held) { held = false; return; } stayPut(onTap, { anchor: chip }); }));
+      chip.addEventListener('click', guard(function () { if (pressHeld) { pressHeld = false; return; } stayPut(onTap, { anchor: chip }); }));
     }
     /**
      * A Concept's keywords as a list in place, under the Concepts: its keywords first (ticked), then your others; plain
@@ -489,7 +573,7 @@
           if (hit && !mine && !first) first = x;
         });
         if (first) rows.scrollTop = Math.max(0, first.offsetTop - rows.offsetTop);
-        hint.textContent = !enough ? 'Type three letters to find your other keywords' : found ? '' : 'No other keyword has that. The green tick adds it.';
+        hint.textContent = !enough || found ? '' : 'No other keyword has that. The green tick adds it.';
         hint.hidden = !hint.textContent;
       }
       input.addEventListener('input', filterRows);
@@ -630,7 +714,7 @@
       S.concepts().forEach(function (c) {
         var box = h('input', { type: 'checkbox' });
         box.checked = inC(c.name);
-        var r = h('label.concept-drop-row', box, h('span.concept-drop-word', c.name), h('span.concept-drop-n', String(c.words.length)));
+        var r = h('label.concept-drop-row', box, h('span.concept-drop-word', c.name));
         r.cname = c.name;
         box.addEventListener('change', function () {
           if (box.checked) { if (!inC(c.name)) st.inC.push(c.name); if (st.mine.indexOf(c.name) < 0) st.mine.push(c.name); }
@@ -651,7 +735,7 @@
           if (hit) found++;
           x.hidden = !(mine || hit);
         });
-        hint.textContent = !S.concepts().length ? 'No Concepts yet.' : !enough ? (st.mine.length ? 'Type three letters to find other Concepts' : 'Not in a Concept. Type three letters to find one.') : found ? '' : 'No Concept has that.';
+        hint.textContent = !S.concepts().length ? 'No Concepts yet.' : !enough || found ? '' : 'No Concept has that.';
         hint.hidden = !hint.textContent;
       }
       find.addEventListener('input', filterRows);
@@ -666,7 +750,6 @@
             st.aliases = st.aliases.filter(function (x) { return x !== a; }); drawAliases();
           }) }, icon('close', 12))));
         });
-        if (!st.aliases.length) list.appendChild(h('span.concept-drop-hint', 'No aliases yet.'));
       }
       drawAliases();
       var aliasBox = h('input.input.org-chip-edit', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
