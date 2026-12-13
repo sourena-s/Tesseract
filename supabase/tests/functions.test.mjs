@@ -1,7 +1,7 @@
 // Tests the membership server logic with fake PubMed, Europe PMC, Supabase and Brevo services.
 // Run: node supabase/tests/functions.test.mjs
 import assert from 'node:assert/strict';
-import { app, endorse, sha256, endorseLink, ENDORSE_DAYS, signInMethods, developer, TERMS_VERSION } from '../functions/_shared/core.mjs';
+import { app, endorse, sha256, endorseLink, ENDORSE_DAYS, signInMethods, developer, TERMS_VERSION, sharedLibrary } from '../functions/_shared/core.mjs';
 import {
   parsePubmedXml, emailsIn, cleanAffiliation, sameInstitution, freeMail, identityFrom, maskEmail, fold, paperContacts,
 } from '../functions/_shared/pubmed.mjs';
@@ -49,7 +49,7 @@ const pubmedXml = (ids) => '<?xml version="1.0"?><PubmedArticleSet>' + ids.map((
 
 function services(opts = {}) {
   const tables = { members: [], blocks: [], follows: [], backups: [], endorsements: [], address_codes: [], invites: [], kept_keys: [], lookup_hits: [], lookup_cache: [],
-    member_emails: [], email_codes: [],
+    member_emails: [], email_codes: [], proved_accounts: [],
     // the people in these tests have accepted the terms (one test takes it back)
     terms_acceptances: ['u-ann', 'u-bd', 'u-bob', 'u-dev', 'u-gm', 'u-late', 'u-new', 'u-p1', 'u-x'].map((id) => ({ user_id: id, version: TERMS_VERSION })) };
   const users = { 'tok-ann': { id: 'u-ann', email: 'A.Muller@erasmusmc.nl', email_confirmed_at: 'x' },
@@ -61,6 +61,8 @@ function services(opts = {}) {
   const deleted = [];
   const changed = [];
   const loggedOut = [];
+  const others = [];      // sessions told to end every other session of their account
+  const resets = [];      // accounts whose password was replaced
   const passwords = { 'u-ann': 'secret-pw' };
   const pilots = [];
 
@@ -102,6 +104,11 @@ function services(opts = {}) {
     }
     if (u.pathname === '/auth/v1/user') {
       const tok = (init.headers.Authorization || '').replace('Bearer ', '');
+      if (method === 'PUT' && users[tok]) {
+        if (opts.passwordDown) return res(422, { msg: 'weak' });
+        passwords[users[tok].id] = JSON.parse(init.body).password;
+        resets.push(users[tok].id);
+      }
       return users[tok] ? res(200, users[tok]) : res(401, { msg: 'bad' });
     }
     if (u.pathname === '/auth/v1/admin/generate_link') {
@@ -129,7 +136,19 @@ function services(opts = {}) {
       if (!acct || passwords[acct.id] !== b.password) return res(400, { error: 'invalid_grant' });
       return res(200, { access_token: 'session-' + acct.id, refresh_token: 'r' });
     }
-    if (u.pathname === '/auth/v1/logout') { loggedOut.push(init.headers.Authorization); return new Response(null, { status: 204 }); }
+    if (u.pathname === '/auth/v1/logout') {
+      (u.searchParams.get('scope') === 'others' ? others : loggedOut).push(init.headers.Authorization);
+      return new Response(null, { status: 204 });
+    }
+    // take_hit (20261213100000_security_review.sql): counted and added in one step
+    if (u.pathname === '/rest/v1/rpc/take_hit') {
+      assert.equal(init.headers.Authorization, 'Bearer service-key');
+      const b = JSON.parse(init.body);
+      const since = new Date(new Date(b.at).getTime() - 3600000).toISOString();
+      if (tables.lookup_hits.filter((h) => h.ip === b.who && h.at > since).length >= b.most) return res(200, 'false');
+      tables.lookup_hits.push({ ip: b.who, at: b.at });
+      return res(200, 'true');
+    }
     if (u.pathname === '/rest/v1/rpc/address_owner') {
       const e = JSON.parse(init.body).e.toLowerCase();
       const acct = Object.values(users).find((x) => x.email.toLowerCase() === e);
@@ -177,7 +196,7 @@ function services(opts = {}) {
   let clock = new Date('2026-12-03T10:00:00Z');
   const env = { SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service-key', SUPABASE_ANON_KEY: 'anon',
     BREVO_API_KEY: 'brevo', MAIL_FROM: 'tesseract@example.org' };
-  return { deps: { fetch, env, now: () => clock }, tables, mails, calls, deleted, changed, loggedOut, users, setClock: (d) => { clock = d; } };
+  return { deps: { fetch, env, now: () => clock }, tables, mails, calls, deleted, changed, loggedOut, others, resets, passwords, users, setClock: (d) => { clock = d; } };
 }
 
 const call = (s, token, body) => app(new Request('https://x/functions/v1/tesseract', {
@@ -580,6 +599,61 @@ await test('a session made only with a password cannot create a membership', asy
   const ok = await call(s, jwt([{ method: 'otp', timestamp: 1 }]), { action: 'check_author' });
   assert.equal(ok.body.found, true, 'an emailed code proves the address');
   assert.equal((await call(s, jwt([{ method: 'password' }]), { action: 'status' })).body.member.name, 'Ann Müller', 'members sign in with a password afterwards');
+});
+
+await test('the first sign-in by code replaces a password set before it and ends other sessions, once', async () => {
+  const s = services();
+  // someone signed up with a password for Ann's address before she joined; she now signs in with a code
+  const code = jwt([{ method: 'otp', timestamp: 1 }]), pass = jwt([{ method: 'password', timestamp: 1 }]);
+  s.users[code] = s.users[pass] = s.users['tok-ann'];
+  s.passwords['u-ann'] = 'planted-by-a-stranger';
+  // a session made with the password proves nothing, and changes nothing
+  assert.deepEqual((await call(s, pass, { action: 'first_proof' })).body, { proved: false });
+  assert.deepEqual((await call(s, 'tok-ann', { action: 'first_proof' })).body, { proved: false }, 'a token that cannot be read does not count');
+  assert.equal(s.passwords['u-ann'], 'planted-by-a-stranger');
+  assert.equal(s.tables.proved_accounts.length, 0);
+  // the code does: the planted password is gone, the stranger's sessions end, Ann's own stays
+  assert.deepEqual((await call(s, code, { action: 'first_proof' })).body, { proved: true, first: true });
+  assert.notEqual(s.passwords['u-ann'], 'planted-by-a-stranger');
+  assert.ok(s.passwords['u-ann'].length >= 40, 'a long random password no one knows');
+  assert.deepEqual(s.others, ['Bearer ' + code], 'every other session of the account is ended');
+  assert.deepEqual(s.loggedOut, [], 'her own session is not');
+  assert.deepEqual(s.tables.proved_accounts.map((r) => r.user_id), ['u-ann']);
+  // she chooses her password; a code used again later (a forgotten password) leaves it alone
+  s.passwords['u-ann'] = 'her-own-password';
+  assert.deepEqual((await call(s, code, { action: 'first_proof' })).body, { proved: true, first: false });
+  assert.equal(s.passwords['u-ann'], 'her-own-password');
+  assert.deepEqual(s.resets, ['u-ann'], 'replaced once');
+  assert.equal(s.others.length, 1);
+});
+
+await test('first proof: when the password cannot be replaced, the account is not noted as proved', async () => {
+  const s = services({ passwordDown: true });
+  const code = jwt([{ method: 'otp' }]);
+  s.users[code] = s.users['tok-ann'];
+  const r = await call(s, code, { action: 'first_proof' });
+  assert.equal(r.status, 502);
+  assert.equal(s.tables.proved_accounts.length, 0, 'tried again at the next sign-in by code');
+  assert.deepEqual(s.others, []);
+});
+
+await test('lookups that go to PubMed are limited for each account', async () => {
+  const s = services();
+  let last = null;
+  for (let i = 0; i < 61; i++) last = await call(s, 'tok-bob', { action: 'find_endorsers', query: 'Muller' });
+  assert.equal(last.status, 429, 'at most 60 an hour');
+  assert.equal(last.body.error, 'limit');
+  assert.equal((await call(s, 'tok-ann', { action: 'find_endorsers', query: 'Muller' })).status, 200, 'another account is not held up');
+  assert.equal((await call(s, 'tok-bob', { action: 'status' })).status, 200, 'and the rest of the app goes on');
+  s.setClock(new Date('2026-12-03T11:01:00Z'));
+  assert.equal((await call(s, 'tok-bob', { action: 'find_endorsers', query: 'Muller' })).status, 200, 'an hour later there is room again');
+});
+
+await test('a shared library carries only the fields named for it', () => {
+  const lib = sharedLibrary({ refs: [{ id: 3, title: 'T', journalAbbr: 'J', tags: ['A'], notes: 'n', starred: true, checked: 1, pdfName: 'p.pdf',
+    highlights: ['a private passage'], reading_progress: 0.4 }], meta: { concepts: '[]', ai_base_custom: 'https://x' } });
+  assert.deepEqual(lib.refs, [{ title: 'T', journalAbbr: 'J', tags: ['A'] }], 'a field the app adds later is not shared until it is named');
+  assert.deepEqual(lib.meta, { concepts: '[]' });
 });
 
 await test('a co-author request needs an address at the corresponding author\u2019s institution', async () => {

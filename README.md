@@ -254,7 +254,8 @@ Done before:
       institution for co-author requests; single-use codes; invites; lookup limits; plain error messages).
 - [ ] **Supabase dashboard, Authentication, Providers, Email: turn "Confirm email" on.** With it off, anyone can sign up
       with a password for another person's address and the account counts as confirmed. The function now refuses to
-      make such a session a member, but the account itself would still exist. Sign-in codes keep working with it on.
+      make such a session a member, but the account itself would still exist (and its password would still work once
+      the owner joins: see the security review of 13 December below). Sign-in codes keep working with it on.
 
 ### To do on the server: reading logic for followers (12 December 2026)
 
@@ -279,6 +280,28 @@ Done before:
       `amr` claim cannot be read counts as signed in with a code, so it may join. Supabase tokens always carry `amr`,
       so this is unlikely to matter; to make it refuse instead, the tests' fake tokens (`tok-ann` and others in
       `supabase/tests/functions.test.mjs`) must first become JWTs with `amr`.
+
+### To do on the server: security review (13 December 2026)
+
+In this order (the functions need the migration):
+
+- [ ] **Database**: `20261213100000_security_review.sql` (`supabase db push --remote --include-all`; it also brings
+      `20261212100000_logic_share.sql`, above). Who follows whom is no longer told to others (`follow_accepted`
+      answered for any two members, to anyone signed in); limits are counted and added in one step (`take_hit`);
+      accounts whose address was proved by a code are noted (`proved_accounts`; today's members are entered as
+      proved); at most 20 reports a day; a declined follow request can be sent again after a week; the name
+      functions are closed to people not signed in.
+- [ ] **Functions**: deploy `tesseract`, `nightowl` and `endorse` again. New: `first_proof` (below), the limits
+      through `take_hit`, at most 60 PubMed lookups an hour for an account, and a shared library that carries only
+      the fields named for it.
+- [ ] **Supabase dashboard, Authentication, Providers, Email: turn "Confirm email" on** (still open from 9 December,
+      and more serious than written there). With it off, anyone can sign up with a password for a researcher's
+      address before they join; when the researcher later joins with a code, it is the same account, and the
+      stranger's password still opens it: their library copy, messages and kept keys. The app now closes this itself
+      (`first_proof`: right after a sign-in by code, the server replaces whatever password the account had and ends
+      its other sessions, once for an account), but only apps from this version on ask for it.
+- [ ] **After the deploy, check on a phone**: sign in with a code on a new account, choose a password, sign out, sign
+      in with the password. Then 11 wrong passwords for a personal address: *Too many tries*.
 
 ### Later
 
@@ -388,6 +411,49 @@ Found and not changed:
 - [ ] **The browser reads a shared page only where the site allows it**, so on the web a link without a DOI in
       it still falls back to its title.
 
+### Review of 13 December 2026: security (app, web page, server)
+
+Done (in the app and the web page at once; on the server after the deploy above):
+
+- **A password planted before you joined** no longer opens your account: see `first_proof` above
+  (`core.mjs`, `people.js` after the code is accepted).
+- **Who follows whom**: `follow_accepted` answers only about the person asking.
+- **Limits that held only one request at a time**: guesses sent together at a personal address's password all read
+  the count before any was added (of 200 at once, 112 went through in a trial of the old code against a stand-in
+  database; the limit is 10). `take_hit` counts and adds under a lock: of 60 at once on Postgres, 10 were taken.
+- **The session's tokens and the page**: the tokens are kept in the same preferences as the AI keys, and
+  `Android.secretGet('cloud_refresh')` handed them to the page. `secretGet` and `secretSet` now refuse the
+  network's own names (`cloud_...`).
+- **Android's backup** carried the session and the AI keys also where it is not encrypted (a phone without a screen
+  lock; a backup taken over USB on Android 11 and older). Now only where it is encrypted with the screen lock
+  (`res/xml/*_rules.xml`; Android 9 and newer, older ones do not read the rule).
+- **The web page inside another site's frame** (where its buttons could be pressed unseen): it takes the whole
+  window, or stays hidden and does not start (`web/js/webbridge.js`).
+- **A shared library** carries the fields named in `SHARED_REF_KEEP`; a field the app adds later is not shared until
+  it is added there. (It used to carry everything but a list of private fields.)
+- **Small ones**: 20 reports a day; a declined follow request again after a week; 60 PubMed lookups an hour for an
+  account; `set_name` and `my_paper_name` closed to people not signed in.
+- **The build**: the Actions are pinned to exact commits and the Supabase CLI to a version; *Deploy the network*
+  may only read the repository.
+
+Found and not changed (for the owner):
+
+- [ ] **The signing key (most urgent)**: release 1.0.236 was signed with the key in this repository (the *Build APK*
+      log says so), and `app/tesseract.keystore` opens with the password in `app/build.gradle`. Anyone could sign
+      an update a phone accepts. See *The signing key* below.
+- [ ] **The web page's address**: the session and the AI keys are in the browser's storage for
+      `sourena-s.github.io`, which every other GitHub Pages site of this account shares (a page of another
+      repository could read them). An address of its own (a custom domain for this repository's Pages) keeps them
+      apart; it would also allow the header that forbids framing.
+- [ ] **For an hour after the first proof**, a stranger who was signed in at that moment can still call the database
+      functions (an access token lasts an hour and the database does not ask the auth server); the server function
+      and every new sign-in already refuse them. Shorter tokens (Authentication, Sessions) narrow it.
+- [ ] **The Actions' next versions**: `checkout`, `setup-node`, `setup-java` and `upload-artifact` are pinned at
+      their v4 releases, which GitHub marks as deprecated (they run on Node 24 already). Moving to v5 means new pins
+      and a look at what changed in each.
+- [ ] **`Bridge.pageSecret` and the backup rules** are checked by the *Build APK* run only (no Android SDK where the
+      review ran).
+
 ### Free email services
 
 Any of these works as custom SMTP for the sign-in codes. Endorsement emails currently use Brevo's API.
@@ -492,7 +558,8 @@ The UI tests replace the Java layer with `web-tests/mock-bridge.js`, which imple
 
 `app/tesseract.keystore` is in the repository with its password in `app/build.gradle`, so anyone who can read this
 public repository could sign an APK that a phone would accept as an update. The *Build APK* workflow therefore signs
-with a private key when the repository has these Actions secrets, and warns when it falls back to the public one:
+with a private key when the repository has these Actions secrets, and warns when it falls back to the public one
+(as it still did for 1.0.236, on 13 December 2026):
 
 | Secret | Value |
 |---|---|

@@ -336,6 +336,14 @@ if (typeof window !== 'undefined' && window.TESS_ALL_MESSAGES === undefined) win
       if (path === 'functions/v1/tesseract') {
         if (body.action === 'save_keys') { net.keys = body.keys; return [200, { saved: Object.keys(body.keys).length }]; }
         if (body.action === 'get_keys') return [200, { keys: net.keys || {} }];
+        // the first sign-in by code (core.mjs, firstProof): noted once for an account (the server also replaces any
+        // earlier password; the accounts in these tests have none but their own)
+        if (body.action === 'first_proof' && !(root.__netFn && root.__netFn.first_proof)) {
+          net.proved = net.proved || {};
+          var firstTime = !net.proved[me];
+          net.proved[me] = true;
+          return [200, { proved: true, first: firstTime }];
+        }
         // a member's addresses (supabase/functions/_shared/core.mjs): codes are 123456 here; a new institutional address
         // is a corresponding author's when net.corresponding lists it
         net.emails = net.emails || {};
@@ -502,6 +510,10 @@ if (typeof window !== 'undefined' && window.TESS_ALL_MESSAGES === undefined) win
           if (!isMember(tg) || tg === me) return [400, { message: 'Not someone else' }];
           if (blockedBetween(me, tg) || net.members[tg].network_off) return [400, { message: 'They do not take new followers' }];
           if (follows(me, tg)) return [200, { state: 'following' }];
+          // declined in the last week: not yet (20261213100000_security_review.sql)
+          if (net.requests.some(function (q) { return q.requester === me && q.target === tg && q.answered && !q.accepted && Date.now() - new Date(q.answered).getTime() < 7 * 86400000; })) {
+            return [400, { message: 'You can ask again a week after your last request' }];
+          }
           net.requests = net.requests.filter(function (q) { return !(q.requester === me && q.target === tg); });
           net.requests.push({ requester: me, target: tg, at: new Date().toISOString(), answered: null, accepted: null });
           return [200, { state: 'pending' }];

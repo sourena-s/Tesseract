@@ -44,6 +44,8 @@ reset role;
 set role anon;
 select public.t_err('select * from public.members', 'permission denied', 'anon cannot read members');
 select public.t_err('select public.me()', 'permission denied', 'anon cannot call functions');
+select public.t_err('select public.my_paper_name()', 'permission denied', 'anon cannot ask for a name');
+select public.t_err($$select public.set_name('Ann Muller')$$, 'permission denied', 'anon cannot set a name');
 reset role;
 
 -- unverified user sees nothing and can do nothing
@@ -126,13 +128,16 @@ select public.t_err($$select public.answer_follow('aaaaaaaa-0000-0000-0000-00000
 select public.t_eq((public.follow_requests('aaaaaaaa-0000-0000-0000-000000000001') -> 0 ->> 'accepted')::boolean, true, 'the answer in the conversation');
 select public.t_as('aaaaaaaa-0000-0000-0000-000000000001');
 select public.t_eq((public.member('bbbbbbbb-0000-0000-0000-000000000002') ->> 'i_follow')::boolean, true, 'accepted: A follows B');
+select public.t_eq(public.follow_accepted('aaaaaaaa-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000002'), true, 'A''s own accepted request');
 select public.t_eq(public.request_follow('bbbbbbbb-0000-0000-0000-000000000002') ->> 'state', 'following', 'asking again: already following');
 select public.t_eq(public.request_follow('cccccccc-0000-0000-0000-000000000003') ->> 'state', 'pending', 'A asks C');
 select public.t_as('cccccccc-0000-0000-0000-000000000003');
+select public.t_eq(public.follow_accepted('aaaaaaaa-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000002'), false, 'C is not told whether A follows B');
 select public.t_eq(public.answer_follow('aaaaaaaa-0000-0000-0000-000000000001', false) ->> 'state', 'declined', 'C declines');
 select public.t_as('aaaaaaaa-0000-0000-0000-000000000001');
 select public.t_eq((public.member('cccccccc-0000-0000-0000-000000000003') ->> 'i_follow')::boolean, false, 'declined: not following');
 select public.t_eq((public.member('cccccccc-0000-0000-0000-000000000003') ->> 'follow_pending')::boolean, false, 'and no longer pending');
+select public.t_err($$select public.request_follow('cccccccc-0000-0000-0000-000000000003')$$, 'a week', 'declined: asking again waits a week');
 select public.t_err($$insert into public.follows values ('bbbbbbbb-0000-0000-0000-000000000002','cccccccc-0000-0000-0000-000000000003')$$, 'row-level', 'cannot follow on behalf of someone else');
 select public.t_err($$select public.send_message('bbbbbbbb-0000-0000-0000-000000000002','hello')$$, 'Turn on messages', 'messages need the switch on, following is not enough');
 
@@ -263,6 +268,7 @@ select public.t_eq((select count(*) from public.follows), 0::bigint, 'others can
 -- report and block
 select public.t_as('aaaaaaaa-0000-0000-0000-000000000001');
 select public.t_eq(public.report('bbbbbbbb-0000-0000-0000-000000000002', (select min(id) from public.messages), 'spam'), true, 'report a message');
+select public.t_err($$select public.report('bbbbbbbb-0000-0000-0000-000000000002', null, 'again') from generate_series(1, 25)$$, 'Too many reports', 'at most 20 reports a day');
 insert into public.blocks (blocker, blocked) values ('aaaaaaaa-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000002');
 select public.t_eq((select count(*) from public.follows), 0::bigint, 'blocking removes follows both ways');
 select public.t_as('bbbbbbbb-0000-0000-0000-000000000002');
@@ -316,7 +322,10 @@ select public.t_eq((public.thread('aaaaaaaa-0000-0000-0000-000000000001') -> -1 
 select public.t_as('aaaaaaaa-0000-0000-0000-000000000001');
 delete from public.follows where follower = 'aaaaaaaa-0000-0000-0000-000000000001' or followee = 'aaaaaaaa-0000-0000-0000-000000000001';
 select public.set_profile('{"messages_on": true}');
-select public.request_follow('cccccccc-0000-0000-0000-000000000003');
+reset role;   -- more than a week since C declined A's request
+update public.follow_requests set answered = now() - interval '8 days' where requester = 'aaaaaaaa-0000-0000-0000-000000000001' and target = 'cccccccc-0000-0000-0000-000000000003';
+set role authenticated;
+select public.t_eq(public.request_follow('cccccccc-0000-0000-0000-000000000003') ->> 'state', 'pending', 'a week after the decline, A may ask C again');
 select public.t_as('cccccccc-0000-0000-0000-000000000003');
 select public.answer_follow('aaaaaaaa-0000-0000-0000-000000000001', true);
 select public.t_eq((public.set_profile('{"network_off": true}') ->> 'messages_on')::boolean, false, 'network off switches messages off');
@@ -354,6 +363,19 @@ select public.t_err($$select public.set_name('Someone Else')$$, 'one space and o
 select public.t_eq(public.set_name(lower(substr(public.me() ->> 'name', 1, 1)) || substr(public.me() ->> 'name', 2)) ->> 'name' <> '', true, 'a small change is saved');
 select public.t_eq(public.my_paper_name() <> public.me() ->> 'name', true, 'the name from the papers kept apart');
 select public.t_eq(public.set_name(public.my_paper_name()) ->> 'name', public.my_paper_name(), 'changed back');
+select public.t_err('select * from public.proved_accounts', 'permission denied', 'members cannot read which accounts were proved');
+select public.t_err($$select public.take_hit('x', 2)$$, 'permission denied', 'members cannot take hits');
+reset role;
+
+-- limits counted and added in one step (the server function's)
+set role service_role;
+select public.t_eq(public.take_hit('t:one', 2), true, 'a first hit');
+select public.t_eq(public.take_hit('t:one', 2), true, 'a second');
+select public.t_eq(public.take_hit('t:one', 2), false, 'the third is over the limit');
+select public.t_eq(public.take_hit('t:two', 2), true, 'another key is not held up');
+select public.t_eq(public.take_hit('t:one', 2, now() + interval '61 minutes'), true, 'an hour later there is room again');
+insert into public.proved_accounts (user_id) values ('dddddddd-0000-0000-0000-000000000004');
+select public.t_eq((select count(*) from public.proved_accounts), 1::bigint, 'the server function notes a proved account');
 reset role;
 
 \echo ALL SOCIAL SQL TESTS PASSED

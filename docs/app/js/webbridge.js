@@ -11,6 +11,16 @@
   'use strict';
 
   var doc = root.document;
+  // Inside another site's page the app could be covered with that site's own picture and its buttons pressed without
+  // the person seeing them. GitHub Pages cannot send the header that forbids this, so the page looks for itself: in
+  // a frame it asks for the whole window, and until it has it, stays hidden and does not start (no bridge is made).
+  var framed = false;
+  try { framed = root.top !== root.self; } catch (e) { framed = true; }
+  if (framed) {
+    try { doc.documentElement.style.display = 'none'; } catch (e) { /* nothing to hide yet */ }
+    try { root.top.location = root.self.location.href; } catch (e) { /* not allowed to: it stays hidden */ }
+    return;
+  }
   var DB_NAME = 'tesseract', DB_STORE = 'files', DB_KEY = 'library.sqlite';
   var LS = 'tesseract.';
   // the names this storage had before the rename: brought over once, then removed
