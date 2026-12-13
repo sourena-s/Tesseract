@@ -2702,9 +2702,8 @@ html[data-theme="day"] { color-scheme: light; }
 .tree-del { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--tree-w); height: var(--tree-h); padding: 0; border: 0; border-radius: 6px; background: none; color: var(--danger); opacity: .8; cursor: pointer; }
 .tree-del:hover, .tree-del:active, .tree-del.is-on { opacity: 1; background: color-mix(in srgb, var(--danger) 16%, transparent); }
 .tree-del .icon { width: 14px; height: 14px; }
-.tree-dot { flex: none; position: relative; width: var(--tree-w); height: var(--tree-h); }
-.tree-dot::before { content: ''; position: absolute; left: calc(50% - 3px); top: calc(50% - 3px); width: 5px; height: 5px; border-radius: 50%; background: var(--tree-line); }
-.tree-name { line-height: var(--tree-h); padding: 0 8px 0 3px; }
+.tree-del + .tree-add, .tree-del + .tree-add-box { margin-left: 6px; }
+.tree-name { line-height: var(--tree-h); padding: 0 3px 0 4px; }
 .tree-concept { font-weight: 600; color: color-mix(in srgb, var(--c, #888) 85%, white); }
 .tree-kw { color: color-mix(in srgb, var(--c, #888) 85%, white); }
 html[data-theme="day"] .tree-concept, html[data-theme="day"] .tree-kw { color: color-mix(in srgb, var(--c, #888) 75%, black); }
