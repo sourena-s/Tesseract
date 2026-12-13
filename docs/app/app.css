@@ -2682,3 +2682,25 @@ html[data-theme="day"] { color-scheme: light; }
 /* the Share chip among a card's keywords: as small as they are */
 .pcard-tags .pcard-share-chip { height: 13px; padding: 0 5px; font-size: var(--fs-xxs); line-height: 11px; border-width: 1px; }
 .pcard-tags .pcard-share-chip .icon { width: 9px; height: 9px; }
+/* the boxes that find Concepts and keywords: lower */
+.org-find > .icon { top: 6px; width: 16px; height: 16px; }
+.org-find-input { height: 30px; padding: 0 32px 0 30px; }
+.org-find-clear { width: 30px; height: 30px; }
+
+/* Tree (an experiment): Concepts, keywords and aliases as the tree command draws folders */
+.tree-form { padding-top: 6px; }
+.tree-lead { margin: 0 0 8px; }
+.kw-tree { overflow-x: auto; padding-bottom: 12px; font-size: var(--fs-s); line-height: 22px; }
+.tree-line { display: flex; align-items: center; white-space: nowrap; min-height: 22px; }
+.tree-branch { flex: none; white-space: pre; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Roboto Mono', monospace; color: var(--text-3); }
+.tree-root-name { font-weight: 600; color: var(--text-2); }
+.tree-concept { font-weight: 600; color: color-mix(in srgb, var(--c, #888) 85%, white); }
+.tree-concept::before { content: '@'; opacity: .6; }
+.tree-kw { color: color-mix(in srgb, var(--c, #888) 85%, white); }
+html[data-theme="day"] .tree-concept, html[data-theme="day"] .tree-kw { color: color-mix(in srgb, var(--c, #888) 75%, black); }
+.tree-alias { color: var(--text-2); font-style: italic; }
+.tree-none { color: var(--text-3); }
+.kw-tree .label-chip.tree-add { min-height: 0; height: 20px; padding: 0 7px; border: 1px dashed var(--line); border-radius: 5px; background: none; color: var(--text-3); font-size: var(--fs-xs); line-height: 18px; gap: 3px; }
+.kw-tree .label-chip.tree-add .icon { width: 11px; height: 11px; }
+.kw-tree .tree-add-box .org-chip-edit { height: 28px; }
+.kw-tree .tree-add-box .org-kw-ok, .kw-tree .tree-add-box .org-kw-no { width: 28px; height: 28px; }

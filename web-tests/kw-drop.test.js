@@ -31,6 +31,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await kw('Tau').click(); await wait(300);
   ok(await page.isVisible(drop) && !(await page.isVisible('.view-library .org-sel-tools')), 'a tap: its list under it, no choosing');
   ok(await page.$eval(drop, (d) => d.previousElementSibling && d.previousElementSibling.textContent === 'Tau'), 'right under its chip');
+  ok(!(await page.$(drop + ' .concept-drop-n')) && !(await page.$(drop + ' .concept-drop-hint:not([hidden])')), 'no numbers and no hints in a keyword\u2019s list');
   ok((await shown()).join('|') === 'Dementia*', 'the Concept it is in, ticked; no others yet: ' + (await shown()));
   const find = drop + ' .kw-drop-find';
   await page.fill(find, 're'); await wait(120);
@@ -65,6 +66,19 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await kw('Tau').click(); await wait(200);
   ok(await kw('Tau').evaluate((c) => c.classList.contains('is-on')) && !(await page.$(drop)), 'then a tap chooses another (no list)');
 
+  // a hold on a phone: the timer fires (the chips are drawn again), then the phone's long press and the lift reach the
+  // new chip under the finger: still chosen, once
+  await page.evaluate(() => { const el = [...document.querySelectorAll('.view-library .org-cloud > .label-chip')].find((c) => c.textContent === 'Tau'); if (el.classList.contains('is-on')) el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })); });
+  await wait(1000);
+  await page.evaluate(() => [...document.querySelectorAll('.view-library .org-sel-tools .org-sel-tool')].length);
+  const sel = () => page.$$eval('.view-library .org-cloud > .label-chip.is-on', (n) => n.map((c) => c.textContent).join('|'));
+  const before2 = await sel();
+  const pt = await kw('Owls').boundingBox();
+  await page.mouse.move(pt.x + 5, pt.y + 5); await page.mouse.down({ button: 'left' }); await wait(650);
+  await page.evaluate(() => { const el = [...document.querySelectorAll('.view-library .org-cloud > .label-chip')].find((c) => c.textContent === 'Owls'); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+  await page.mouse.up(); await wait(300);
+  const after2 = await sel();
+  ok(after2.split('|').indexOf('Owls') >= 0 && after2.split('|').length === before2.split('|').filter(Boolean).length + 1, 'a long press on a phone: chosen once, not taken back (' + before2 + ' -> ' + after2 + ')');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('kw-drop: ' + passed + ' passed, ' + failed + ' failed');

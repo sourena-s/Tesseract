@@ -47,7 +47,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // ---- the list: the Concept's own keywords; the others from three letters on
   await chipC('Dementia').click(); await wait(300);
   ok((await shown()).join('|') === 'Alzheimer disease*|Tau*', 'opened: only its own keywords, ticked: ' + (await shown()));
-  ok(/three letters/.test(await hint()), 'a line says how to find the others: ' + (await hint()));
+  ok(await hint() === '', 'no line about how to find the others');
   ok(await page.evaluate(() => !document.activeElement || document.activeElement.tagName !== 'INPUT'), 'no box takes the focus (an existing Concept)');
   await page.fill(box, 'sl'); await wait(120);
   ok((await shown()).length === 2, 'two letters: nothing more yet');
