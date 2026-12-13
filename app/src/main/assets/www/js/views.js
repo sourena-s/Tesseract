@@ -8259,7 +8259,8 @@
    * over each level its name, written upwards. A find box above keeps what has the letters typed (in a name or an
    * alias). Not in edit mode, a tap on a branch folds what hangs under it; what is folded is remembered.
    * The toolbox on the left (it stays on the screen): the pencil turns edit mode on and off (holding a name turns it
-   * on too, with that name chosen); in edit mode, Add, Rename and Delete act on what is chosen; then the levels
+   * on too, with that name chosen); in edit mode, Add, Rename, Merge (two or more of one level: which name stays is
+   * asked, the others go into it with what hangs under them) and Delete act on what is chosen; then the levels
    * tool (the tree down to the Concepts, the keywords or the aliases, in turn) and help.
    * Edit mode: a tap chooses a name (a grey chip) or lets it go. Under a chosen Concept its + keyword, under a chosen
    * keyword its + alias, at the end + keyword for no Concept: a box in place that stays after each one added.
@@ -8358,7 +8359,109 @@
       Object.keys(chosen).forEach(function (k) { all[k] = chosen[k]; });
       confirmDelete(all);
     });
-    var editTools = h('div.tree-edit-tools', addTool, renameTool, deleteTool);
+    /**
+     * The names chosen, when they can be merged: two or more of one level (Concepts, keywords or aliases; a keyword
+     * chosen in two Concepts counts once). Returns { level, names: [{ name, info }] } or null.
+     */
+    function mergeable() {
+      var list = chosenList(), level = null, seen = {}, names = [];
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i], lv = m.kind === 'concept' ? 'concept' : m.kind === 'alias' ? 'alias' : 'keyword';
+        if (level && lv !== level) return null;
+        level = lv;
+        var n = lv === 'concept' ? m.name : lv === 'alias' ? m.alias : m.word;
+        if (seen[fk(n)]) continue;
+        seen[fk(n)] = 1;
+        names.push({ name: n, info: m });
+      }
+      return names.length > 1 ? { level: level, names: names } : null;
+    }
+    /**
+     * Merge: which name stays is asked (or a new name, which the first takes); the others go into it with all that
+     * hangs under them. Concepts: one Concept
+     * with all their keywords (the search logic follows). Keywords: the others become its aliases (their own aliases
+     * too), and their papers and Concepts get it. Aliases: the others are no more.
+     */
+    var mergeTool = tool('tree-tool-merge', 'merge', 'Merge', function () {
+      var mg = mergeable();
+      if (!mg) { D.toast('Choose two or more names of one level to merge'); return; }
+      mg.names = mg.names.slice();
+      var group = 'tree-merge-' + Date.now();
+      var what = mg.level === 'concept' ? 'Their keywords go into it; your search logic follows.'
+        : mg.level === 'keyword' ? 'The others become its aliases (with their own); their papers and Concepts get it.'
+          : 'The other aliases are deleted.';
+      var picks = mg.names.map(function (x, i) {
+        var r = h('input', { type: 'radio', name: group, value: String(i) });
+        if (!i) r.checked = true;
+        return h('label.tree-merge-pick', r, h('span', x.name));
+      });
+      // or a new name for the one they become
+      var newRadio = h('input', { type: 'radio', name: group, value: 'new', 'aria-label': 'A new name' });
+      var newName = h('input.input.tree-merge-new', { type: 'text', placeholder: 'Or a new name', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'A new name' });
+      newName.addEventListener('input', function () { newRadio.checked = !!newName.value.trim(); if (!newRadio.checked) picks[0].querySelector('input').checked = true; });
+      newName.addEventListener('focus', function () { if (newName.value.trim()) newRadio.checked = true; });
+      D.dialog({ title: 'Merge ' + mg.names.length + (mg.level === 'concept' ? ' Concepts' : mg.level === 'keyword' ? ' keywords' : ' aliases') + '?', confirm: 'Merge',
+        body: h('div.tree-confirm', h('p', 'Which name stays? Or type a new one.'), h('div.tree-merge-picks', picks, h('label.tree-merge-pick.is-new', newRadio, newName)), h('p.tree-merge-note', what)),
+        onConfirm: guard(function () {
+          var at = 0, typed = newRadio.checked ? newName.value.replace(/\s+/g, ' ').trim() : '';
+          picks.forEach(function (l, i) { if (l.querySelector('input').checked) at = i; });
+          if (typed) {
+            // the new name: one of theirs (that one stays), or a name nothing else has (the first takes it)
+            var same = mg.names.filter(function (x) { return sameName(x.name, typed); })[0];
+            if (same) at = mg.names.indexOf(same);
+            else {
+              var n = mg.level === 'alias' ? typed : clean(typed);
+              if (!n) return;
+              if (mg.level === 'concept' && S.concepts().some(function (x) { return sameName(x.name, n); })) { D.toast('There is a Concept with that name'); return; }
+              if (mg.level !== 'concept' && (S.tagCounts().some(function (t) { return sameName(t.tag, n); }) || fk(S.mainOf(n)) !== fk(n))) { D.toast('There is a keyword with that name' + (fk(S.mainOf(n)) !== fk(n) ? ': ' + S.mainOf(n) : '')); return; }
+              at = 0;
+              mg.names[0] = { name: n, info: mg.names[0].info, from: mg.names[0].name };
+            }
+          }
+          var keep = mg.names[at], rest = mg.names.filter(function (x, i) { return i !== at; });
+          undoable(function () {
+            // a new name: the one that stays is renamed first
+            if (keep.from) {
+              if (mg.level === 'concept') {
+                var made = conceptName(keep.name, keep.from);
+                if (!made) return false;
+                S.setConcepts(S.concepts().map(function (x) { return fk(x.name) === fk(keep.from) ? { name: made, words: x.words } : x; }));
+                renameConceptInLogic(keep.from, made);
+                keep = { name: made, info: keep.info };
+              } else if (mg.level === 'keyword') {
+                keepColour(keep.from, keep.name);
+                S.retag([keep.from], keep.name);
+              } else {
+                var fw = keep.info.word;
+                S.setAliasList(S.aliasList().map(function (f) { return fk(f.name) === fk(fw) ? { name: f.name, aliases: (f.aliases || []).map(function (x) { return fk(x) === fk(keep.from) ? keep.name : x; }) } : f; }));
+              }
+            }
+            if (mg.level === 'concept') {
+              var list = S.concepts(), kept = list.filter(function (x) { return fk(x.name) === fk(keep.name); })[0];
+              if (!kept) return false;
+              var words = kept.words.slice();
+              rest.forEach(function (r) {
+                var c = list.filter(function (x) { return fk(x.name) === fk(r.name); })[0];
+                (c ? c.words : []).forEach(function (w) { if (!words.some(function (y) { return fk(y) === fk(w); })) words.push(w); });
+              });
+              var gone = {};
+              rest.forEach(function (r) { gone[fk(r.name)] = 1; });
+              S.setConcepts(list.filter(function (x) { return !gone[fk(x.name)]; }).map(function (x) { return x === kept ? { name: x.name, words: words } : x; }));
+              rest.forEach(function (r) { renameConceptInLogic(r.name, keep.name); });
+            } else if (mg.level === 'keyword') {
+              var others = rest.map(function (r) { return r.name; });
+              S.retag(others, keep.name);   // (their aliases go with them)
+              S.addAliases(keep.name, others);
+            } else {
+              rest.forEach(function (r) { S.removeAlias(r.info.word, r.info.alias); });
+            }
+            chosen = {};
+            return rest.map(function (r) { return r.name; }).join(', ') + ' merged into ' + keep.name;
+          });
+          draw();
+        }) });
+    });
+    var editTools = h('div.tree-edit-tools', addTool, renameTool, mergeTool, deleteTool);
     var toolbox = h('div.tree-toolbox', { role: 'toolbar', 'aria-label': 'Tree tools', 'aria-orientation': 'vertical' }, pencil, editTools);
 
     // ---- find: what has the letters typed (in its name or an alias) stays, with what it hangs under
@@ -8863,6 +8966,7 @@
       editTools.hidden = !editing;
       renameTool.disabled = n !== 1 || !!moving;
       deleteTool.disabled = !n || !!moving;
+      mergeTool.disabled = !!moving || !mergeable();   // (two or more of one level)
       addTool.disabled = !!moving || n > 1;
     }
     function ofKind(set, kind) { return Object.keys(set).map(function (k) { return set[k]; }).filter(function (m) { return m.kind === kind; }); }
