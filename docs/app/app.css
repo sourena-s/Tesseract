@@ -2343,6 +2343,16 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .org-form .org-tool { height: 50px; }
 .org-ai-models { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px; padding-left: 4px; padding-right: 4px; }
 .org-form .form-section { margin-top: 14px; margin-bottom: 4px; }
+/* a box over the Concepts and one over the keywords: the chips with the letters typed stay, the others step aside */
+.org-find { position: relative; margin: 0 0 4px; }
+.org-find[hidden], .org-find-none[hidden], .org-find-clear[hidden] { display: none; }
+.org-find > .icon { position: absolute; left: 10px; top: 9px; color: var(--text-3); pointer-events: none; }
+.org-find-input { display: block; width: 100%; height: 36px; padding: 0 38px 0 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font-size: var(--fs-input); -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; }
+.org-find-input::placeholder { color: var(--text-3); }
+.org-find-input:focus { outline: none; border-color: var(--amber); }
+.org-find-clear { position: absolute; right: 0; top: 0; width: 36px; height: 36px; color: var(--text-2); }
+.org-find-none { margin: 2px 5px 4px; font-size: var(--fs-s); color: var(--text-3); }
+.org-cloud > [hidden], .concept-cloud > [hidden] { display: none !important; }
 .org-cloud, .concept-cloud, .org-form .org-group-chips { margin: 0; padding: 5px !important; column-gap: 2.5px !important; row-gap: 2.5px !important; }
 .org-cloud .label-chip, .concept-cloud .label-chip, .org-form .org-chip { box-sizing: border-box; height: auto; min-height: 0; padding: 2px 7px; border-radius: 4px; font-size: var(--fs-s); line-height: 16px; }
 .org-cloud .label-chip.is-on, .org-form .org-chip.is-on { padding: 1px 6px; }
