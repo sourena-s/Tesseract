@@ -8705,12 +8705,14 @@
       var al = S.aliasesOf(w), fold = al.length ? { key: 'f|' + key, n: al.length } : null;
       out.appendChild(line(1, false, [name('tree-kw', key, w, info, fold), acts(key, 'keyword', w, info)]));
       if (fold && folded[fold.key]) return;
-      var tail = choosing() ? aliasAdder(path, w) : null;
+      // (moving: its Move here right under the keyword, first; else + alias last)
+      var tail = choosing() ? aliasAdder(path, w) : null, first = !!(tail && moving);
+      if (first) out.appendChild(line(2, !al.length, [tail]));
       al.forEach(function (a, i) {
         var ak = 'a|' + fk(w) + '|' + fk(a), ai = { kind: 'alias', word: w, alias: a };
-        out.appendChild(line(2, i === al.length - 1 && !tail, [name('tree-alias', ak, a, ai), acts(ak, 'alias', a, ai)]));
+        out.appendChild(line(2, i === al.length - 1 && (!tail || first), [name('tree-alias', ak, a, ai), acts(ak, 'alias', a, ai)]));
       });
-      if (tail) out.appendChild(line(2, true, [tail]));
+      if (tail && !first) out.appendChild(line(2, true, [tail]));
     }
     var out = null;   // the rows being drawn (then put in place of the old ones)
     function drawRows() {
@@ -8752,7 +8754,9 @@
         out.appendChild(line(0, end, [name('tree-concept', ck, c.name, ci, cf), acts(ck, 'Concept', c.name, ci)]));
         lastTop = end;
         if (folded[cf.key]) return;
-        var tail = choosing() ? keywordAdder(c) : null;
+        var tail = choosing() ? keywordAdder(c) : null, first = !!(tail && moving);
+        // (moving: its Move here right under the Concept, first; else + keyword after the keywords)
+        if (first) { out.appendChild(line(1, !c.words.length, [tail])); tail = null; }
         c.words.forEach(function (w, j) {
           // (the last keyword ends the branch when there is no + keyword after it)
           lastKw = j === c.words.length - 1 && !tail;
@@ -8775,6 +8779,7 @@
           if (twin || fk(S.mainOf(n)) !== fk(n)) { D.toast('There is a keyword with that name' + (twin ? '' : ': ' + S.mainOf(n))); return false; }
           S.addTag(n);
         });
+        if (tailL && moving) { out.appendChild(line(1, !loose.length, [tailL])); tailL = null; }   // (right under In no Concept)
         loose.forEach(function (w, j) { lastKw = j === loose.length - 1 && !tailL; keywordLines('', w, 'k||' + fk(w), { kind: 'keyword', word: w }); });
         lastKw = false;
         if (tailL) out.appendChild(line(1, true, [tailL]));
