@@ -2503,6 +2503,8 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .edit-ai-line { display: block; margin-top: 4px; font-size: var(--fs-xs); color: var(--text-3); }
 .edit-ai.is-failed .edit-ai-line { color: var(--danger); }
 .label-chip.is-ai { box-shadow: 0 0 0 2px #3fa45b; }
+/* a Concept the AI chose: a border of its own (the AI's green) */
+.label-chip.concept-chip.is-ai { box-shadow: none; border: 2px solid #3fa45b !important; }
 /* the grip tapped twice: how it works, in one line just above it */
 .fold-handle { position: relative; }
 .fold-hint { position: absolute; left: 50%; bottom: calc(100% - 2px); transform: translateX(-50%); white-space: nowrap; z-index: 5;

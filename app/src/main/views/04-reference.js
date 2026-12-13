@@ -199,9 +199,9 @@
       return h('label.field', labelEl, input, opts.hint ? h('span.field-hint', opts.hint) : null);
     }
 
-    // the keywords and Concepts as in the Search logic's Keywords subtab: the Concepts as chips (a Concept tapped opens
-    // its keywords in a list under it, each ticked if the paper has it), then the keywords as chips (tap to give the
-    // paper one or take it off) and New keyword at the end. The ones the paper has come first (in the order of when the
+    // the Concepts first, as chips (a Concept tapped opens its keywords in a list under it, each ticked if the paper has
+    // it), then the keywords that are in no Concept as chips (tap to give the paper one or take it off; the paper's own,
+    // and the ones the AI chose, are there too) and New keyword at the end. The ones the paper has come first (in the order of when the
     // form opened, so a chip tapped stays where it is). The paper gets only keywords: a Concept is for finding.
     var tagCloud = h('div.label-cloud.org-cloud.edit-tag-cloud');
     var aiBox = h('div.edit-ai', { hidden: true, 'aria-live': 'polite' });
@@ -278,6 +278,10 @@
       D.clear(tagCloud);
       var all = S.tagCounts().map(function (t) { return t.tag; });
       tagList.forEach(function (t) { if (!all.some(function (x) { return same(x, t); })) all.push(t); });
+      // a keyword in a Concept is found under its Concept: here only those in none, the paper's own and the AI's picks
+      var inConcept = {};
+      conceptList.forEach(function (c) { c.words.forEach(function (w) { inConcept[U.fold(w)] = 1; }); });
+      all = all.filter(function (t) { return !inConcept[U.fold(t)] || hasTag(t) || firstTags.some(function (x) { return same(x, t); }) || aiPicked[U.fold(t)]; });
       // the paper's keywords (when the form opened) first, then the others as before
       function first(t) { return firstTags.some(function (x) { return same(x, t); }); }
       all = all.filter(first).concat(all.filter(function (t) { return !first(t); }));
@@ -312,8 +316,9 @@
 
     var form = h('div.form',
       text('title', 'Title', { rows: 3, serif: true }),
-      h('div.field', h('span.field-label', 'Keywords'), aiBox, tagCloud),
+      aiBox,
       conceptList.length ? h('div.field', h('span.field-label', 'Concepts'), conceptCloud) : null,
+      h('div.field', h('span.field-label', conceptList.length ? 'Keywords in no Concept' : 'Keywords'), tagCloud),
       h('label.field', h('span.field-label', 'Kind'), typeSelect),
       text('authors', 'Authors', { rows: 3, caps: 'words', hint: 'One per line, family name first: Curie, Marie' }),
       h('div.field-row', text('year', 'Year', { mode: 'numeric' }), text('volume', 'Volume'), text('issue', 'Issue')),
