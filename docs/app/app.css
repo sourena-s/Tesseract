@@ -2726,6 +2726,10 @@ html[data-theme="day"] .tree-head-cell.is-concepts { color: var(--text); }
 .tree-name.is-moving { border-style: dashed; border-color: var(--amber); }
 .kw-tree .label-chip.tree-move-here { --c: var(--amber); align-self: center; min-height: 0; height: 20px; margin: 1px 0 1px 2px; padding: 0 8px; border: 1px dashed var(--amber); border-radius: 5px; background: color-mix(in srgb, var(--amber) 10%, transparent); color: var(--amber); font-size: var(--fs-xs); line-height: 18px; gap: 4px; }
 .kw-tree .label-chip.tree-move-here .icon { width: 12px; height: 12px; }
+/* at its own level: green; at another level: red (asked first) */
+.kw-tree .label-chip.tree-move-here.is-same { --c: #22a447; border-color: #22a447; background: color-mix(in srgb, #22a447 10%, transparent); color: #3ec463; }
+html[data-theme="day"] .kw-tree .label-chip.tree-move-here.is-same { color: #1a7f37; }
+.kw-tree .label-chip.tree-move-here.is-level { --c: var(--danger); border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
 .tree-act:hover, .tree-act:active { background: color-mix(in srgb, currentColor 16%, transparent); }
 .tree-acts + .tree-add, .tree-acts + .tree-add-box, .tree-name + .tree-add, .tree-name + .tree-add-box { margin-left: 6px; }
 /* a name: a grey chip round it when chosen (its border always there, so nothing moves) */
