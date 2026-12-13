@@ -98,9 +98,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 250));
   await next();
   ok(await title() === 'Screen split', 'step 6: the fold');
   await page.click('.view-folders .fold-handle .fold-btn'); await wait(600);
-  ok(await page.$('.view-folders .labels-top.is-open'), 'a tap on the grip does not fold');
-  await dragFold(page, '.view-folders', -1); await wait(600);
-  ok(await tried() === true && !(await page.$('.view-folders .labels-top.is-open')), 'dragged up: folded, and ticked');
+  ok(await tried() === true && !(await page.$('.view-folders .labels-top.is-open')), 'a tap on the button: folded, and ticked');
+  ok(/Tap the small button/.test(await page.textContent('.tour-card, .tour')), 'the step says to tap it');
 
   // ---- step 7: a paper, tapped and swiped (the Third-person library step is gone)
   await next();

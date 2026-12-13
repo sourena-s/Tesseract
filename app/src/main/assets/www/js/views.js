@@ -199,12 +199,49 @@
 
   /** A chip window (a topic page): its chips scroll up and down only, never sideways; the cross stays put. */
   function holdHead(page) {
-    // only the chips scroll, inside the window (app.css), so the cross stays where it is; never sideways
+    // only the chips scroll, inside the window (app.css); never sideways. All / None stays over them while they
+    // scroll; once they stop, it moves up or down to a spot no chip is under (none: it stays away until the next scroll)
     root.setTimeout(function () {
       var inner = page.querySelector('.filter-body') || page;
-      inner.addEventListener('scroll', function () { if (inner.scrollLeft) inner.scrollLeft = 0; }, { passive: true });
+      var timer = null;
+      inner.addEventListener('scroll', function () {
+        if (inner.scrollLeft) inner.scrollLeft = 0;
+        var hd = page.querySelector('.kw-head.has-all');
+        if (hd) hd.classList.remove('is-away');
+        if (timer) root.clearTimeout(timer);
+        timer = root.setTimeout(function () { placeAll(page); }, 160);
+      }, { passive: true });
+      placeAll(page);
     }, 0);
     return page;
+  }
+  /** All / None of a chip page: at the first height (from its place at the top) where it covers no chip. */
+  function placeAll(page) {
+    var hd = page.querySelector('.kw-head.has-all'), inner = page.querySelector('.filter-body');
+    if (!hd || !inner || !hd.offsetParent) return;
+    var btn = hd.querySelector('.filter-all') || hd;
+    if (hd.home === undefined) hd.home = hd.offsetTop;
+    var box = inner.getBoundingClientRect(), b = btn.getBoundingClientRect(), hb = hd.getBoundingClientRect();
+    var w = b.width, hgt = b.height, left = b.left, right = b.right;
+    var chips = Array.prototype.map.call(inner.querySelectorAll('.label-chip'), function (c) { return c.getBoundingClientRect(); })
+      .filter(function (r) { return r.bottom > box.top && r.top < box.bottom && r.right > left - 2 && r.left < right + 2; });
+    var parentTop = hb.top - hd.offsetTop;   // the head's offset parent, on screen
+    var homeY = parentTop + hd.home + (b.top - hb.top);
+    function free(y) { return !chips.some(function (r) { return r.bottom > y - 1 && r.top < y + hgt + 1; }); }
+    var best = null;
+    for (var d = 0; d <= box.height; d += 4) {
+      var tries = [homeY + d, homeY - d];
+      for (var k = 0; k < tries.length; k++) {
+        var y = tries[k];
+        if (y < box.top || y + hgt > box.bottom) continue;
+        if (free(y)) { best = y; break; }
+      }
+      if (best !== null) break;
+    }
+    if (best === null) { hd.classList.add('is-away'); return; }
+    hd.classList.remove('is-away');
+    hd.style.top = (hd.home + (best - homeY)) + 'px';
+    void w;
   }
 
   function prettyPages(p) { return String(p || '').replace(/^(\w+)-(\w+)$/, '$1\u2013$2'); }
@@ -304,7 +341,7 @@
       watch: function () { return String(roots.folders.peek().span); },
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .fold-handle', title: 'Screen split',
-      text: 'Slide or tap to change the topic. Drag the grip up to let the papers fill the whole screen, and down to bring the topics back.',
+      text: 'Slide or tap to change the topic. Tap the small button on the line to let the papers fill the whole screen, and again to bring the topics back.',
       tryIt: 'Try it now.',
       watch: function () { return String(roots.folders.peek().open); },
       prep: function () { tourLib({ clear: true, open: true }); } },
@@ -6936,30 +6973,15 @@
    */
   function foldHandle(onTap, names, onPick) {
     var label = h('span.fold-label');
-    // the grip: a tap or a drag down opens the chips; only a drag up folds them away (a tap on the open grip only
-    // nudges it: no accidental jumps). From the keyboard, Enter or Space still toggles it.
-    var grip = h('span.fold-grip', { 'aria-hidden': 'true' }, h('span.fold-grip-bar'), h('span.fold-grip-bar'));
-    var btn = h('button.fold-btn', { type: 'button' }, names ? null : label, grip, icon('down', 14));
+    // the toggle: a small button on the middle of the thick line; a tap opens or folds the chips (a drag too)
+    var grip = h('span.fold-grip', { 'aria-hidden': 'true' }, icon('down', 14));
+    var btn = h('button.fold-btn', { type: 'button' }, names ? null : label, grip);
     var drag = null, isOpen = false;
     btn.addEventListener('click', guard(function (e) {
       if (e.detail === 0) { onTap(); return; }   // the keyboard
       if (drag && drag.done) return;
-      if (!isOpen) { onTap(); return; }   // folded, a tap opens the chips; open, only a drag folds them
-      btn.classList.remove('is-nudge'); void btn.offsetWidth; btn.classList.add('is-nudge');
-      // tapped twice: a short line above the grip says how it works
-      var now = Date.now();
-      if (lastNudge && now - lastNudge < 4000) showHint();
-      lastNudge = now;
+      onTap();   // open or folded: a tap does the other
     }));
-    var lastNudge = 0, hintTimer = null;
-    function showHint() {
-      var old = node.querySelector('.fold-hint');
-      if (old) old.parentNode.removeChild(old);
-      var hint = h('span.fold-hint', { role: 'status' }, 'Drag up to fold the filters away');
-      node.insertBefore(hint, btn);
-      if (hintTimer) root.clearTimeout(hintTimer);
-      hintTimer = root.setTimeout(function () { if (hint.parentNode) hint.parentNode.removeChild(hint); lastNudge = 0; }, 3000);
-    }
     btn.addEventListener('pointerdown', function (e) {
       if (e.button) return;
       drag = { y: e.clientY, id: e.pointerId, done: false };
@@ -6991,7 +7013,7 @@
       node.classList.toggle('has-filter', !!active && !open);
       btns.forEach(function (b) {
         b.setAttribute('aria-expanded', open ? 'true' : 'false');
-        b.setAttribute('aria-label', open ? 'Drag up to fold the filters away' : 'Show the filters');
+        b.setAttribute('aria-label', open ? 'Fold the filters away' : 'Show the filters');
       });
     } };
   }
@@ -7336,6 +7358,8 @@
       // one state for every topic: a cross while chips are on (on any topic), the round arrow while they can come back
       var headState = path.length ? 'on' : headMemo ? 'off' : '';
       PAGES.forEach(function (pg, i) { heads[i].classList.toggle('has-on', !!path.length); heads[i].box.paint(headState, pg[1]); heads[i].allBtn.paint(activePage() === i && !!path.length); });
+      // the chips drawn anew: All / None to a free spot again
+      root.setTimeout(function () { Array.prototype.forEach.call(kwPages.children, placeAll); }, 0);
       if (labelsFor === ix && path.every(function (k) { return cloudOf[k]; })) {
         [cloudC, cloudK, cloudJ, cloudA].forEach(function (cl, i) {
           Array.prototype.forEach.call(cl.children, function (c) {

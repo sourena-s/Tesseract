@@ -86,9 +86,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const f = page.locator('.view-folders .pcard', { hasText: 'Filler paper number 9' }).first();
   await f.scrollIntoViewIfNeeded();
   await f.locator('.pcard-title').click(); await wait(500);
-  const fold = await f.locator('.pcard-fold').boundingBox();
-  const y = Math.min(fold.y + fold.height - 20, 600);
-  await page.mouse.click(fold.x + 40, y); await wait(500);
+  await f.evaluate((c) => { const sc = c.closest('.view-body'); sc.scrollTop += c.querySelector('.pcard-title').getBoundingClientRect().top - 120; }); await wait(200);
+  // (a tap on the paper's head closes it: here on its source line, under the title)
+  const meta = await f.locator('.pcard-head .pcard-meta, .pcard-head .pcard-tags').first().boundingBox();
+  const y = meta.y + meta.height / 2;
+  await page.mouse.click(meta.x + 30, y); await wait(500);
   const t = await f.locator('.pcard-title').boundingBox();
   ok(Math.abs(t.y + t.height / 2 - y) < 30, 'closed: its title where the finger left (' + Math.round(t.y + t.height / 2) + ' / ' + Math.round(y) + ')');
   // swiped right on an open paper: the abstract closes, its title where the finger left
