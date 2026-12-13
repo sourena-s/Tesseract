@@ -2537,9 +2537,8 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .pcard.is-red-now .pcard-copied, .pcard.is-red-now .pcard-ago, .pcard.is-red-now .pcard-fold, .pcard.is-red-now .pcard-panel,
 .pcard.is-red-now .pcard-retracted, .pcard.is-red-now .pcard-edit { display: none !important; }
 .pcard.is-red-now .pcard-lowline, .pcard.is-red-now .pcard-doomline { display: block; margin-top: 6px; font-size: var(--fs-s); color: var(--danger); opacity: 1; }
-/* above each topic's cross in the chip view: All (every chip on) */
-.filter-head.has-all { align-items: flex-start; }
-.filter-head-tools { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-left: auto; }
-.filter-head-tools .filter-box { margin: 0 2px; }
-.filter-all { padding: 0 4px; border: 0; background: transparent; color: var(--amber); font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; }
-.filter-all.is-on { text-decoration: underline; }
+/* each chip page: All (every chip on), then None (every chip off), in place of the cross; neutral, the chips keep clear of it */
+.filter-head.kw-head.has-all, .filter-panel .filter-head.kw-head.has-all { right: 10px; }
+.filter-head.kw-head.has-all + .filter-body { padding-right: 52px; }
+.filter-all { padding: 2px 4px; border: 0; background: transparent; color: var(--text-2, var(--text)); opacity: .8; font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; }
+.filter-all:active { opacity: .5; }

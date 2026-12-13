@@ -448,16 +448,16 @@
         }));
         // one state for every topic: a cross while chips are on (on any topic), the round arrow while they can come back
         box.paint(picked.length ? 'on' : headMemo ? 'off' : '', title);
-        // above the cross: All, every chip of this topic on (tapped again: off)
+        // All: every chip of this topic on; then None: every chip off (also when only some were on)
         var keys = list.map(function (src) { return src.key; });
-        var allOn = keys.length && activeAt === i && keys.every(function (k) { return picked.indexOf(k) >= 0; });
-        var allBtn = h('button.filter-all' + (allOn ? '.is-on' : ''), { type: 'button', 'aria-label': 'Every chip of ' + title + ' on', onclick: guard(function () {
-          if (!keys.length) return;
+        var anyOn = activeAt === i && picked.length > 0;
+        var allBtn = h('button.filter-all', { type: 'button', 'aria-label': anyOn ? 'Every chip of ' + title + ' off' : 'Every chip of ' + title + ' on', onclick: guard(function () {
           headMemo = null;
-          if (allOn) { picked = []; activeAt = -1; } else { picked = keys.slice(); activeAt = i; }
+          if (anyOn) { picked = []; activeAt = -1; }
+          else if (keys.length) { picked = keys.slice(); activeAt = i; }
           redraw();
-        }) }, 'All');
-        var head = h('div.filter-head.is-toggle.kw-head.has-all', { 'class': picked.length ? 'has-on' : '' }, h('div.filter-head-tools', allBtn, box));
+        }) }, anyOn ? 'None' : 'All');
+        var head = h('div.filter-head.is-toggle.kw-head.has-all', { 'class': picked.length ? 'has-on' : '' }, allBtn);
         return h('div.filter-sec.is-open', head, h('div.label-cloud.filter-body', chips));
       }
       // every chip starts off (outlined) and nothing is filtered; tapping one switches it on: only its papers, and
