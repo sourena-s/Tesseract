@@ -47,7 +47,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       edit: !!document.querySelector('.view-library .tree-edit-tools[hidden]'), bin: !!document.querySelector('.view-library .ribbon .tree-sel-tools'), acts: document.querySelectorAll(sel + '.tree-act').length,
       lead: !!document.querySelector('.view-library .tree-lead[hidden]') };
   }, T);
-  ok(geo.lefts.slice(1).every((x, i) => x - geo.lefts[i] === 30) && geo.bottoms.slice(1).every((x, i) => x - geo.bottoms[i] === 16), 'the level names: 30px apart, a stair');
+  ok(geo.lefts.slice(1).every((x, i) => x - geo.lefts[i] === 22) && geo.bottoms.slice(1).every((x, i) => x - geo.bottoms[i] === 16), 'the level names: 22px apart, a stair');
   ok(geo.concept === 'rgb(255, 255, 255) 700' && geo.kws.every((x) => x === geo.kwHead), 'Concepts white and bold, keywords the blue of their level name');
   ok(geo.sticky && geo.edit && !geo.bin && geo.acts === 0, 'a sticky toolbox; its edit tools hidden; no bin beside the search box, no icons on the lines');
   ok(geo.lead, 'the help text hidden');
@@ -104,8 +104,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.keyboard.press('Escape'); await wait(200);
   // ---- Rename (one chosen), with Undo
   await page.click(TB + '.tree-tool-rename'); await wait(250);
-  const rbox = T + '.tree-rename-box textarea';
-  ok(await page.evaluate((s) => { const b = document.querySelector(s); const r = b.getBoundingClientRect(); return b.rows === 2 && r.right <= window.innerWidth && r.width <= 260.5; }, rbox), 'the rename box: two lines, within the screen');
+  const rbox = T + '.tree-rename-box input';
+  ok(await page.evaluate((s) => { const b = document.querySelector(s); const r = b.getBoundingClientRect(); return b.type === 'text' && r.right <= window.innerWidth && r.width <= 170.5; }, rbox), 'the rename box: one short line, within the screen');
   ok(await page.inputValue(rbox) === 'Owls', 'Rename: a box with the name');
   await page.fill(rbox, 'night owls'); await page.keyboard.press('Enter'); await wait(400);
   ok(await page.evaluate(() => TESS.store.all({}).some((r) => r.tags.indexOf('Night owls') >= 0)) && (await picked()).join('|') === 'Night owls', 'renamed, in its papers; still chosen');
