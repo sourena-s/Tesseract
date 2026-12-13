@@ -2515,6 +2515,11 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .org-replace { color: var(--danger); border: 1px solid var(--danger); background: transparent; }
 .org-replace.is-on { background: color-mix(in srgb, var(--danger) 14%, transparent); }
 .concept-drop-row[hidden] { display: none; }
+/* under a Concept's keywords: how to find the others (they are listed once three letters are typed) */
+.concept-drop-hint { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--text-3); }
+.concept-drop-hint[hidden] { display: none; }
+/* a blank stretch at the end of the page, kept only while the screen is held at a place the shorter page no longer reaches */
+.hold-pad { flex: none; width: 100%; pointer-events: none; }
 /* the logic editor: the line being built (and / or by brackets), small tools, a small find box, chips as in Organise */
 .kw-build-box { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0 6px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 10px; }
 .kw-build { flex: 1 1 160px; min-width: 0; }

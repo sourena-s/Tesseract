@@ -135,8 +135,13 @@ async function phone() {
   await page.click('.view-library .org-new-concept'); await page.waitForTimeout(200);
   ok(await page.isVisible('.view-library .org-new-concept-box input') && !(await page.$('.sheet')), 'New Concept: its name typed in place, as New keyword');
   await page.fill('.view-library .org-new-concept-box input', 'Big papers'); await page.click('.view-library .org-new-concept-box .org-kw-ok'); await page.waitForTimeout(200);
-  ok(await page.isVisible('.view-library .org-concept-drop .concept-drop-row'), 'ticked: the keywords to give it, in a list in place');
-  await page.locator('.org-concept-drop .concept-drop-row input').first().check();
+  // its list in place, with nothing in it yet: the box that finds keywords has the focus, and lists them from three letters on
+  ok(await page.isVisible('.view-library .org-concept-drop') && !(await page.$('.org-concept-drop .concept-drop-row:not([hidden])')), 'ticked: its list in place, no keyword in it yet');
+  ok(await page.evaluate(() => document.activeElement === document.querySelector('.org-concept-drop .concept-drop-add input')), 'the box to find keywords has the focus');
+  const someKw = await page.evaluate(() => TESS.store.tagCounts()[0].tag);
+  await page.keyboard.type(someKw.slice(0, 3)); await page.waitForTimeout(150);
+  ok(await page.isVisible('.view-library .org-concept-drop .concept-drop-row'), 'three letters typed: the keywords that have them');
+  await page.locator('.org-concept-drop .concept-drop-row:not([hidden]) input').first().check();
   await page.locator('.org-concept-drop .btn-primary').click(); await page.waitForTimeout(400);
   const cs = await page.evaluate(() => ({ c: TESS.store.concepts().map((c) => c.name + ':' + c.words.length), k: TESS.store.tagCounts().map((t) => t.tag) }));
   ok(cs.c.indexOf('Big papers:1') >= 0 && cs.k.indexOf('Big papers') >= 0, 'made, and its name added as a keyword: ' + JSON.stringify(cs));
@@ -156,6 +161,8 @@ async function phone() {
   await page.fill('.org-concept-drop .concept-drop-add input', 'Owl pellets'); await page.click('.org-concept-drop .concept-drop-add .org-kw-ok'); await page.waitForTimeout(150);
   await page.locator('.org-concept-drop .btn-primary').click(); await page.waitForTimeout(300);
   ok(await page.evaluate(() => TESS.store.concepts().some((c) => c.words.indexOf('Owl pellets') >= 0)), 'a keyword typed at the bottom, saved with it');
+  ok(await page.evaluate(() => TESS.store.tagCounts().some((t) => t.tag === 'Owl pellets')) && await page.locator('.view-library .org-cloud > .label-chip', { hasText: /^Owl pellets$/ }).count() === 1,
+    'and it is one of your keywords now, among their chips');
   // chosen keywords: Delete, Merge and Rename beside the search box, in colour; gone when nothing is chosen
   await page.locator('.view-library .org-cloud .label-chip:not(.label-add)').first().click(); await page.waitForTimeout(200);
   ok(await page.isVisible('.view-library .ribbon .org-sel-tools .org-sel-tool.is-delete') && await page.isVisible('.view-library .ribbon .org-sel-tool.is-rename'), 'a keyword chosen: the tools beside the search box');

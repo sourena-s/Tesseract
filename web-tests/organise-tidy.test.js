@@ -23,19 +23,24 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   await page.click('.tab[data-root=library]'); await wait(300);
   await page.evaluate(() => { const b = document.querySelector('.search-tabs [data-sub=concepts]'); if (!b.classList.contains('is-on')) b.click(); }); await wait(400);
-  // a Concept opened: type to narrow
+  // a Concept opened: its own keywords; the others come once three letters are typed
   await page.locator('.view-library .concept-chip', { hasText: 'Cells' }).click(); await wait(250);
   const visible = () => page.$$eval('.org-concept-drop .concept-drop-row', (n) => n.filter((r) => !r.hidden).map((r) => r.querySelector('.concept-drop-word').textContent + (r.querySelector('input').checked ? '*' : '')));
-  await page.fill('.org-concept-drop .org-chip-edit', 'gl'); await page.dispatchEvent('.org-concept-drop .org-chip-edit', 'input'); await wait(100);
   let v = await visible();
-  ok(v[0] === 'Glia*' && v.indexOf('Microglia') >= 0 && v.indexOf('Tau') < 0, 'the ticked stay, the others narrow to what is typed: ' + v);
-  await page.type('.org-concept-drop .org-chip-edit', 'iax'); await wait(100);
+  ok(v.join() === 'Glia*', 'opened: only the Concept\u2019s own keywords: ' + v);
+  await page.fill('.org-concept-drop .org-chip-edit', 'gl'); await page.dispatchEvent('.org-concept-drop .org-chip-edit', 'input'); await wait(100);
+  v = await visible();
+  ok(v.join() === 'Glia*', 'two letters: not yet: ' + v);
+  await page.type('.org-concept-drop .org-chip-edit', 'i'); await wait(100);
+  v = await visible();
+  ok(v[0] === 'Glia*' && v.indexOf('Microglia') >= 0 && v.indexOf('Tau') < 0, 'three letters: the ticked stay, and the others that have them: ' + v);
+  await page.type('.org-concept-drop .org-chip-edit', 'ax'); await wait(100);
   v = await visible();
   ok(v.join() === 'Glia*', 'with each key: ' + v);
   await page.fill('.org-concept-drop .org-chip-edit', 'Oligodendrocyte'); await page.keyboard.press('Enter'); await wait(150);
   const rows = await page.$$eval('.org-concept-drop .concept-drop-row', (n) => n.map((r) => r.querySelector('.concept-drop-word').textContent + (r.querySelector('input').checked ? '*' : '') + (r.hidden ? '(hidden)' : '')));
   ok(rows[0] === 'Glia*' && rows[1] === 'Oligodendrocyte*', 'a new keyword comes just after the last ticked: ' + rows.slice(0, 3));
-  ok(!rows.some((r) => /hidden/.test(r)), 'entered: every keyword shown again');
+  ok((await visible()).join() === 'Glia*,Oligodendrocyte*', 'entered: the box empty again, the others away again: ' + (await visible()));
   await page.locator('.org-concept-drop button', { hasText: 'Cancel' }).click(); await wait(200);
   // the app's own suggestions: worked out each time; Clear takes them away for good, Show them again brings them back
   const n0 = await page.$$eval('.view-library .org-ai-chips .org-change', (n) => n.length);
