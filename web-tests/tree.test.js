@@ -1,6 +1,8 @@
 /*
- * Search logic, Tree (an experiment): Concepts, their keywords and their aliases as a tree; the keywords in no Concept
- * at the end; a + at each level adds one in place (a Concept, a keyword for that Concept, an alias for that keyword).
+ * Search logic, Tree (an experiment): Concepts, their keywords and their aliases as a tree joined by solid lines, the
+ * name of each level written upwards over it; the keywords in no Concept at the end. A + at each level: a box that
+ * stays after each one added (a Concept, an alias, a keyword for no Concept); a Concept's + keyword opens its list of
+ * keywords, as on Keywords. A red bin strikes a name through; what is struck through is deleted together, once confirmed.
  * Run: node web-tests/tree.test.js   (needs Playwright)
  */
 'use strict';
@@ -22,40 +24,107 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click('.tab[data-root=library]'); await wait(300);
   ok((await page.$$eval('.view-library .search-tabs button', (n) => n.map((b) => b.textContent))).join('|') === 'Keywords|Authors|Journals|Tree', 'a fourth subtab: Tree');
   await page.click('.view-library .search-tabs [data-sub=tree]'); await wait(500);
-  const lines = () => page.$$eval('.view-library .kw-tree .tree-line', (n) => n.map((l) => l.textContent));
-  const B = '\u251c\u2500\u2500 ', L = '\u2514\u2500\u2500 ', I = '\u2502   ';
+  const T = '.view-library .kw-tree ';
+  // each line: how deep it is (the lines of the levels above pass by), then what it holds
+  const lines = () => page.$$eval(T + '.tree-line', (n) => n.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + l.textContent.trim()));
   let t = await lines();
-  ok(t.join('\n') === ['Search logic', B + 'Dementia', I + B + 'Tau', I + I + B + 'MAPT', I + I + L + 'alias', I + L + 'keyword',
-    B + 'Rest', I + B + 'Sleep', I + I + L + 'alias', I + L + 'keyword',
-    B + 'In no Concept', I + B + 'Owls', I + I + L + 'alias', I + L + 'keyword', L + 'Concept'].join('\n'), 'Concepts, their keywords, their aliases, as a tree:\n' + t.join('\n'));
-  const add = async (n, text) => { await page.locator('.view-library .kw-tree .tree-add').nth(n).click(); await wait(150); await page.keyboard.type(text); await page.keyboard.press('Enter'); await wait(350); };
-  // an alias for Tau (the first +)
-  await add(0, 'Tubulin associated unit');
+  ok(t.join('\n') === ['0 Dementia', '1 Tau', '2 MAPT', '2 alias', '1 keyword', '0 Rest', '1 Sleep', '2 alias', '1 keyword',
+    '0 In no Concept', '1 Owls', '2 alias', '1 keyword', '0 Concept'].join('\n'), 'Concepts, their keywords, their aliases, as a tree:\n' + t.join('\n'));
+  // the names of the four levels over them, written upwards, all standing on one line
+  const head = await page.$$eval(T + '.tree-head-cell', (n) => n.map((c) => { const s = c.firstChild, r = s.getBoundingClientRect(); return { t: s.textContent, mode: getComputedStyle(s).writingMode, bottom: Math.round(r.bottom), tall: r.height > r.width, x: Math.round(c.getBoundingClientRect().left) }; }));
+  ok(head.map((x) => x.t).join('|') === 'Search logic|Concepts|Keywords|Aliases', 'the four levels are named: ' + head.map((x) => x.t).join('|'));
+  ok(head.every((x) => /vertical/.test(x.mode) && x.tall) && head.every((x) => x.bottom === head[0].bottom), 'written upwards, all four on one bottom line: ' + JSON.stringify(head));
+  const geo = await page.evaluate((sel) => {
+    const rows = Array.from(document.querySelectorAll(sel + '.tree-line')).map((l) => l.getBoundingClientRect());
+    const cells = Array.from(document.querySelectorAll(sel + '.tree-cell'));
+    const kw = document.querySelectorAll(sel + '.tree-line')[1];
+    return { text: document.querySelector(sel).textContent,
+      gaps: rows.slice(1).filter((r, i) => Math.abs(r.top - rows[i].bottom) > 0.5).length,
+      solid: cells.every((c) => getComputedStyle(c, '::before').borderLeftStyle === 'solid'),
+      full: cells.every((c) => Math.abs(c.getBoundingClientRect().height - c.parentNode.getBoundingClientRect().height) < 0.5),
+      before: getComputedStyle(document.querySelector(sel + '.tree-concept'), '::before').content,
+      heads: Array.from(document.querySelectorAll(sel + '.tree-head-cell')).map((c) => Math.round(c.getBoundingClientRect().left)),
+      conceptAt: Math.round(document.querySelector(sel + '.tree-line .tree-del').getBoundingClientRect().left),
+      kwAt: Math.round(kw.querySelector('.tree-del').getBoundingClientRect().left) };
+  }, T);
+  ok(!/[\u2500-\u257f@]/.test(geo.text) && !/-{2}/.test(geo.text) && (geo.before === 'none' || geo.before === 'normal'), 'no @, no dashes, no drawn characters: ' + geo.before);
+  ok(geo.solid && geo.full && geo.gaps === 0, 'solid lines, one piece from line to line: ' + JSON.stringify([geo.solid, geo.full, geo.gaps]));
+  ok(geo.conceptAt === geo.heads[1] && geo.kwAt === geo.heads[2], 'each level under its name: ' + JSON.stringify([geo.heads, geo.conceptAt, geo.kwAt]));
+  const typeIn = async (text) => { await page.keyboard.type(text); await page.keyboard.press('Enter'); await wait(350); };
+  const box = T + '.tree-add-box input';
+  // an alias for Tau (the first +): the box stays for the next one, a line further down
+  await page.locator(T + '.tree-add').first().click(); await wait(200);
+  ok(await page.evaluate((s) => document.activeElement === document.querySelector(s), box), 'a + becomes a box, ready to type in');
+  await typeIn('Tubulin associated unit');
   ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|')) === 'MAPT|Tubulin associated unit', 'an alias added in place');
-  ok((await lines()).indexOf(I + I + B + 'Tubulin associated unit') === 4, 'and drawn under its keyword');
-  // a keyword for Dementia: one of yours comes in; a new one becomes a keyword of yours
-  await add(1, 'owls');
-  await add(2, 'amyloid plaques');
-  const st = await page.evaluate(() => ({ c: TESS.store.concepts()[0].words.join('|'), k: TESS.store.tagCounts().map((x) => x.tag) }));
-  ok(st.c === 'Tau|Owls|Amyloid plaques' && st.k.indexOf('Amyloid plaques') >= 0, 'keywords added to the Concept (yours, and a new one that becomes yours): ' + st.c);
-  ok((await lines()).indexOf(B + 'In no Concept') < 0, 'no keyword left outside a Concept: that branch goes');
-  await page.locator('.view-library .kw-tree .tree-add').nth(3).click(); await wait(150); await page.keyboard.type('TAU'); await page.keyboard.press('Enter'); await wait(300);
-  ok(await page.evaluate(() => TESS.store.concepts()[0].words.length) === 3 && await page.isVisible('.view-library .kw-tree .tree-add-box input'), 'one it has already: not twice, the box stays');
-  await page.keyboard.press('Escape'); await wait(200);
-  // a new Concept (the last +): it starts with a keyword of its own name
-  await page.locator('.view-library .kw-tree .tree-add').last().click(); await wait(150); await page.keyboard.type('imaging'); await page.keyboard.press('Enter'); await wait(350);
-  const c3 = await page.evaluate(() => TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).pop());
-  ok(c3 === 'Imaging:Imaging', 'a new Concept, with a keyword of its own name: ' + c3);
   t = await lines();
-  ok(t.indexOf(B + 'Imaging') >= 0 && t[t.length - 1] === L + 'Concept', 'drawn as the last Concept, the + after it');
-  // the cross leaves a box without adding
-  await page.locator('.view-library .kw-tree .tree-add').first().click(); await wait(150); await page.keyboard.type('Zzz');
-  await page.click('.view-library .kw-tree .tree-add-box .org-kw-no'); await wait(250);
-  ok(!(await page.evaluate(() => TESS.store.aliasesOf('Tau').some((a) => /zzz/i.test(a)))) && !(await page.$('.view-library .kw-tree .tree-add-box')), 'the cross: nothing added, the + back');
+  ok(t[3] === '2 Tubulin associated unit' && await page.evaluate((s) => { const b = document.querySelector(s); return !!b && document.activeElement === b && b.value === '' && b.closest('.tree-line') === document.querySelectorAll('.view-library .kw-tree .tree-line')[4]; }, box),
+    'the box stays, empty, one line down, still typed in');
+  await typeIn('Tau protein');
+  ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|')) === 'MAPT|Tubulin associated unit|Tau protein' && await page.isVisible(box), 'a second one in the same go');
+  await page.keyboard.press('Escape'); await wait(250);
+  ok(!(await page.$(box)) && (await lines())[5] === '2 alias', 'Esc puts the box away: the + is back');
+  // + keyword under Dementia: its list of keywords, as under its chip on Keywords
+  await page.locator(T + '.tree-add', { hasText: 'keyword' }).first().click(); await wait(300);
+  const drop = T + '.tree-drop.org-concept-drop ';
+  const shown = () => page.$$eval(drop + '.concept-drop-row', (n) => n.filter((r) => !r.hidden).map((r) => (r.querySelector('input').checked ? '+' : '-') + r.querySelector('.concept-drop-word').textContent));
+  ok((await shown()).join('|') === '+Tau' && !(await page.$(drop + '.org-drop-delete')), 'the list opens with the keywords it has, ticked: ' + (await shown()).join('|'));
+  await page.fill(drop + '.concept-drop-add input', 'ow'); await wait(150);
+  const two = (await shown()).join('|');
+  await page.fill(drop + '.concept-drop-add input', 'owl'); await wait(150);
+  ok(two === '+Tau' && (await shown()).join('|') === '+Tau|-Owls', 'your other keywords come with the third letter: ' + (await shown()).join('|'));
+  await page.locator(drop + '.concept-drop-row', { hasText: 'Owls' }).locator('input').check();
+  await page.fill(drop + '.concept-drop-add input', 'amyloid plaques'); await page.keyboard.press('Enter'); await wait(200);
+  ok((await shown()).join('|') === '+Tau|+Owls|+Amyloid plaques', 'a new one typed is ticked too: ' + (await shown()).join('|'));
+  await page.locator(drop + '.org-drop-buttons .btn-primary').click(); await wait(450);
+  const st = await page.evaluate(() => ({ c: TESS.store.concepts()[0].words.join('|'), k: TESS.store.tagCounts().map((x) => x.tag) }));
+  ok(st.c === 'Tau|Owls|Amyloid plaques' && st.k.indexOf('Amyloid plaques') >= 0 && !(await page.$(drop)), 'saved: yours and a new one that becomes yours: ' + st.c);
+  ok((await lines()).indexOf('0 In no Concept') < 0, 'no keyword left outside a Concept: that branch goes');
+  // a new Concept (the last +): it starts with a keyword of its own name; several in one go
+  await page.locator(T + '.tree-add').last().click(); await wait(200);
+  await typeIn('imaging'); await typeIn('genetics'); await typeIn('IMAGING');
+  const cs = await page.evaluate(() => TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).slice(2).join('|'));
+  ok(cs === 'Imaging:Imaging|Genetics:Genetics' && await page.inputValue(box) === 'IMAGING', 'two new Concepts in one go; a name taken stays in the box: ' + cs);
+  await page.click(T + '.tree-add-box .org-kw-no'); await wait(250);
+  t = await lines();
+  ok(!(await page.$(box)) && t.indexOf('0 Imaging') >= 0 && t[t.length - 1] === '0 Concept', 'the cross puts the box away; the + is last again');
+  // the red bins: struck through first, nothing deleted yet
+  const del = (name) => page.locator(T + '.tree-line', { has: page.locator('.tree-name', { hasText: new RegExp('^' + name + '$') }) }).first().locator('.tree-del').click();
+  const struck = () => page.$$eval(T + '.tree-name.is-marked', (n) => n.map((x) => x.textContent + (/line-through/.test(getComputedStyle(x).textDecorationLine) ? '' : '?')));
+  ok(await page.$$eval(T + '.tree-line', (n) => n.filter((l) => l.querySelector('.tree-name:not(.tree-none)')).every((l) => !!l.querySelector('.tree-del'))) && await page.isHidden('.view-library .tree-marks'), 'a bin before every Concept, keyword and alias');
+  await del('MAPT'); await wait(200); await del('Rest'); await wait(200); await del('Owls'); await wait(200);
+  ok((await struck()).join('|') === 'Owls|MAPT|Rest' || (await struck()).sort().join('|') === 'MAPT|Owls|Rest', 'struck through: ' + (await struck()).join('|'));
+  ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').indexOf('MAPT') >= 0 && TESS.store.concepts().length === 4) && (await page.textContent('.view-library .tree-marks-go')) === 'Delete 3 marked', 'nothing deleted yet; one button for all three');
+  await del('Rest'); await wait(200);
+  ok((await struck()).length === 2 && (await page.textContent('.view-library .tree-marks-go')) === 'Delete 2 marked', 'the bin again: kept after all');
+  await del('Rest'); await wait(200);
+  await page.click('.view-library .tree-marks-go'); await wait(300);
+  const said = await page.textContent('.dialog');
+  ok(/1 Concept \(Rest\)/.test(said) && /Owls from Dementia/.test(said) && /1 alias \(MAPT\)/.test(said), 'one question for all of it: ' + said);
+  await page.click('.dialog .btn-danger'); await wait(500);
+  const s2 = await page.evaluate(() => ({ a: TESS.store.aliasesOf('Tau').join('|'), c: TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).join('|'), k: TESS.store.tagCounts().map((x) => x.tag).sort().join('|') }));
+  ok(s2.a === 'Tubulin associated unit|Tau protein' && s2.c === 'Dementia:Tau,Amyloid plaques|Imaging:Imaging|Genetics:Genetics', 'deleted together: the alias, the Concept, the keyword out of its Concept: ' + JSON.stringify(s2));
+  ok(/Owls/.test(s2.k) && /Sleep/.test(s2.k), 'the keywords themselves stay: ' + s2.k);
+  t = await lines();
+  const none = t.indexOf('0 In no Concept');
+  ok(none > 0 && t.slice(none).filter((x) => /^1 (Owls|Sleep)$/.test(x)).length === 2 && await page.isHidden('.view-library .tree-marks'), 'and are in no Concept now:\n' + t.slice(none).join('\n'));
+  // a keyword in no Concept: deleted for good, also from its papers; a Concept left with no keyword goes too
+  await del('Owls'); await wait(200);
+  await page.locator(T + '.tree-line', { has: page.locator('.tree-kw', { hasText: /^Genetics$/ }) }).locator('.tree-del').click(); await wait(200);
+  await page.click('.view-library .tree-marks-go'); await wait(300);
+  const said2 = await page.textContent('.dialog');
+  ok(/also from its papers/.test(said2) && /Genetics has no keyword left and goes too/.test(said2), 'told what goes: ' + said2);
+  await page.click('.dialog .btn-danger'); await wait(500);
+  const s3 = await page.evaluate(() => ({ c: TESS.store.concepts().map((c) => c.name).join('|'), k: TESS.store.tagCounts().map((x) => x.tag).sort().join('|'), p: TESS.store.all({})[0].tags.join('|') }));
+  ok(s3.c === 'Dementia|Imaging' && !/Owls/.test(s3.k) && /Genetics/.test(s3.k) && s3.p === 'Tau|Sleep', 'done: ' + JSON.stringify(s3));
+  // Keep all: nothing struck through any more
+  await del('Sleep'); await wait(200);
+  await page.click('.view-library .tree-marks-keep'); await wait(250);
+  ok(!(await struck()).length && await page.isHidden('.view-library .tree-marks') && /Sleep/.test(await page.evaluate(() => TESS.store.tagCounts().map((x) => x.tag).join('|'))), 'Keep all: nothing struck through, nothing deleted');
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   // back on Keywords: what the tree made is there
   await page.click('.view-library .search-tabs [data-sub=concepts]'); await wait(500);
-  ok((await page.$$eval('.view-library .concept-cloud .concept-name', (n) => n.map((c) => c.textContent))).join('|') === 'Dementia|Rest|Imaging', 'the Keywords subtab shows the same Concepts');
+  ok((await page.$$eval('.view-library .concept-cloud .concept-name', (n) => n.map((c) => c.textContent))).join('|') === 'Dementia|Imaging', 'the Keywords subtab shows the same Concepts');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('tree: ' + passed + ' passed, ' + failed + ' failed');

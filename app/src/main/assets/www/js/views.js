@@ -8123,78 +8123,346 @@
     cs.forEach(function (c) { if (!fileC[key(c.name)]) out.push({ kind: 'concept-delete', name: c.name, papers: 0, why: 'Not in the keywords file', off: true }); });
     return out;
   }
+  /** Every word typed is part of one of the names (no matter capitals or accents). */
+  function findHit(words, names) {
+    return words.every(function (w) { return names.some(function (n) { return n.indexOf(w) >= 0; }); });
+  }
+  /** What keywords are found by: their names and their aliases (no matter capitals or accents). */
+  function withAliases(names) {
+    var out = [];
+    names.forEach(function (n) { out.push(U.fold(n)); S.aliasesOf(n).forEach(function (a) { out.push(U.fold(a)); }); });
+    return out;
+  }
   /**
-   * Tree (an experiment): everything as the tree command draws folders. Concepts first, under each its keywords, under
-   * each keyword its aliases (the leaves); the keywords in no Concept at the end. At every level a + that becomes a box
-   * in place: a new Concept (it starts with a keyword of its own name: a Concept has at least one), a keyword for that
-   * Concept (one of yours, or a new one), an alias for that keyword. What is added is kept at once.
+   * A Concept's keywords as a list in place: its keywords first (ticked), then your others once three letters are
+   * typed; plain rows, close together; at the bottom a box for a keyword not in the list yet (the green tick adds it,
+   * ticked). The same list under a Concept's chip (Keywords) and under its + keyword (Tree).
+   * c: the Concept being changed (Save), or null for a new one named n (Make it).
+   * hooks: hold(fn) keeps the screen in place while fn changes the page; close() takes the list away (Cancel);
+   *   saved(name) once the Concept is kept (takes the list away and draws the place again); del(), when given, is
+   *   what a Delete button does.
+   * Returns { el, input }.
+   */
+  function conceptDropNode(n, c, hooks) {
+    var picked = c ? c.words.slice() : [];
+    function has(w) { return picked.some(function (x) { return U.fold(x) === U.fold(w); }); }
+    var rows = h('div.concept-drop-list', { role: 'group', 'aria-label': 'Keywords for ' + n });
+    var save = h('button.btn.btn-primary.btn-small', { type: 'button' });
+    function label() { save.textContent = (c ? 'Save' : 'Make it') + (picked.length ? ' (' + picked.length + ')' : ''); }
+    var counts = {};
+    S.tagCounts().forEach(function (t) { counts[U.fold(t.tag)] = t.count; });
+    function row(w, on) {
+      var box = h('input', { type: 'checkbox' });
+      box.checked = on;
+      var r = h('label.concept-drop-row', box, h('span.concept-drop-word', w), counts[U.fold(w)] ? h('span.concept-drop-n', String(counts[U.fold(w)])) : null);
+      r.findNames = withAliases([w]);
+      r.mine = on;   // in the Concept, or ticked here: it stays in the list, also unticked again
+      box.addEventListener('change', function () {
+        if (box.checked) { r.mine = true; if (!has(w)) picked.push(w); } else picked = picked.filter(function (x) { return U.fold(x) !== U.fold(w); });
+        label();
+      });
+      return r;
+    }
+    // its keywords, ticked; the rest of yours wait (not shown) until three letters are typed in the box below
+    picked.forEach(function (w) { rows.appendChild(row(w, true)); });
+    S.tagCounts().forEach(function (t) { if (!has(t.tag)) { var r = row(t.tag, false); r.hidden = true; rows.appendChild(r); } });
+    // the box under the list finds among your other keywords as you type, and adds one that is not yours yet
+    var input = h('input.input.org-chip-edit', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
+      placeholder: 'Find or add a keyword', 'aria-label': 'Find or add a keyword for ' + n });
+    var hint = h('p.concept-drop-hint');
+    var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Add this keyword', title: 'Add' }, icon('check', 18));
+    var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Clear', title: 'Clear' }, icon('close', 18));
+    [ok, no].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
+    function addTyped() {
+      var v = U.capital(input.value.replace(/,/g, ' ').replace(/\s+/g, ' ').trim());
+      if (!v) { input.focus(); return; }
+      var known = Array.prototype.map.call(rows.querySelectorAll('.concept-drop-word'), function (x) { return x.textContent; });
+      // a keyword of yours by that name, or the keyword this is an alias of
+      var twin = known.filter(function (x) { return sameName(x, v); })[0] || known.filter(function (x) { return U.fold(x) === U.fold(S.mainOf(v)); })[0];
+      // ticked, and placed just after the last ticked keyword (not at the bottom of the list)
+      var r, moved = true;
+      if (twin) {   // in the list already (ticked already: it stays where it is)
+        moved = !has(twin);
+        if (moved) picked.push(twin);
+        r = Array.prototype.filter.call(rows.querySelectorAll('.concept-drop-row'), function (x) { return x.querySelector('.concept-drop-word').textContent === twin; })[0];
+        if (r) { r.querySelector('input').checked = true; r.mine = true; }
+      } else { picked.push(v); r = row(v, true); }   // not a keyword of yours yet: it becomes one when the Concept is saved
+      if (r && moved) {
+        var ticked = Array.prototype.filter.call(rows.querySelectorAll('.concept-drop-row'), function (x) { return x !== r && x.querySelector('input').checked; });
+        var last = ticked[ticked.length - 1];
+        rows.insertBefore(r, last ? last.nextSibling : rows.firstChild);
+      }
+      input.value = ''; filterRows(); label(); input.focus();
+    }
+    // typing: the Concept's own keywords stay; your others come only once three letters are typed, then with each
+    // key those that have the letters (in the name or in an alias), and the list moves to the first of them
+    function filterRows() {
+      var words = U.fold(input.value).split(' ').filter(function (w) { return w; });
+      var enough = words.join(' ').length >= 3, first = null, found = 0;
+      Array.prototype.forEach.call(rows.querySelectorAll('.concept-drop-row'), function (x) {
+        var mine = x.mine || x.querySelector('input').checked;
+        var hit = enough && findHit(words, x.findNames);
+        x.hidden = !(mine || hit);
+        if (hit) found++;
+        if (hit && !mine && !first) first = x;
+      });
+      if (first) rows.scrollTop = Math.max(0, first.offsetTop - rows.offsetTop);
+      hint.textContent = !enough || found ? '' : 'No other keyword has that. The green tick adds it.';
+      hint.hidden = !hint.textContent;
+    }
+    input.addEventListener('input', filterRows);
+    ok.addEventListener('click', guard(addTyped));
+    no.addEventListener('click', function () { input.value = ''; filterRows(); input.blur(); });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); guard(addTyped)(); } else if (e.key === 'Escape') { input.value = ''; filterRows(); input.blur(); } });
+    input.addEventListener('focus', function () { keepAboveKeyboard(input); });
+    save.addEventListener('click', guard(function () {
+      if (!picked.length) { D.toast('Tick at least one keyword'); return; }
+      var list = S.concepts();
+      if (c) list = list.map(function (x) { return U.fold(x.name) === U.fold(c.name) ? { name: x.name, words: picked.slice() } : x; });
+      else {
+        var name = conceptName(n);   // the name is a keyword too (added when new)
+        if (!name) return;
+        list.push({ name: name, words: picked.slice() });
+        n = name;
+      }
+      hooks.hold(function () {
+        keepNewKeywords(picked);   // a keyword typed here that is not yours yet: among your keywords from now on
+        S.setConcepts(list);
+        hooks.saved(n);
+      });
+      D.toast(c ? 'Concept ' + n + ' saved' : 'Concept ' + n + ' made: use it in your reading logic');
+    }));
+    label();
+    var el = h('div.org-concept-drop', h('p.concept-panel-head', 'Keywords for ', h('b', n)), rows, hint,
+      h('span.org-kw-new.concept-drop-add', input, ok, no),
+      h('div.org-drop-buttons',
+        hooks.del ? h('button.btn.btn-quiet.btn-small.org-drop-delete', { type: 'button', onclick: guard(hooks.del) }, 'Delete') : null,
+        h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: guard(hooks.close) }, 'Cancel'), save));
+    filterRows();
+    return { el: el, input: input };
+  }
+
+  /**
+   * Tree (an experiment): Concepts, under each its keywords, under each keyword its aliases (the leaves); the keywords
+   * in no Concept at the end. Solid lines join them; over each level its name, written upwards.
+   * A + at every level: a new Concept (it starts with a keyword of its own name: a Concept has at least one), an alias
+   * for that keyword, a keyword for no Concept: a box in place that stays after each one added, one line down, for
+   * the next. A Concept's + keyword opens its list of keywords, as under its chip on Keywords.
+   * A red bin before each name strikes it through; all that is struck through is deleted together, once confirmed:
+   * a Concept (its keywords stay), a keyword under a Concept (it leaves that Concept), a keyword in no Concept (gone,
+   * also from its papers), an alias.
    */
   function openKeywordTree(host) {
-    var EL = '\u251c\u2500\u2500 ', LAST = '\u2514\u2500\u2500 ', BAR = '\u2502   ', GAP = '    ';
-    function line(prefix, last, node, cls) {
-      return h('div.tree-line' + (cls ? '.' + cls : ''), { role: 'treeitem' }, h('span.tree-branch', { 'aria-hidden': 'true' }, prefix + (last ? LAST : EL)), node);
-    }
-    function plus(label, placeholder, onSave) {
-      return inlineAdd(label, placeholder, function (v) { var kept = onSave(v); if (kept !== false) draw(); return kept; }, 'tree-add');
-    }
+    var openAdd = null, addNode = null, addInput = null;   // the + that is a box now, kept while it is open
+    var openDrop = null, dropMade = null;                  // the Concept whose list of keywords is open, and the list
+    var marked = {};                                       // struck through: to delete once confirmed
+    var focusNext = '';                                    // after the next drawing: 'add' or 'drop' takes the focus
+    function fk(s) { return U.fold(s); }
     function clean(v) { return U.capital(v.replace(/[,@]/g, ' ').replace(/\s+/g, ' ').trim()); }
-    /** One of your keywords by this name (or the keyword it is an alias of); else the name itself, new. */
-    function keywordFor(v) {
-      var all = S.tagCounts().map(function (t) { return t.tag; });
-      return all.filter(function (x) { return sameName(x, v); })[0] || all.filter(function (x) { return U.fold(x) === U.fold(S.mainOf(v)); })[0] || v;
+    var rowsBox = h('div.tree-rows');
+    var head = h('div.tree-head', { 'aria-hidden': 'true' });
+    ['Search logic', 'Concepts', 'Keywords', 'Aliases'].forEach(function (t) { head.appendChild(h('span.tree-head-cell', h('span', t))); });
+    var bar = h('div.tree-marks', { hidden: 'hidden' });
+    function cell(kind) { return h('span.tree-cell.is-' + kind, { 'aria-hidden': 'true' }); }
+    /** One line: the lines of the levels above it pass by, its own joins it (the last of a level ends there), then what it holds. */
+    function line(depth, last, nodes) {
+      var row = h('div.tree-line', { role: 'treeitem', 'aria-level': String(depth + 1) });
+      for (var i = 0; i < depth; i++) row.appendChild(cell('bar'));
+      row.appendChild(cell(last ? 'end' : 'tee'));
+      nodes.forEach(function (x) { if (x) row.appendChild(x); });
+      return row;
     }
-    function keywordLines(box, prefix, words, addKeyword) {
-      words.forEach(function (w) {
-        box.appendChild(line(prefix, false, h('span.tree-kw', { style: '--c:' + labelColour(w) }, w)));
-        var deeper = prefix + BAR;
-        S.aliasesOf(w).forEach(function (a) { box.appendChild(line(deeper, false, h('span.tree-alias', a))); });
-        box.appendChild(line(deeper, true, plus('alias', 'Alias of ' + w, function (v) {
-          v = v.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
-          if (sameName(v, w)) { D.toast('That is the keyword itself'); return false; }
-          // a keyword of yours made an alias: its papers get this keyword (as a merge)
-          var mine = S.tagCounts().filter(function (t) { return U.fold(t.tag) === U.fold(v); })[0];
-          S.addAliases(w, [mine ? mine.tag : v]);
-          if (mine) refreshLibrary(false);
-        })));
+    /** The red bin before a name: struck through, to delete with the rest; again: kept. */
+    function bin(key, what, name, info) {
+      var on = !!marked[key];
+      var b = h('button.tree-del' + (on ? '.is-on' : ''), { type: 'button', 'aria-pressed': on ? 'true' : 'false',
+        'aria-label': (on ? 'Keep ' : 'Delete ') + what + ' ' + name, title: on ? 'Keep' : 'Delete' }, icon('trash', 14));
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });   // a box being typed in keeps the focus
+      b.addEventListener('click', guard(function () {
+        if (marked[key]) delete marked[key]; else marked[key] = info;
+        draw();
+      }));
+      return b;
+    }
+    function name(cls, key, text) {
+      return h('span.tree-name.' + cls + (marked[key] ? '.is-marked' : ''), { style: '--c:' + labelColour(text) }, text);
+    }
+    function seen(el) {
+      var r = el.getBoundingClientRect(), vv = root.visualViewport;
+      var sc = scrollerOf(el), top = sc === doc.scrollingElement ? 0 : sc.getBoundingClientRect().top;
+      return r.top >= top && r.bottom <= (vv ? vv.offsetTop + vv.height : root.innerHeight) - 8;
+    }
+    /** A + that is a box once tapped; what is typed is added and the box stays, for the next (the cross, or Esc, puts it away). */
+    function adder(key, text, placeholder, onSave) {
+      if (openAdd !== key) {
+        var chip = h('button.label-chip.label-add.tree-add', { type: 'button' }, icon('plus', 14), text);
+        chip.addEventListener('click', guard(function () { openAdd = key; addNode = null; openDrop = null; dropMade = null; focusNext = 'add'; draw(); }));
+        return chip;
+      }
+      if (addNode) return addNode;
+      var box = h('input.input.org-chip-edit', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
+        placeholder: placeholder, 'aria-label': placeholder });
+      box.style.width = Math.max(12, placeholder.length + 2) + 'ch';
+      var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Add', title: 'Add' }, icon('check', 18));
+      var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Done', title: 'Done' }, icon('close', 18));
+      [ok, no].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
+      function finish(keep) {
+        var v = box.value.replace(/\s+/g, ' ').trim();
+        if (!keep) { openAdd = null; addNode = null; addInput = null; draw(); return; }
+        if (!v || onSave(v) === false) { box.focus(); return; }   // not kept (a name taken, say): the box stays, to change it
+        box.value = '';
+        box.style.width = Math.max(12, placeholder.length + 2) + 'ch';
+        focusNext = 'add';
+        draw();
+      }
+      ok.addEventListener('click', guard(function () { finish(true); }));
+      no.addEventListener('click', guard(function () { finish(false); }));
+      box.addEventListener('input', function () { box.style.width = Math.max(12, placeholder.length + 2, box.value.length + 2) + 'ch'; });
+      box.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); guard(function () { finish(true); })(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } });
+      addInput = box;
+      addNode = h('span.org-kw-new.tree-add-box', box, ok, no);
+      return addNode;
+    }
+    /** A Concept's + keyword: its list of keywords in place (tick one of yours after three letters, or type a new one). */
+    function keywordAdder(c) {
+      var key = fk(c.name);
+      if (openDrop !== key) {
+        var chip = h('button.label-chip.label-add.tree-add', { type: 'button', 'aria-label': 'Keywords for ' + c.name }, icon('plus', 14), 'keyword');
+        chip.addEventListener('click', guard(function () { openDrop = key; dropMade = null; openAdd = null; addNode = null; addInput = null; focusNext = 'drop'; draw(); }));
+        return chip;
+      }
+      if (!dropMade) {
+        var shut = function () { openDrop = null; dropMade = null; draw(); };
+        dropMade = conceptDropNode(c.name, c, { hold: function (fn) { holdPlace(rowsBox, fn); }, close: shut, saved: shut });
+        dropMade.el.classList.add('tree-drop');
+      }
+      return dropMade.el;
+    }
+    function aliasAdder(path, w) {
+      return adder('+|' + path + '|' + fk(w), 'alias', 'Alias of ' + w, function (v) {
+        v = v.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+        if (sameName(v, w)) { D.toast('That is the keyword itself'); return false; }
+        // a keyword of yours made an alias: its papers get this keyword (as a merge)
+        var mine = S.tagCounts().filter(function (t) { return U.fold(t.tag) === U.fold(v); })[0];
+        S.addAliases(w, [mine ? mine.tag : v]);
+        if (mine) refreshLibrary(false);
       });
-      box.appendChild(line(prefix, true, plus('keyword', 'Keyword', addKeyword)));
+    }
+    /** A keyword and, under it, its aliases. key: what its bin strikes (the keyword in that Concept, or the keyword itself). */
+    function keywordLines(path, w, key, info) {
+      rowsBox.appendChild(line(1, false, [bin(key, 'keyword', w, info), name('tree-kw', key, w)]));
+      S.aliasesOf(w).forEach(function (a) {
+        var ak = 'a|' + fk(w) + '|' + fk(a);
+        rowsBox.appendChild(line(2, false, [bin(ak, 'alias', a, { kind: 'alias', word: w, alias: a }), name('tree-alias', ak, a)]));
+      });
+      rowsBox.appendChild(line(2, true, [aliasAdder(path, w)]));
+    }
+    function drawRows() {
+      D.clear(rowsBox);
+      var concepts = S.concepts(), inSome = {}, live = {};
+      concepts.forEach(function (c) { c.words.forEach(function (w) { inSome[fk(w)] = 1; }); });
+      var loose = S.tagCounts().map(function (t) { return t.tag; }).filter(function (t) { return !inSome[fk(t)]; });
+      var showLoose = loose.length || !concepts.length;
+      // what is struck through and no longer there, the box of a line that went: forgotten
+      concepts.forEach(function (c) {
+        live['c|' + fk(c.name)] = 1; live[fk(c.name)] = 1;
+        c.words.forEach(function (w) { live['k|' + fk(c.name) + '|' + fk(w)] = 1; live['+|' + fk(c.name) + '|' + fk(w)] = 1; S.aliasesOf(w).forEach(function (a) { live['a|' + fk(w) + '|' + fk(a)] = 1; }); });
+      });
+      loose.forEach(function (w) { live['k||' + fk(w)] = 1; live['+||' + fk(w)] = 1; S.aliasesOf(w).forEach(function (a) { live['a|' + fk(w) + '|' + fk(a)] = 1; }); });
+      Object.keys(marked).forEach(function (k) { if (!live[k]) delete marked[k]; });
+      if (openAdd && openAdd !== 'concept' && !(openAdd === 'loose' && showLoose) && !live[openAdd]) { openAdd = null; addNode = null; addInput = null; }
+      if (openDrop && !live[openDrop]) { openDrop = null; dropMade = null; }
+      concepts.forEach(function (c) {
+        var ck = 'c|' + fk(c.name);
+        rowsBox.appendChild(line(0, false, [bin(ck, 'Concept', c.name, { kind: 'concept', name: c.name }), name('tree-concept', ck, c.name)]));
+        c.words.forEach(function (w) { keywordLines(fk(c.name), w, 'k|' + fk(c.name) + '|' + fk(w), { kind: 'out', concept: c.name, word: w }); });
+        rowsBox.appendChild(line(1, true, [keywordAdder(c)]));
+      });
+      if (showLoose) {
+        rowsBox.appendChild(line(0, false, [h('span.tree-dot', { 'aria-hidden': 'true' }), h('span.tree-name.tree-none', 'In no Concept')]));
+        loose.forEach(function (w) { keywordLines('', w, 'k||' + fk(w), { kind: 'keyword', word: w }); });
+        rowsBox.appendChild(line(1, true, [adder('loose', 'keyword', 'Keyword', function (v) {
+          var n = clean(v), twin = S.tagCounts().filter(function (t) { return sameName(t.tag, n); })[0];
+          if (!n) return false;
+          if (twin || fk(S.mainOf(n)) !== fk(n)) { D.toast('There is a keyword with that name' + (twin ? '' : ': ' + S.mainOf(n))); return false; }
+          S.addTag(n);
+        })]));
+      }
+      rowsBox.appendChild(line(0, true, [adder('concept', 'Concept', 'Concept name', function (v) {
+        var n = clean(v);
+        if (!n) return false;
+        if (S.concepts().some(function (x) { return sameName(x.name, n); })) { D.toast('There is a Concept with that name'); return false; }
+        var made = conceptName(n);   // its name is a keyword too (added when new), and its first one
+        if (!made) return false;
+        S.setConcepts(S.concepts().concat([{ name: made, words: [made] }]));
+      })]));
+      drawBar();
+    }
+    function marks() { return Object.keys(marked).map(function (k) { return marked[k]; }); }
+    function ofKind(kind) { return marks().filter(function (m) { return m.kind === kind; }); }
+    function drawBar() {
+      var n = marks().length;
+      D.clear(bar);
+      bar.hidden = !n;
+      if (!n) return;
+      bar.appendChild(h('button.btn.btn-quiet.btn-small.tree-marks-keep', { type: 'button', onclick: guard(function () { marked = {}; draw(); }) }, 'Keep all'));
+      bar.appendChild(h('button.btn.btn-danger.btn-small.tree-marks-go', { type: 'button', onclick: guard(confirmMarks) }, 'Delete ' + n + ' marked'));
+    }
+    /** The Concepts as they would be without what is struck through; left: those with no keyword left (they go too). */
+    function conceptsAfter() {
+      var kept = [], left = [];
+      S.concepts().forEach(function (c) {
+        if (marked['c|' + fk(c.name)]) return;
+        var words = c.words.filter(function (w) { return !marked['k|' + fk(c.name) + '|' + fk(w)]; });
+        if (words.length) kept.push({ name: c.name, words: words }); else left.push(c.name);
+      });
+      return { kept: kept, left: left };
+    }
+    function confirmMarks() {
+      var cs = ofKind('concept'), outs = ofKind('out').filter(function (m) { return !marked['c|' + fk(m.concept)]; }), ks = ofKind('keyword'), as = ofKind('alias');
+      var left = conceptsAfter().left, lines = [];
+      function names(list, of) { return list.map(of).join(', '); }
+      if (cs.length) lines.push(plural(cs.length, 'Concept') + ' (' + names(cs, function (m) { return m.name; }) + '): ' + (cs.length === 1 ? 'its' : 'their') + ' keywords stay.');
+      if (outs.length) lines.push(plural(outs.length, 'keyword') + ' out of ' + (outs.length === 1 ? 'its Concept' : 'their Concepts') + ' (' + names(outs, function (m) { return m.word + ' from ' + m.concept; }) + '): still ' + (outs.length === 1 ? 'a keyword' : 'keywords') + '.');
+      if (left.length) lines.push(left.join(', ') + (left.length === 1 ? ' has' : ' have') + ' no keyword left and ' + (left.length === 1 ? 'goes' : 'go') + ' too.');
+      if (ks.length) lines.push(plural(ks.length, 'keyword') + ' (' + names(ks, function (m) { return m.word; }) + '): deleted, also from ' + (ks.length === 1 ? 'its' : 'their') + ' papers.');
+      if (as.length) lines.push(plural(as.length, 'alias', 'aliases') + ' (' + names(as, function (m) { return m.alias; }) + ').');
+      D.dialog({ title: 'Delete what is struck through?', danger: true, confirm: 'Delete',
+        body: h('div.tree-confirm', lines.map(function (t) { return h('p', t); })), onConfirm: guard(applyMarks) });
+    }
+    function applyMarks() {
+      var ks = ofKind('keyword'), as = ofKind('alias'), after = conceptsAfter();
+      var gone = ofKind('concept').map(function (m) { return m.name; }).concat(after.left);
+      holdPlace(rowsBox, function () {
+        as.forEach(function (m) { S.removeAlias(m.word, m.alias); });
+        S.setConcepts(after.kept);
+        ks.forEach(function (m) {
+          S.aliasesOf(m.word).forEach(function (a) { S.removeAlias(m.word, a); });   // its aliases go with it
+          S.retag([m.word], '');
+        });
+        marked = {};
+        drawRows();
+      });
+      if (ks.length) { refreshLibrary(false); if (roots.folders && roots.folders.render) roots.folders.render(); }
+      var used = gone.filter(function (n) { return conceptUses(n); });
+      D.toast('Deleted.' + (used.length ? ' ' + used.map(function (n) { return '@' + n; }).join(', ') + (used.length === 1 ? ' was' : ' were') + ' in your search logic: ' + (used.length === 1 ? 'it matches' : 'they match') + ' nothing now.' : ''));
     }
     function draw() {
-      holdPlace(host, function () {
-        D.clear(host);
-        var box = h('div.kw-tree', { role: 'tree', 'aria-label': 'Concepts, keywords and aliases' });
-        var concepts = S.concepts(), inSome = {};
-        concepts.forEach(function (c) { c.words.forEach(function (w) { inSome[U.fold(w)] = 1; }); });
-        var loose = S.tagCounts().map(function (t) { return t.tag; }).filter(function (t) { return !inSome[U.fold(t)]; });
-        box.appendChild(h('div.tree-line.tree-root', h('span.tree-root-name', 'Search logic')));
-        concepts.forEach(function (c) {
-          box.appendChild(line('', false, h('span.tree-concept', { style: '--c:' + labelColour(c.name) }, c.name)));
-          keywordLines(box, BAR, c.words, function (v) {
-            var k = keywordFor(clean(v));
-            if (c.words.some(function (x) { return U.fold(x) === U.fold(k); })) { D.toast(k + ' is in ' + c.name + ' already'); return false; }
-            keepNewKeywords([k]);
-            S.setConcepts(S.concepts().map(function (x) { return U.fold(x.name) === U.fold(c.name) ? { name: x.name, words: x.words.concat([k]) } : x; }));
-          });
-        });
-        if (loose.length || !concepts.length) {
-          box.appendChild(line('', false, h('span.tree-none', 'In no Concept')));
-          keywordLines(box, BAR, loose, function (v) {
-            var n = clean(v), twin = S.tagCounts().filter(function (t) { return sameName(t.tag, n); })[0];
-            if (twin || U.fold(S.mainOf(n)) !== U.fold(n)) { D.toast('There is a keyword with that name' + (twin ? '' : ': ' + S.mainOf(n))); return false; }
-            S.addTag(n);
-          });
-        }
-        box.appendChild(line('', true, plus('Concept', 'Concept name', function (v) {
-          var n = clean(v);
-          if (S.concepts().some(function (x) { return sameName(x.name, n); })) { D.toast('There is a Concept with that name'); return false; }
-          var name = conceptName(n);   // its name is a keyword too (added when new), and its first one
-          if (!name) return false;
-          S.setConcepts(S.concepts().concat([{ name: name, words: [name] }]));
-        })));
-        host.appendChild(h('div.form.org-form.tree-form',
-          h('p.note-line.tree-lead', 'An experiment: your Concepts, their keywords and their aliases as a tree. A + adds one in place.'), box));
-      });
+      var typing = doc.activeElement && (doc.activeElement === addInput || (dropMade && doc.activeElement === dropMade.input)) ? doc.activeElement : null;
+      holdPlace(rowsBox, drawRows);
+      var want = focusNext === 'add' ? addInput : focusNext === 'drop' && dropMade ? dropMade.input : null, first = want && want !== typing;
+      focusNext = '';
+      var box = want || typing;
+      if (!box || !inPage(box)) return;
+      // (taken out and put back, the box lost the focus: it has it again, the screen where it was)
+      try { box.focus({ preventScroll: true }); } catch (e) { box.focus(); }
+      // a box just opened comes above the keyboard; one that is typed in again only when it has left the screen
+      if (first || !seen(box)) keepAboveKeyboard(box);
     }
+    D.clear(host);
+    host.appendChild(h('div.form.org-form.tree-form',
+      h('p.note-line.tree-lead', 'An experiment: your Concepts, their keywords and their aliases as a tree. A + adds, a red bin deletes.'),
+      h('div.kw-tree', { role: 'tree', 'aria-label': 'Concepts, keywords and aliases' }, head, rowsBox), bar));
     draw();
   }
 
@@ -8231,10 +8499,6 @@
       return { el: h('div.org-find', icon('search', 18), input, clear), none: h('p.org-find-none', { hidden: 'hidden' }, nothing),
         words: function () { return U.fold(input.value).split(' ').filter(function (w) { return w; }); } };
     }
-    /** Every word typed is part of one of the names (no matter capitals or accents). */
-    function findHit(words, names) {
-      return words.every(function (w) { return names.some(function (n) { return n.indexOf(w) >= 0; }); });
-    }
     /** The chips of one cloud that stay for what is typed in its box; what hangs under a chip (its aliases) goes with it. */
     function findIn(box, cloudEl, keepToo) {
       var words = box.words(), chips = 0, shown = 0, last = true;
@@ -8248,11 +8512,6 @@
       });
       box.el.hidden = !chips;
       box.none.hidden = !(chips && !shown);
-    }
-    function withAliases(names) {
-      var out = [];
-      names.forEach(function (n) { out.push(U.fold(n)); S.aliasesOf(n).forEach(function (a) { out.push(U.fold(a)); }); });
-      return out;
     }
     var findC = findBox('Find a Concept', 'No Concept has that', function () { findConcepts(); });
     var findK = findBox('Find a keyword or an alias', 'No keyword or alias has that', function () { findKeywords(); });
@@ -8357,116 +8616,22 @@
     }
     function openConceptDrop(n, c, anchorChip) {
       closeConceptDrop();
-      var picked = c ? c.words.slice() : [];
-      function has(w) { return picked.some(function (x) { return U.fold(x) === U.fold(w); }); }
-      var rows = h('div.concept-drop-list', { role: 'group', 'aria-label': 'Keywords for ' + n });
-      var save = h('button.btn.btn-primary.btn-small', { type: 'button' });
-      function label() { save.textContent = (c ? 'Save' : 'Make it') + (picked.length ? ' (' + picked.length + ')' : ''); }
-      var counts = {};
-      S.tagCounts().forEach(function (t) { counts[U.fold(t.tag)] = t.count; });
-      function row(w, on) {
-        var box = h('input', { type: 'checkbox' });
-        box.checked = on;
-        var r = h('label.concept-drop-row', box, h('span.concept-drop-word', w), counts[U.fold(w)] ? h('span.concept-drop-n', String(counts[U.fold(w)])) : null);
-        r.findNames = withAliases([w]);
-        r.mine = on;   // in the Concept, or ticked here: it stays in the list, also unticked again
-        box.addEventListener('change', function () {
-          if (box.checked) { r.mine = true; if (!has(w)) picked.push(w); } else picked = picked.filter(function (x) { return U.fold(x) !== U.fold(w); });
-          label();
-        });
-        return r;
-      }
-      // its keywords, ticked; the rest of yours wait (not shown) until three letters are typed in the box below
-      picked.forEach(function (w) { rows.appendChild(row(w, true)); });
-      S.tagCounts().forEach(function (t) { if (!has(t.tag)) { var r = row(t.tag, false); r.hidden = true; rows.appendChild(r); } });
-      // the box under the list finds among your other keywords as you type, and adds one that is not yours yet
-      var input = h('input.input.org-chip-edit', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
-        placeholder: 'Find or add a keyword', 'aria-label': 'Find or add a keyword for ' + n });
-      var hint = h('p.concept-drop-hint');
-      var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': 'Add this keyword', title: 'Add' }, icon('check', 18));
-      var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Clear', title: 'Clear' }, icon('close', 18));
-      [ok, no].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
-      function addTyped() {
-        var v = U.capital(input.value.replace(/,/g, ' ').replace(/\s+/g, ' ').trim());
-        if (!v) { input.focus(); return; }
-        var known = Array.prototype.map.call(rows.querySelectorAll('.concept-drop-word'), function (x) { return x.textContent; });
-        // a keyword of yours by that name, or the keyword this is an alias of
-        var twin = known.filter(function (x) { return sameName(x, v); })[0] || known.filter(function (x) { return U.fold(x) === U.fold(S.mainOf(v)); })[0];
-        // ticked, and placed just after the last ticked keyword (not at the bottom of the list)
-        var r, moved = true;
-        if (twin) {   // in the list already (ticked already: it stays where it is)
-          moved = !has(twin);
-          if (moved) picked.push(twin);
-          r = Array.prototype.filter.call(rows.querySelectorAll('.concept-drop-row'), function (x) { return x.querySelector('.concept-drop-word').textContent === twin; })[0];
-          if (r) { r.querySelector('input').checked = true; r.mine = true; }
-        } else { picked.push(v); r = row(v, true); }   // not a keyword of yours yet: it becomes one when the Concept is saved
-        if (r && moved) {
-          var ticked = Array.prototype.filter.call(rows.querySelectorAll('.concept-drop-row'), function (x) { return x !== r && x.querySelector('input').checked; });
-          var last = ticked[ticked.length - 1];
-          rows.insertBefore(r, last ? last.nextSibling : rows.firstChild);
-        }
-        input.value = ''; filterRows(); label(); input.focus();
-      }
-      // typing: the Concept's own keywords stay; your others come only once three letters are typed, then with each
-      // key those that have the letters (in the name or in an alias), and the list moves to the first of them
-      function filterRows() {
-        var words = U.fold(input.value).split(' ').filter(function (w) { return w; });
-        var enough = words.join(' ').length >= 3, first = null, found = 0;
-        Array.prototype.forEach.call(rows.querySelectorAll('.concept-drop-row'), function (x) {
-          var mine = x.mine || x.querySelector('input').checked;
-          var hit = enough && findHit(words, x.findNames);
-          x.hidden = !(mine || hit);
-          if (hit) found++;
-          if (hit && !mine && !first) first = x;
-        });
-        if (first) rows.scrollTop = Math.max(0, first.offsetTop - rows.offsetTop);
-        hint.textContent = !enough || found ? '' : 'No other keyword has that. The green tick adds it.';
-        hint.hidden = !hint.textContent;
-      }
-      input.addEventListener('input', filterRows);
-      ok.addEventListener('click', guard(addTyped));
-      no.addEventListener('click', function () { input.value = ''; filterRows(); input.blur(); });
-      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); guard(addTyped)(); } else if (e.key === 'Escape') { input.value = ''; filterRows(); input.blur(); } });
-      input.addEventListener('focus', function () { keepAboveKeyboard(input); });
-      save.addEventListener('click', guard(function () {
-        if (!picked.length) { D.toast('Tick at least one keyword'); return; }
-        var list = S.concepts();
-        if (c) list = list.map(function (x) { return U.fold(x.name) === U.fold(c.name) ? { name: x.name, words: picked.slice() } : x; });
-        else {
-          var name = conceptName(n);   // the name is a keyword too (added when new)
-          if (!name) return;
-          list.push({ name: name, words: picked.slice() });
-          n = name;
-        }
-        stayPut(function () {
-          keepNewKeywords(picked);   // a keyword typed here that is not yours yet: among your keywords from now on
-          S.setConcepts(list);
-          closeConceptDrop();
-          drawConcepts();
-          drawCloud();
-        });
-        D.toast(c ? 'Concept ' + n + ' saved' : 'Concept ' + n + ' made: use it in your reading logic');
-      }));
-      label();
-      conceptDrop = h('div.org-concept-drop', h('p.concept-panel-head', 'Keywords for ', h('b', n)), rows, hint,
-        h('span.org-kw-new.concept-drop-add', input, ok, no),
-        h('div.org-drop-buttons',
-          c ? h('button.btn.btn-quiet.btn-small.org-drop-delete', { type: 'button', onclick: guard(function () {
-            stayPut(function () {
-              closeConceptDrop();
-              manual({ kind: 'concept-delete', name: c.name });   // a change to apply, as the others
-            });
-          }) }, 'Delete') : null,
-          h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: guard(closeConceptDrop) }, 'Cancel'), save));
+      var made = conceptDropNode(n, c, {
+        hold: stayPut,
+        close: closeConceptDrop,
+        saved: function () { closeConceptDrop(); drawConcepts(); drawCloud(); },
+        // a change to apply, as the others
+        del: c ? function () { stayPut(function () { closeConceptDrop(); manual({ kind: 'concept-delete', name: c.name }); }); } : null
+      });
+      conceptDrop = made.el;
       conceptDrop.forName = c ? c.name : null;
-      filterRows();
       // right under the chip tapped: a full-width row in the chips, so the chips after it move down while it is open
       var at = anchorChip && anchorChip.parentNode ? anchorChip : null;
       conceptDrop.under = at;
       if (at) { conceptDrop.classList.add('is-in-row'); at.parentNode.insertBefore(conceptDrop, at.nextSibling); }
       else conceptBox.appendChild(conceptDrop);
       // a new Concept has no keywords yet: straight to the box that finds them (the keyboard stays up from its name)
-      if (!c) input.focus(); else revealUnder(conceptDrop, at);
+      if (!c) made.input.focus(); else revealUnder(conceptDrop, at);
     }
     drawConceptsNow();
     var bar = h('div.org-bar-tools');
