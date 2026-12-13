@@ -2773,6 +2773,11 @@ html[data-theme="day"] .tree-tool-level.is-concepts { color: var(--text); }
 .tree-tool.is-on { background: color-mix(in srgb, var(--link) 22%, transparent); color: var(--link); }
 .tree-tool-move.is-on { background: color-mix(in srgb, var(--amber) 22%, transparent); color: var(--amber); }
 .tree-tool-delete:not(:disabled) { color: var(--danger); }
+.tree-merge-picks { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 8px; }
+.tree-merge-pick { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 6px; cursor: pointer; }
+.tree-merge-pick:has(input:checked) { background: color-mix(in srgb, var(--amber) 14%, transparent); }
+.tree-merge-note { color: var(--text-2); font-size: var(--fs-s); }
+.tree-merge-pick.is-new .tree-merge-new { flex: 1 1 auto; min-width: 0; height: 32px; }
 .tree-tool-sep { height: 1px; margin: 2px 4px; background: var(--line); }
 .tree-lead p { margin: 0 0 4px; }
 .tree-lead[hidden] { display: none; }
