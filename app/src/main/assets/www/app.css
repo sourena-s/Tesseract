@@ -2756,9 +2756,12 @@ html[data-theme="day"] .tree-name.tree-concept { color: var(--text); }
 .tree-body { display: flex; align-items: flex-start; gap: 6px; }
 .tree-body > .kw-tree { flex: 1 1 auto; min-width: 0; }
 .tree-toolbox { position: sticky; top: 8px; z-index: 2; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.tree-tool { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
+.tree-tool { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
 .tree-tool:active { background: color-mix(in srgb, var(--text-3) 16%, transparent); }
-.tree-tool-edit.is-on { background: color-mix(in srgb, var(--link) 22%, transparent); color: var(--link); }
+.tree-tool-name { font-size: 10px; line-height: 1; color: inherit; }
+/* edit mode on: the pencil bright yellow */
+.tree-toolbox .tree-tool-edit.is-on { background: color-mix(in srgb, #ffd400 22%, transparent); color: #ffd400; }
+html[data-theme="day"] .tree-toolbox .tree-tool-edit.is-on { background: #ffd400; color: #1a1a1a; }
 .tree-tool-level { position: absolute; right: 2px; bottom: 1px; font-size: var(--fs-xs); line-height: 1; }
 .tree-tool-level.is-concepts { color: #fff; font-weight: 700; }
 html[data-theme="day"] .tree-tool-level.is-concepts { color: var(--text); }

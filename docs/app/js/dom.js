@@ -513,6 +513,8 @@
     menu: [['path', { d: 'M4 7h16M4 12h16M4 17h16' }]],
     // levels: three steps, each further in
     levels: [['path', { d: 'M3 6h9M7 12h9M11 18h9' }], ['circle', { cx: 4.5, cy: 12, r: .6 }]],
+    // rename: a name's box, the cursor in it
+    rename: [['rect', { x: 3, y: 7, width: 13, height: 10, rx: 2 }], ['path', { d: 'M20 4v16M18 4h4M18 20h4' }]],
     move: [['path', { d: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3' }]],
     next: [['path', { d: 'M9.5 6l6 6-6 6' }]],
     // people linked to each other
