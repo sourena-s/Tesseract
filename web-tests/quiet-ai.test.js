@@ -38,6 +38,12 @@ async function editAi() {
   ok(!/Concepts: [^\n]*Sleep/.test(asked), 'a Concept by its name only, not its keywords');
   const on = await page.$$eval('.edit-tag-cloud > .label-chip.is-on', (n) => n.map((c) => c.textContent));
   ok(on.indexOf('Retina') >= 0, 'the AI\u2019s keyword switched on: ' + on.join(', '));
+  // the Concepts first, then the keywords in no Concept (with the paper's own and the AI's picks)
+  const order = await page.$$eval('.form .field-label', (n) => n.map((x) => x.textContent).slice(0, 4).join('|'));
+  ok(/^Title\|Concepts\|Keywords in no Concept/.test(order), 'the form: Concepts, then the keywords in no Concept: ' + order);
+  const chips = await page.$$eval('.edit-tag-cloud > .label-chip', (n) => n.map((c) => c.textContent));
+  ok(chips.indexOf('Glia') >= 0 && chips.indexOf('Vision') >= 0 && chips.indexOf('Retina') >= 0 && chips.indexOf('Sleep') < 0, 'there: Glia (no Concept), Vision (the paper\u2019s), Retina (the AI\u2019s); not Sleep (in Night): ' + chips.join(', '));
+  ok(await page.locator('.edit-concepts .concept-chip', { hasText: 'Night' }).evaluate((c) => getComputedStyle(c).borderTopWidth === '2px' && c.classList.contains('is-ai')), 'the Concept the AI chose: a border');
   ok(on.indexOf('Night') >= 0 && on.indexOf('Sleep') < 0, 'its Concept switched on by its name as a keyword (not a guessed keyword of it): ' + on.join(', '));
   ok(on.indexOf('Made up') < 0, 'nothing off the lists');
   ok(await page.$$eval('.edit-tag-cloud .label-chip.is-ai', (n) => n.length) >= 2 && await page.$('.edit-concepts .concept-chip.is-ai'), 'the AI\u2019s picks are marked');
