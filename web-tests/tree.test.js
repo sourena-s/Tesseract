@@ -50,7 +50,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       up: up.borderLeftStyle, upTop: Math.round(c[0].getBoundingClientRect().bottom - 2 - r[0].bottom), upEnd: Math.round(c[0].getBoundingClientRect().bottom - 2 + parseFloat(up.height) - first.top), kw };
   }, T);
   ok(head.t === 'Categories|Concepts|Keywords|Aliases' && head.tags === 'BUTTON,BUTTON,BUTTON,BUTTON', 'the four levels named, each a button: ' + head.t);
-  ok(head.lefts.slice(1).every((x, i) => x - head.lefts[i] === 48), 'the levels 48px apart: ' + head.lefts);
+  ok(head.lefts.slice(1).every((x, i) => x - head.lefts[i] === 30), 'the levels 30px apart: ' + head.lefts);
   ok(head.bottoms.slice(1).every((x, i) => x - head.bottoms[i] === 16), 'a stair: each name a step lower: ' + head.bottoms);
   ok(head.concepts === 'rgb(255, 255, 255) 700' && head.aliases === 'italic', 'Concepts white and bold, Aliases italic');
   ok(head.kw.length === 3 && head.kw.every((c) => c === head.keywords), 'every keyword in the blue of the Keywords name: ' + head.kw.join(' ') + ' / ' + head.keywords);
@@ -106,13 +106,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(t.indexOf('0 In no Concept') >= 0 && t[t.indexOf('0 In no Concept') + 1] === '1 Move Owls here', 'In no Concept shows, to move it there, right under it: ' + t.slice(-2).join(' / '));
   await page.locator(T + '.tree-move-here').last().click(); await wait(400);
   ok(await page.evaluate(() => TESS.store.concepts()[0].words.join('|')) === 'Tau' && (await lines()).indexOf('1 Owls') > 0, 'out of Dementia, in no Concept again');
-  // a Concept: first in the list
+  // a Concept: no place at its own level (the top would change nothing), down as a keyword or as an alias
   await lineOf('Rest').locator('.tree-mov').click(); await wait(250);
-  ok((await lines())[0] === '0 Move Rest here', 'a Concept: to the top');
   const rm = (await moves()).join('|');
-  ok(/^Move Rest here\|/.test(rm) && /Move Rest here as a keyword/.test(rm) && /Move Rest here as an alias/.test(rm), 'a Concept: to the top, or down as a keyword or as an alias (its keyword Sleep has an alias: it comes along): ' + rm);
-  await moveTo('Move Rest here'); await wait(400);
-  ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name).join('|')) === 'Rest|Dementia', 'Rest first now');
+  ok((await lines())[0] === '0 Dementia' && !/Move Rest here(\||$)/.test(rm) && /Move Rest here as a keyword/.test(rm) && /Move Rest here as an alias/.test(rm), 'a Concept: no Move here at the top; down as a keyword or as an alias (its keyword Sleep has an alias: it comes along): ' + rm);
+  await lineOf('Rest').locator('.tree-mov').click(); await wait(250);
+  await page.evaluate(() => { const c = TESS.store.concepts(); TESS.store.setConcepts([c[1], c[0]]); });   // (Rest first, for what follows)
+  await named('Owls').click(); await wait(100); await named('Owls').click(); await wait(250);
   // across levels: a keyword up, as a Concept; a Concept down, as a keyword; an alias up, as a keyword; a keyword down, as an alias
   await lineOf('Owls').locator('.tree-mov').click(); await wait(250);
   ok(await page.$$eval(T + '.tree-move-here', (n) => n.every((x) => { const c = getComputedStyle(x).borderTopColor; return / as /.test(x.textContent) ? c !== 'rgb(34, 164, 71)' && x.classList.contains('is-level') : c === 'rgb(34, 164, 71)'; })), 'green at its own level, red at another');

@@ -681,19 +681,10 @@
       S.setConcepts(S.concepts().concat([{ name: made, words: [made] }]));
       return { key: 'c|' + fk(made), info: { kind: 'concept', name: made } };
     }
-    /** + Concept's place, while moving: a Concept to the top; a keyword or an alias up, as a Concept of its own. */
-    function moveToTop(first) {
+    /** + Concept's place, while moving: a keyword or an alias up, as a Concept of its own (a Concept: nothing to do). */
+    function moveToTop() {
       var m = moving && moving.info;
-      if (!m) return null;
-      if (m.kind === 'concept') {
-        if (!first || fk(first.name) === fk(m.name)) return null;
-        return moveHere(function (mv) {
-          var list = S.concepts(), it = list.filter(function (x) { return fk(x.name) === fk(mv.info.name); })[0];
-          if (!it) return;
-          S.setConcepts([it].concat(list.filter(function (x) { return x !== it; })));
-          return { key: mv.key, info: mv.info };
-        });
-      }
+      if (!m || m.kind === 'concept') return null;
       var n = m.kind === 'alias' ? m.alias : m.word;
       if (S.concepts().some(function (x) { return sameName(x.name, n); })) return null;
       return moveHere(function (mv) {
@@ -909,7 +900,7 @@
       if (!choosing()) { if (openAdd && openAdd !== 'concept') { openAdd = null; addNode = null; addInput = null; } openDrop = null; dropMade = null; }
       // + Concept first (moving a Concept: first in the list)
       lastTop = false;
-      var top = moving ? moveToTop(concepts[0]) : null;
+      var top = moving ? moveToTop() : null;
       if (top) out.appendChild(line(0, false, [top]));
       else if (!moving) out.appendChild(line(0, false, [adder('concept', 'Concept', 'Concept name', function (v) {
         var n = clean(v);
