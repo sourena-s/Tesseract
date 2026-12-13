@@ -276,8 +276,8 @@
     // reading logic as one element (@aging pathology); saved at once, not with Apply
     var conceptBox = h('div.org-concepts');
     // A box over the Concepts and one over the keywords: as you type, the chips with those letters stay and the
-    // others step aside. A keyword is found by its name or one of its aliases; a Concept by its name, or by a keyword
-    // in it (its name or an alias). Chips that are chosen always stay. Nothing typed: all of them.
+    // others step aside. A keyword is found by its name or one of its aliases; a Concept by its name only (not by
+    // the keywords in it). Chips that are chosen always stay. Nothing typed: all of them.
     function findBox(placeholder, nothing, onType) {
       // (classes of their own: the search box in the ribbon is the view's one .search-input)
       var input = h('input.org-find-input', { type: 'text', inputmode: 'search', placeholder: placeholder, 'aria-label': placeholder,
@@ -315,7 +315,7 @@
       names.forEach(function (n) { out.push(U.fold(n)); S.aliasesOf(n).forEach(function (a) { out.push(U.fold(a)); }); });
       return out;
     }
-    var findC = findBox('Find a Concept, or a keyword in it', 'No Concept has that', function () { findConcepts(); });
+    var findC = findBox('Find a Concept', 'No Concept has that', function () { findConcepts(); });
     var findK = findBox('Find a keyword or an alias', 'No keyword or alias has that', function () { findKeywords(); });
     function findConcepts() {
       // the Concept whose list is open below stays too
@@ -332,7 +332,7 @@
         var chip = h('button.label-chip.concept-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', style: '--c:' + labelColour(c.name) },
           h('span.concept-count', String(c.words.length)), h('span.concept-name', c.name));
         chip.findName = c.name;
-        chip.findNames = [U.fold(c.name)].concat(withAliases(c.words));
+        chip.findNames = [U.fold(c.name)];
         // tap: its keywords in a list below (or, while choosing, chosen or not); hold: start choosing with it
         holdOrTap(chip, function () { if (!choosing) { choosing = true; selC = [c.name]; redrawChoice(); } }, function () {
           if (choosing) { toggleSelC(c.name); redrawChoice(); return; }

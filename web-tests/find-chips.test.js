@@ -1,7 +1,7 @@
 /*
  * Search logic, Keywords: the Concepts first, then the keywords, each under a box that finds among them. As you type,
- * the chips with those letters stay: a keyword by its name or an alias, a Concept by its name or a keyword in it
- * (or that keyword's alias). Chosen chips stay; the box cleared, all are back.
+ * the chips with those letters stay: a keyword by its name or an alias, a Concept by its name only (not by the
+ * keywords in it). Chosen chips stay; the box cleared, all are back.
  * Run: node web-tests/find-chips.test.js   (needs Playwright)
  */
 'use strict';
@@ -69,13 +69,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await kws()).length === all && await boxK.inputValue() === '', 'the cross: every keyword back');
   ok(await page.locator(form + ' .org-find >> nth=1 >> .org-find-clear').isHidden(), 'and the cross goes');
 
-  // Concepts: by name, by a keyword in it, by that keyword's alias
+  // Concepts: by name only; a keyword in one, or that keyword's alias, does not find it
   await boxC.fill('imag'); await wait(150);
   ok((await cons()).join('|') === 'Imaging', 'a Concept by part of its name: ' + (await cons()));
+  await boxC.fill('DEMEN'); await wait(150);
+  ok((await cons()).join('|') === 'Dementia', 'capitals do not matter: ' + (await cons()));
   await boxC.fill('tau'); await wait(150);
-  ok((await cons()).join('|') === 'Dementia', 'by a keyword in it: ' + (await cons()));
+  ok((await cons()).length === 0, 'not by a keyword in it: ' + (await cons()));
   await boxC.fill('senile'); await wait(150);
-  ok((await cons()).join('|') === 'Dementia', 'by an alias of a keyword in it: ' + (await cons()));
+  ok((await cons()).length === 0, 'nor by an alias of a keyword in it: ' + (await cons()));
+  await boxC.fill('e'); await wait(150);
+  ok((await cons()).sort().join('|') === 'Dementia|Rest', 'one letter: the names that have it (' + (await cons()) + ')');
   ok((await kws()).length === all, 'the keywords are not touched by the Concepts box');
   ok(await page.isVisible(form + ' .concept-cloud .org-new-concept'), 'New Concept stays');
   await boxC.fill('qqq'); await wait(150);
