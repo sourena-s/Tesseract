@@ -273,17 +273,19 @@
         if (path.length) { headMemo = path.slice(); go([]); }
         else if (headMemo) { var back = headMemo; headMemo = null; go(back); }
       }));
-      // above the cross: All, every chip of the page on (tapped again: off)
-      var allBtn = h('button.filter-all', { type: 'button', 'aria-label': 'Every chip of ' + pg[1] + ' on', onclick: guard(function () {
-        var keys = Array.prototype.map.call(pg[2][0].querySelectorAll('.label-chip[data-key]'), function (c) { return c.getAttribute('data-key'); });
-        if (!keys.length) return;
-        headMemo = null;
+      // All: every chip of the page on; then None: every chip off (also when only some were on)
+      var allBtn = h('button.filter-all', { type: 'button', onclick: guard(function () {
         var i = PAGES.indexOf(pg);
-        var all = activePage() === i && keys.every(function (k) { return path.indexOf(k) >= 0; });
-        go(all ? [] : keys);
+        headMemo = null;
+        if (activePage() === i && path.length) { go([]); return; }
+        var keys = Array.prototype.map.call(pg[2][0].querySelectorAll('.label-chip[data-key]'), function (c) { return c.getAttribute('data-key'); });
+        if (keys.length) go(keys);
       }) }, 'All');
-      var head = h('div.filter-head.is-toggle.kw-head.has-all', h('div.filter-head-tools', allBtn, box));
-      head.box = box;
+      allBtn.paint = function (on) { allBtn.textContent = on ? 'None' : 'All'; allBtn.setAttribute('aria-label', on ? 'Every chip of ' + pg[1] + ' off' : 'Every chip of ' + pg[1] + ' on'); };
+      allBtn.paint(false);
+      var head = h('div.filter-head.is-toggle.kw-head.has-all', allBtn);
+      head.box = box;   // (kept for its state; not shown)
+      head.allBtn = allBtn;
       return head;
     });
     var kwPages = h('div.kw-pages', PAGES.map(function (pg, i) {
@@ -511,7 +513,7 @@
       var names = ix.names;
       // one state for every topic: a cross while chips are on (on any topic), the round arrow while they can come back
       var headState = path.length ? 'on' : headMemo ? 'off' : '';
-      PAGES.forEach(function (pg, i) { heads[i].classList.toggle('has-on', !!path.length); heads[i].box.paint(headState, pg[1]); });
+      PAGES.forEach(function (pg, i) { heads[i].classList.toggle('has-on', !!path.length); heads[i].box.paint(headState, pg[1]); heads[i].allBtn.paint(activePage() === i && !!path.length); });
       if (labelsFor === ix && path.every(function (k) { return cloudOf[k]; })) {
         [cloudC, cloudK, cloudJ, cloudA].forEach(function (cl, i) {
           Array.prototype.forEach.call(cl.children, function (c) {

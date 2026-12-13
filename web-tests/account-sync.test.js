@@ -108,24 +108,20 @@ const CSL = JSON.stringify({ type: 'article-journal', title: 'Sleep and the brai
   ok(/memory only/.test(await shown()) && /by Berg/.test(await shown()) && !/spindles only/.test(await shown()), 'only its papers');
   await tap(2, 'Memory');
   ok(!(await isOn(2, 'Memory')) && await all3(), 'tapped again: off, every paper back');
-  // the small square at the right of a page's name: a cross while its chips are on; tapped, they go off (empty
-  // square); tapped again, the same chips back; not after a chip tapped; hidden when nothing is on or to bring back
-  const sq = (pg) => page.$eval('.view-folders .kw-page' + pg + ' .kw-head .filter-box', (b) => b.hidden || b.classList.contains('is-idle') ? 'hidden' : b.classList.contains('is-on') ? 'cross' : 'empty');
-  const head = async (pg) => { await page.locator('.view-folders .kw-page' + pg + ' .kw-head .filter-box').evaluate((b) => b.click()); await wait(400); };
-  ok(await sq(2) === 'hidden', 'no chip on: no square');
+  // at the right of a page: All (every chip of the page on), then None (every chip off, also when only some are on)
+  const sq = (pg) => page.$eval('.view-folders .kw-page' + pg + ' .kw-head .filter-all', (b) => b.textContent);
+  const head = async (pg) => { await page.locator('.view-folders .kw-page' + pg + ' .kw-head .filter-all').evaluate((b) => b.click()); await wait(400); };
+  ok(await sq(2) === 'All' && !(await page.$('.view-folders .kw-head .filter-box')), 'no chip on: All, no cross or round arrow');
   await tap(2, 'Memory');
-  ok(await sq(2) === 'cross' && await sq(3) === 'cross', 'a chip on: the same cross on every page');
+  ok(await sq(2) === 'None' && await sq(3) === 'All', 'a chip on: None on its page');
   await head(2);
-  ok(!(await isOn(2, 'Memory')) && await all3(), 'the square tapped: all its chips off, every paper');
-  ok(await sq(2) === 'empty', 'the square empty');
+  ok(!(await isOn(2, 'Memory')) && await all3(), 'None tapped: all its chips off, every paper');
+  ok(await sq(2) === 'All', 'All again');
   await head(2);
-  ok(await isOn(2, 'Memory') && !(await isOn(2, 'Spindles')) && !/spindles only/.test(await shown()), 'tapped again: Memory back on, as before');
-  ok(await sq(2) === 'cross', 'the cross back');
+  ok(await isOn(2, 'Memory') && await isOn(2, 'Spindles'), 'All tapped: every chip of the page on');
+  ok(await sq(2) === 'None', 'then None');
   await head(2);
-  await tap(2, 'Spindles');
-  ok(await sq(2) === 'cross', 'a chip tapped after: the cross again');
-  await tap(2, 'Spindles');
-  ok(await sq(2) === 'hidden' && await all3(), 'no chip on and nothing to bring back: no square');
+  ok(!(await isOn(2, 'Memory')) && await all3(), 'None: off again');
   ok(!(await page.isVisible('.view-folders .labels-clear')), 'no X beside the search');
 
   ok(!(await page.$('.view-folders .star-pick')), 'no stars button');
@@ -137,14 +133,14 @@ const CSL = JSON.stringify({ type: 'article-journal', title: 'Sleep and the brai
   ok(await only([/spindles only/, /by Berg/], [/memory only/]), 'journal Sleep on: only its papers');
   await toPage(2);
   const dashed = () => page.$$eval('.view-folders .label-chip', (n) => n.filter((c) => getComputedStyle(c).borderTopStyle === 'dashed').length);
-  ok(!(await isOn(2, 'Spindles')) && !(await isOn(2, 'Memory')) && await sq(2) === 'cross', 'swiped to Keywords: every chip off, the cross as on every page (a journal is on)');
+  ok(!(await isOn(2, 'Spindles')) && !(await isOn(2, 'Memory')) && await sq(2) === 'All', 'swiped to Keywords: every chip off, All there (a journal is on)');
   ok(await dashed() === 0, 'no dashed chip anywhere');
   ok(await only([/spindles only/, /by Berg/], [/memory only/]), 'the papers as they were');
   await tap(2, 'Memory');
   ok(await isOn(2, 'Memory') && !(await isOn(2, 'Spindles')), 'Memory tapped: on alone');
   ok(await only([/memory only/, /by Berg/], [/spindles only/]), 'Sleep dropped: only Memory\u2019s papers');
   await toPage(3);
-  ok(!(await isOn(3, 'Sleep')) && await sq(3) === 'cross', 'swiped back to Journals: Sleep off, the cross as on every page');
+  ok(!(await isOn(3, 'Sleep')) && await sq(3) === 'All', 'swiped back to Journals: Sleep off, All there');
   // the timeline narrows the page that filters, without changing its chips
   await toPage(2);
   await page.locator('.view-folders .lib-span-tick', { hasText: '2 y' }).evaluate((b) => b.click()); await wait(500);
