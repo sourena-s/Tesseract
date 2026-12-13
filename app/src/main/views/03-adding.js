@@ -4,13 +4,15 @@
 
   /** DOIs and PubMed IDs in pasted text: DOIs and doi.org links, publisher pages that carry the DOI, PubMed, arXiv, Nature. */
   function idsFromText(text) {
-    var dois = [], pmids = [], misses = [];
+    var dois = [], pmids = [], pmcids = [], misses = [];
     String(text || '').split(/[\s<>"]+/).forEach(function (t) {
       t = t.replace(/^[(\[{'`]+|[)\]}'`.,;:]+$/g, '');
       if (!t) return;
       var m;
       if ((m = /arxiv\.org\/(?:abs|pdf)\/(\d{4}\.\d{4,5})/i.exec(t)) || (m = /^arxiv:\s*(\d{4}\.\d{4,5})/i.exec(t))) { dois.push('10.48550/arxiv.' + m[1]); return; }
       if ((m = /pubmed\.ncbi\.nlm\.nih\.gov\/(\d{4,9})/i.exec(t)) || (m = /^pmid:?(\d{4,9})$/i.exec(t))) { pmids.push(m[1]); return; }
+      // a PubMed Central link or ID (PMC7505483): looked up in Europe PMC, unless the link carries a DOI too
+      if (!U.cleanDoi(t) && ((m = /(?:^|[\/=:])PMC(\d{5,9})(?:$|[\/?#.])/.exec(t)))) { pmcids.push('PMC' + m[1]); return; }
       var d = U.cleanDoi(t);
       if (d) {
         // bioRxiv and medRxiv links carry the version and the page after the DOI
@@ -21,7 +23,7 @@
       if ((m = /nature\.com\/articles\/([a-z0-9][a-z0-9.-]+)/i.exec(t))) { dois.push('10.1038/' + m[1].replace(/\.pdf$/i, '')); return; }
       if (/^https?:\/\//i.test(t)) misses.push(t);
     });
-    return { dois: U.uniq(dois.map(function (x) { return x.toLowerCase(); })), pmids: U.uniq(pmids), misses: U.uniq(misses) };
+    return { dois: U.uniq(dois.map(function (x) { return x.toLowerCase(); })), pmids: U.uniq(pmids), pmcids: U.uniq(pmcids), misses: U.uniq(misses) };
   }
 
   var importScreen = null;   // the open Import papers screen, for the folder events
@@ -31,7 +33,7 @@
     var status = h('p.import-status');
     var find = h('button.btn.btn-primary.btn-block', { type: 'button', onclick: guard(function () {
       var ids = idsFromText(area.value);
-      var n = ids.dois.length + ids.pmids.length;
+      var n = ids.dois.length + ids.pmids.length + ids.pmcids.length;
       if (!n) { D.toast(ids.misses.length ? 'No DOI could be read from those links. Paste the DOI itself, or the PubMed link.' : 'Paste at least one link or DOI'); return; }
       openPickList('Papers found', null, 'Looking up ' + plural(n, 'paper') + '\u2026', function (cb) {
         L.resolve(ids, null, function (results) {
@@ -87,7 +89,7 @@
     function byTitle() {
       var q = (item.title && item.title.length > 12 ? item.title : String(item.name || '').replace(/\.pdf$/i, '').replace(/[_]+/g, ' ')).trim();
       if (q.length < 12 || /^\d+$/.test(q)) { cb(null, false); return; }
-      L.get('https://api.openalex.org/works?per-page=1&search=' + encodeURIComponent(q.slice(0, 200)), 'application/json', function (ev) {
+      L.get(O.oaUrl('works?per-page=1&search=' + encodeURIComponent(q.slice(0, 200)) + '&select=' + O.OA_FIELDS), 'application/json', function (ev) {
         try {
           var w = ev.status === 200 ? JSON.parse(ev.body).results[0] : null;
           if (!w) { cb(null, false); return; }
@@ -412,7 +414,11 @@
       status),
       h('button.btn.btn-primary.btn-block', { type: 'button', onclick: guard(function () {
         var k = input.value.trim();
+        // another key has its own allowance: what was found before is asked for again, and the Public library does
+        // not go on waiting for the old one to renew
+        if (k !== S.getMeta('openalex_key', '')) S.setMeta('openalex_wait_until', '0');
         S.setMeta('openalex_key', k);
+        O.forget();
         if (onDone) onDone();
         if (!k) { pop(); return; }
         check(k);
@@ -432,6 +438,30 @@
       : 'OpenAlex\u2019s daily allowance without a key is used up. A free key gives ten times more.', hasKey ? null : 'Add key', hasKey ? null : guard(openOpenAlexKey));
   }
 
+  /**
+   * Your email for Unpaywall, which knows where publishers keep their free copies and asks for an address with each
+   * lookup. (The same address goes to OpenAlex with your lookups there, which answers named callers more reliably.)
+   */
+  function openUnpaywall(onDone) {
+    var email = h('input.input', { type: 'email', autocomplete: 'email', autocapitalize: 'off', spellcheck: 'false', placeholder: 'you@example.org', 'aria-label': 'Email for Unpaywall' });
+    email.value = S.getMeta('unpaywall_email', '');
+    var error = h('p.form-error', { hidden: true });
+    function save() {
+      var v = email.value.trim();
+      if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { error.textContent = 'That email address does not look right.'; error.hidden = false; email.focus(); return; }
+      S.setMeta('unpaywall_email', v);
+      entry.close();
+      if (onDone) onDone();
+    }
+    email.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); guard(save)(); } });
+    var entry = D.sheet({ title: 'Free PDFs' }, h('div.sheet-pad',
+      h('p.sheet-note.flush', 'Unpaywall knows where publishers keep free copies of their papers, and asks for an email address with each lookup. Yours is sent to Unpaywall and OpenAlex with the lookups, and nowhere else.'),
+      h('label.field', h('span.field-label', 'Your email (optional)'), email), error,
+      h('div.sheet-buttons',
+        h('button.btn.btn-quiet', { type: 'button', onclick: function () { entry.close(); } }, 'Cancel'),
+        h('button.btn.btn-primary', { type: 'button', onclick: guard(save) }, 'Save'))));
+  }
+
   function openDownloadSettings() {
     var info = folderInfo();
     var email = h('input.input', { type: 'email', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'you@example.org', 'aria-label': 'Email for Unpaywall' });
@@ -445,8 +475,8 @@
       h('h2.form-section', 'Finding free copies'),
       h('p.form-lead', 'Tesseract tries the publisher\u2019s own free PDF first, then PubMed Central, then preprint servers. Unpaywall is the best guide to publishers\u2019 free copies; it asks for an email address with each lookup.'),
       h('label.field', h('span.field-label', 'Your email, for Unpaywall (optional)'), email,
-        h('span.help-note.field-hint', 'Sent only to Unpaywall, with the DOI being looked up.')),
-      h('p.form-lead', 'The OpenAlex key (for citation lists and new papers) is under AI models and services.')),
+        h('span.help-note.field-hint', 'Sent to Unpaywall and OpenAlex with your lookups, and nowhere else.')),
+      h('p.form-lead', 'The OpenAlex key (for citation lists and new papers) is in Export and settings, under Lookups.')),
       h('button.btn.btn-primary.btn-block', { type: 'button', onclick: guard(function () {
         var v = email.value.trim();
         if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { D.toast('That email address does not look right.'); return; }
@@ -494,7 +524,7 @@
     var error = h('p.form-error', { hidden: true });
     function go() {
       var ids = P.findIdentifiers(input.value);
-      if (!ids.dois.length && !ids.pmids.length) {
+      if (!ids.dois.length && !ids.pmids.length && !ids.pmcids.length) {
         error.textContent = 'That is not a DOI, a PubMed ID or an article link Tesseract can read.';
         error.hidden = false;
         return;
@@ -534,7 +564,7 @@
     if (!rest.length) return;
     var joined = rest.map(function (it) { return it.text; }).join('\n');
     var ids = P.findIdentifiers(joined);
-    if (ids.dois.length || ids.pmids.length) { lookupFlow(ids, joined); return; }
+    if (ids.dois.length || ids.pmids.length || ids.pmcids.length) { lookupFlow(ids, joined); return; }
     if (ids.urls.length) {
       // a web page (a journal, publisher, PubMed Central or preprint page): the DOI it names for itself, then the paper
       var url = ids.urls[0];
@@ -590,7 +620,7 @@
   }
 
   function lookupFlow(ids, originalText) {
-    var total = ids.dois.length + ids.pmids.length;
+    var total = ids.dois.length + ids.pmids.length + (ids.pmcids || []).length;
     var b = D.busy('Looking up the reference\u2026');
     L.resolve(ids, function (done, n) {
       if (n > 1) b.set('Looking up ' + Math.min(done + 1, n) + ' of ' + n + '\u2026');
@@ -609,7 +639,7 @@
         body: first ? first.error.message : 'Nothing was found.',
         confirm: 'Enter by hand', cancel: 'Close',
         onConfirm: guard(function () {
-          openEdit(null, { doi: ids.dois[0] || '', pmid: ids.pmids[0] || '', url: (P.findIdentifiers(originalText || '').urls[0]) || '' });
+          openEdit(null, { doi: ids.dois[0] || '', pmid: ids.pmids[0] || '', pmcid: (ids.pmcids || [])[0] || '', url: (P.findIdentifiers(originalText || '').urls[0]) || '' });
         })
       });
     }));

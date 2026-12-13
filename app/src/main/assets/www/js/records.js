@@ -6,7 +6,8 @@
   var TESS = root.TESS = root.TESS || {};
   var U = TESS.util, M = TESS.model, L = TESS.lookup, S = TESS.store;
 
-  var OA = 'https://api.openalex.org/';
+  // every OpenAlex address through online.js, which puts your key on it
+  function oa(rest) { return TESS.online && TESS.online.oaUrl ? TESS.online.oaUrl(rest) : 'https://api.openalex.org/' + rest; }
   var OA_SELECT = 'id,doi,display_name,publication_year,publication_date,type,authorships,primary_location,ids,abstract_inverted_index,best_oa_location,is_retracted,referenced_works_count';
   var SS = 'https://api.semanticscholar.org/graph/v1/paper/';
   var KEEP = 14 * 24 * 3600 * 1000, MAX = 120;
@@ -80,7 +81,7 @@
 
   /** The other version of a paper (the journal version of a preprint, or its preprint): where it appeared and its free PDF. */
   function version(doi, cb) {
-    getJson(OA + 'works/doi:' + doiPath(doi) + '?select=doi,display_name,primary_location,best_oa_location,locations,publication_date', function (w) {
+    getJson(oa('works/doi:' + doiPath(doi) + '?select=doi,display_name,primary_location,best_oa_location,locations,publication_date'), function (w) {
       var loc = (w && w.primary_location) || {};
       // OpenAlex may answer a preprint's DOI with the journal version, the preprint being one of its locations
       if (w && U.cleanDoi(w.doi || '').toLowerCase() !== doi.toLowerCase()) {
@@ -148,7 +149,7 @@
         }
         next();
       }
-      getJson(OA + 'works/doi:' + doiPath(doi) + '?select=' + OA_SELECT, function (w) { oaW = w; done(); });
+      getJson(oa('works/doi:' + doiPath(doi) + '?select=' + OA_SELECT), function (w) { oaW = w; done(); });
       if (both === 2) getJson('https://api.crossref.org/works/' + doiPath(doi), function (o) { crM = o && o.message; done(); });
     });
     // notices: retractions, corrections, the journal version of a preprint (bioRxiv, arXiv)

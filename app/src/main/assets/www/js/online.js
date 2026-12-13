@@ -79,17 +79,119 @@
     return out;
   }
 
-  // ---------------------------------------------------------------- combined search
+  // ---------------------------------------------------------------- what is typed, as each service takes it
 
   /**
-   * One fast search over OpenAlex (which covers PubMed, Crossref, arXiv and more). Europe PMC is asked only when
-   * OpenAlex fails (no key and the small keyless allowance used up, or no connection). cb({ results, failed, source })
+   * The Search tab's words as the services take them. Words and "exact phrases" stay; -word leaves a word out;
+   * year:2019-2023 (or year:2021) keeps those years; title:word looks in titles only; author:name among the authors.
+   * keyword: and tag: name your own keywords, which the services do not know: they count as plain words. Capital AND,
+   * OR, NOT and brackets are passed on as typed.
+   * -> { empty, oaSearch, oaFilter, epmc, plain, years }
    */
+  function parseOnline(q) {
+    var re = /(-?)(?:(title|year|keyword|tag|author):)?(?:"([^"]*)"?|(\S+))/gi, m;
+    var pos = [], neg = [], titles = [], authors = [], years = null, notYear = 0;
+    // a comma or a bar would end a filter's value (OpenAlex reads them as "and" and "or")
+    function clean(t) { return String(t).replace(/[,|"]/g, ' ').replace(/\s+/g, ' ').trim(); }
+    function term(t, phrase) { return phrase || /\s/.test(t) ? '"' + t + '"' : t; }
+    while ((m = re.exec(String(q || '')))) {
+      var phrase = m[3] !== undefined, text = clean(phrase ? m[3] : m[4]);
+      if (!text) continue;
+      var field = (m[2] || '').toLowerCase(), minus = m[1] === '-';
+      if (field === 'year') {
+        var ym = /^(\d{4})(?:\s*-\s*(\d{4}))?$/.exec(text);
+        if (ym) {
+          var a = Number(ym[1]), b = Number(ym[2] || ym[1]);
+          if (!minus) years = [Math.min(a, b), Math.max(a, b)]; else if (a === b) notYear = a;
+          continue;
+        }
+        field = '';
+      }
+      if (field === 'title' && !minus) { titles.push(term(text.replace(/:/g, ' ').replace(/\s+/g, ' ').trim(), phrase)); continue; }
+      if (field === 'author' && !minus) { authors.push(term(text.replace(/:/g, ' ').replace(/\s+/g, ' ').trim(), phrase)); continue; }
+      (minus ? neg : pos).push(term(text, phrase));
+    }
+    var plain = pos.join(' ');
+    var out = { empty: !(plain || titles.length || authors.length), plain: plain, years: years, oaSearch: plain, oaFilter: '', epmc: '' };
+    // OpenAlex: a minus sign does not leave a word out there; NOT does
+    if (plain && neg.length) out.oaSearch = '(' + plain + ') NOT ' + (neg.length > 1 ? '(' + neg.join(' OR ') + ')' : neg[0]);
+    var filters = [];
+    if (years) filters.push('publication_year:' + (years[0] === years[1] ? years[0] : years[0] + '-' + years[1]));
+    if (notYear) filters.push('publication_year:!' + notYear);
+    if (titles.length) filters.push('title.search:' + encodeURIComponent(titles.join(' ')));
+    if (authors.length) filters.push('raw_author_name.search:' + encodeURIComponent(authors.join(' ')));
+    out.oaFilter = filters.join(',');
+    // Europe PMC: the same, in its own words
+    var ep = [];
+    if (plain) ep.push(neg.length ? '(' + plain + ')' : plain);
+    if (plain) neg.forEach(function (n) { ep.push('NOT ' + n); });
+    titles.forEach(function (t) { ep.push('TITLE:' + t); });
+    authors.forEach(function (t) { ep.push('AUTH:' + t); });
+    if (years) ep.push('PUB_YEAR:[' + years[0] + ' TO ' + years[1] + ']');
+    out.epmc = ep.join(' ');
+    // Semantic Scholar: plain words
+    out.words = pos.concat(titles, authors).join(' ').replace(/"/g, '');
+    return out;
+  }
+
+  /**
+   * A DOI, a PubMed or PubMed Central ID or an arXiv number typed (or pasted as a link) on its own: that one paper,
+   * looked up by it instead of searched for. -> { doi } | { pmid } | { pmcid } | null
+   */
+  function oneId(q) {
+    var s = String(q || '').trim();
+    if (!s || s.length > 400) return null;
+    var ids = P.findIdentifiers(s), pmc = ids.pmcids || [];
+    if (ids.dois.length + ids.pmids.length + pmc.length !== 1) return null;
+    // nothing else typed beside it: the link, the identifier and its name taken away, no word is left
+    var rest = s.replace(/https?:\/\/\S+/g, ' ').replace(/\b10\.\d{4,9}\/\S+/g, ' ').replace(/\b(doi|pmid|pmcid|arxiv)\b\s*:?/ig, ' ')
+      .replace(/\bPMC\d+\b/g, ' ').replace(/\d{4}\.\d{4,5}(v\d+)?/g, ' ').replace(/\b\d{5,9}\b/g, ' ');
+    if (/[A-Za-z0-9]/.test(rest)) return null;
+    return ids.dois.length ? { doi: ids.dois[0] } : ids.pmids.length ? { pmid: ids.pmids[0] } : { pmcid: pmc[0] };
+  }
+
+  // ---------------------------------------------------------------- combined search
+
+  // What was found lately, kept for ten minutes: the same words typed again, or a tab left and come back to, are
+  // answered from here and ask (and spend) nothing. Only what OpenAlex answered is kept, never a failure.
+  var MEMO_MS = 10 * 60000, MEMO_MAX = 40, memo = {}, memoKeys = [];
+  function remember(key, value) {
+    if (!has(memo, key)) { memoKeys.push(key); if (memoKeys.length > MEMO_MAX) delete memo[memoKeys.shift()]; }
+    memo[key] = { at: Date.now(), v: value };
+  }
+  function recall(key) {
+    var e = has(memo, key) ? memo[key] : null;
+    return e && Date.now() - e.at < MEMO_MS ? e.v : null;
+  }
+  function forget() { memo = {}; memoKeys = []; }
+
+  /**
+   * Why OpenAlex gave nothing: the day's allowance ('budget'), too many requests at once ('busy'), a key it does not
+   * accept ('key'), an error ('refused') or no answer at all ('offline').
+   */
+  function oaWhy(ev) {
+    // the day's allowance used up, in OpenAlex's own words; any other 429 is "too fast", still so after asking again
+    if (ev.status === 429) return L.budgetGone(ev) ? 'budget' : 'busy';
+    if ((ev.status === 401 || ev.status === 403) && hasKey()) return 'key';
+    return ev.status ? 'refused' : 'offline';
+  }
+  /** That reason in words, for the screens. */
+  function trouble(why) {
+    if (why === 'budget') {
+      return hasKey() ? 'OpenAlex\u2019s allowance for your key is used up for today; it renews at midnight UTC.'
+        : 'OpenAlex\u2019s free allowance is used up for today. A free OpenAlex key (Export and settings) gives ten times more.';
+    }
+    if (why === 'key') return 'OpenAlex does not accept your key. Check it in Export and settings.';
+    if (why === 'busy') return 'OpenAlex is busy just now. Try again in a moment.';
+    return 'OpenAlex could not be reached.';
+  }
+
   function merged(list) { return TESS.records ? TESS.records.mergeByDoi(list) : list; }
 
   /** Semantic Scholar's search, the last resort when OpenAlex and Europe PMC have nothing. cb(list | null) */
-  function searchSemantic(q, cb) {
-    L.get('https://api.semanticscholar.org/graph/v1/paper/search?limit=25&fields=title,authors,year,venue,externalIds,abstract,publicationDate,openAccessPdf,publicationTypes&query=' + encodeURIComponent(q),
+  function searchSemantic(pq, cb) {
+    L.get('https://api.semanticscholar.org/graph/v1/paper/search?limit=25&fields=title,authors,year,venue,externalIds,abstract,publicationDate,openAccessPdf,publicationTypes' +
+      (pq.years ? '&year=' + pq.years[0] + '-' + pq.years[1] : '') + '&query=' + encodeURIComponent(pq.words),
       'application/json', function (ev) {
         var data = null;
         if (ev.status === 200) { try { data = JSON.parse(ev.body).data || []; } catch (e) { data = null; } }
@@ -109,20 +211,82 @@
       });
   }
 
-  function search(q, cb) {
-    function done(list, source, failed) {
-      var out = list || [];
-      var dups = S.checkDuplicates(out);
-      out.forEach(function (r, i) { r._inLibrary = dups[i]; });
-      cb({ results: out, failed: failed, source: source });
+  function doiPath(doi) { return encodeURIComponent(doi).replace(/%2F/gi, '/').replace(/%3A/gi, ':'); }
+
+  /** One paper by its identifier: OpenAlex's own record of it (which costs nothing), else the DOI or PubMed lookup. */
+  function searchOne(id, done) {
+    function give(ref, source) { done({ results: [ref], failed: 0, source: source, total: 1, more: false, why: '', exact: true }); }
+    function none(err) {
+      var off = !!(err && err.kind === 'network');
+      done({ results: [], failed: off ? 2 : 0, source: '', total: 0, more: false, why: off ? 'offline' : '', exact: true });
     }
-    L.get(OA + 'works?per-page=25&select=' + OA_FIELDS + '&search=' + encodeURIComponent(q) + oaKey(), 'application/json', function (ev) {
-      var list = null;
-      if (ev.status === 200) { try { list = JSON.parse(ev.body).results.map(oaToRef).filter(function (r) { return r.title; }); } catch (e) { list = null; } }
-      if (list) { done(merged(list), 'OpenAlex', 0); return; }
-      searchEpmc(q, function (fallback) {
-        if (fallback && fallback.length) { done(merged(fallback), 'Europe PMC', 1); return; }
-        searchSemantic(q, function (ss) { done(ss ? merged(ss) : [], ss ? 'Semantic Scholar' : 'Europe PMC', ss ? 1 : 2); });
+    function lookup() {
+      function back(err, ref) {
+        if (err || !ref) { none(err); return; }
+        var r = M.normalizeRef(ref);
+        r._pdf = ref._pdf || []; r._free = !!ref._free;
+        give(r, id.doi ? 'the DOI registry' : id.pmid ? 'PubMed' : 'Europe PMC');
+      }
+      if (id.doi) L.lookupDoi(id.doi, back); else if (id.pmid) L.lookupPmid(id.pmid, back); else L.lookupPmcid(id.pmcid, back);
+    }
+    if (id.pmcid) { lookup(); return; }
+    L.get(oaUrl('works/' + (id.doi ? 'doi:' + doiPath(id.doi) : 'pmid:' + encodeURIComponent(id.pmid)) + '?select=' + OA_FIELDS), 'application/json', function (ev) {
+      var ref = null;
+      if (ev.status === 200) { try { ref = oaToRef(JSON.parse(ev.body)); } catch (e) { ref = null; } }
+      if (ref && ref.title) give(ref, 'OpenAlex'); else lookup();
+    });
+  }
+
+  var PER_PAGE = 25, MAX_PAGES = 8;
+
+  /**
+   * One fast search over OpenAlex (which covers PubMed, Crossref, arXiv and more). Europe PMC, then Semantic Scholar,
+   * are asked only when OpenAlex fails (its allowance used up, or no connection). opts.page: a further page (25 each).
+   * cb({ results, source, total, more, failed, why, exact }) where failed is 0 (OpenAlex answered), 1 (another service
+   * did, or said nothing matches) or 2 (none could be reached); why says what was wrong with OpenAlex (see oaWhy);
+   * more: a further page can be asked for; exact: the paper named by a DOI or ID.
+   */
+  function search(q, cb, opts) {
+    opts = opts || {};
+    var page = Math.max(1, Math.floor(opts.page || 1));
+    function done(res) {
+      var dups = S.checkDuplicates(res.results);
+      res.results.forEach(function (r, i) { r._inLibrary = dups[i]; });
+      cb(res);
+    }
+    var one = page === 1 ? oneId(q) : null;
+    if (one) { searchOne(one, done); return; }
+    var pq = parseOnline(q);
+    if (pq.empty) { done({ results: [], failed: 0, source: '', total: 0, more: false, why: '' }); return; }
+    var key = 'works|' + page + '|' + pq.oaSearch + '|' + pq.oaFilter;
+    var had = recall(key);
+    if (had) { done({ results: had.results.slice(), failed: 0, source: 'OpenAlex', total: had.total, more: had.more, why: '' }); return; }
+    var url = 'works?per-page=' + PER_PAGE + (page > 1 ? '&page=' + page : '') + '&select=' + OA_FIELDS +
+      (pq.oaSearch ? '&search=' + encodeURIComponent(pq.oaSearch) : '') + (pq.oaFilter ? '&filter=' + pq.oaFilter : '');
+    L.get(oaUrl(url), 'application/json', function (ev) {
+      var list = null, count = 0;
+      if (ev.status === 200) {
+        try {
+          var d = JSON.parse(ev.body);
+          list = d.results.map(oaToRef).filter(function (r) { return r.title; });
+          count = Number(d.meta && d.meta.count) || 0;
+        } catch (e) { list = null; }
+      }
+      if (list) {
+        var kept = { results: merged(list), total: Math.max(count, list.length), more: list.length >= PER_PAGE && page * PER_PAGE < count && page < MAX_PAGES };
+        remember(key, kept);
+        done({ results: kept.results.slice(), failed: 0, source: 'OpenAlex', total: kept.total, more: kept.more, why: '' });
+        return;
+      }
+      var why = oaWhy(ev);
+      if (page > 1) { done({ results: [], failed: 2, source: '', total: 0, more: false, why: why }); return; }
+      searchEpmc(pq.epmc, function (fallback) {
+        if (fallback && fallback.length) { done({ results: merged(fallback), failed: 1, source: 'Europe PMC', total: fallback.length, more: false, why: why }); return; }
+        searchSemantic(pq, function (ss) {
+          if (ss && ss.length) { done({ results: merged(ss), failed: 1, source: 'Semantic Scholar', total: ss.length, more: false, why: why }); return; }
+          // nothing found: one of them answered (so nothing matches), or none could be reached
+          done({ results: [], failed: fallback || ss ? 1 : 2, source: fallback ? 'Europe PMC' : ss ? 'Semantic Scholar' : '', total: 0, more: false, why: why });
+        });
       });
     });
   }
@@ -190,17 +354,17 @@
     function byName() {
       var p = M.nameParts(name);
       var q = p.literal ? name : (p.given + ' ' + p.family).trim();
-      L.get(OA + 'authors?per-page=10&select=' + OA_AUTHOR + '&search=' + encodeURIComponent(q) + oaKey(), 'application/json', function (ev) {
+      L.get(oaUrl('authors?per-page=10&select=' + OA_AUTHOR + '&search=' + encodeURIComponent(q)), 'application/json', function (ev) {
         var list = [];
         try { list = JSON.parse(ev.body).results.map(oaAuthorInfo); } catch (e) { list = null; }
-        if (list === null) { cb({ error: ev.status === 429 ? 'OpenAlex\u2019s free allowance is used up for today. A free OpenAlex key (Export and settings) gives far more.' : 'OpenAlex could not be reached.' }); return; }
+        if (list === null) { cb({ error: trouble(oaWhy(ev)) }); return; }
         list = list.filter(function (a) { return sameAuthor(key, M.normalizeName(a.name, true)); });
         if (list.length === 1) cb({ author: list[0] }); else cb({ candidates: list });
       });
     }
     if (!ref || (!ref.doi && !ref.pmid)) { byName(); return; }
     var work = ref.doi ? 'works/doi:' + encodeURIComponent(ref.doi).replace(/%2F/gi, '/') : 'works/pmid:' + encodeURIComponent(ref.pmid);
-    L.get(OA + work + '?select=authorships' + oaKey(), 'application/json', function (ev) {
+    L.get(oaUrl(work + '?select=authorships'), 'application/json', function (ev) {
       var hit = null;
       try {
         (JSON.parse(ev.body).authorships || []).forEach(function (as) {
@@ -210,7 +374,7 @@
         });
       } catch (e) { hit = null; }
       if (!hit || !hit.id) { byName(); return; }
-      L.get(OA + 'authors/' + String(hit.id).replace(/^.*\//, '') + '?select=' + OA_AUTHOR + oaKey(), 'application/json', function (ev2) {
+      L.get(oaUrl('authors/' + String(hit.id).replace(/^.*\//, '') + '?select=' + OA_AUTHOR), 'application/json', function (ev2) {
         var info = null;
         try { info = oaAuthorInfo(JSON.parse(ev2.body)); } catch (e) { info = { id: String(hit.id).replace(/^.*\//, ''), name: hit.display_name, orcid: '', institution: '', works: 0, topics: [] }; }
         cb({ author: info });
@@ -231,14 +395,18 @@
    * cb({ authors: [info + matching], failed, note })
    */
   function findAuthors(name, keywords, cb) {
-    L.get(OA + 'authors?per-page=25&select=' + OA_AUTHOR + '&search=' + encodeURIComponent(name) + oaKey(), 'application/json', function (ev) {
+    var key = 'authors|' + name + '|' + (keywords || []).join(',');
+    var had = recall(key);
+    if (had) { cb({ authors: had.slice(), failed: 0 }); return; }
+    function give(list) { remember(key, list); cb({ authors: list.slice(), failed: 0 }); }
+    L.get(oaUrl('authors?per-page=25&select=' + OA_AUTHOR + '&search=' + encodeURIComponent(name)), 'application/json', function (ev) {
       var list = null;
-      try { list = JSON.parse(ev.body).results.map(oaAuthorInfo); } catch (e) { list = null; }
-      if (list === null) { cb({ authors: [], failed: 1, note: ev.status === 429 ? 'OpenAlex\u2019s free allowance is used up for today. A free OpenAlex key (Export and settings) gives far more.' : 'OpenAlex could not be reached.' }); return; }
-      if (!keywords || !keywords.length || !list.length) { cb({ authors: list, failed: 0 }); return; }
+      try { list = ev.status === 200 ? JSON.parse(ev.body).results.map(oaAuthorInfo) : null; } catch (e) { list = null; }
+      if (list === null) { var why = oaWhy(ev); cb({ authors: [], failed: 1, why: why, note: trouble(why) }); return; }
+      if (!keywords || !keywords.length || !list.length) { give(list); return; }
       var ids = list.map(function (a) { return a.id; });
       var q = encodeURIComponent(keywordQuery(keywords));
-      L.get(OA + 'works?filter=author.id:' + ids.join('|') + '&search=' + q + '&group_by=authorships.author.id&per-page=200' + oaKey(), 'application/json', function (ev2) {
+      L.get(oaUrl('works?filter=author.id:' + ids.join('|') + '&search=' + q + '&group_by=authorships.author.id&per-page=200'), 'application/json', function (ev2) {
         var counts = null;
         try {
           counts = {};
@@ -251,7 +419,7 @@
         (function next() {
           if (i >= Math.min(ids.length, 15)) { finish(counts); return; }
           var id = ids[i++];
-          L.get(OA + 'works?per-page=1&select=id&filter=author.id:' + id + '&search=' + q + oaKey(), 'application/json', function (ev3) {
+          L.get(oaUrl('works?per-page=1&select=id&filter=author.id:' + id + '&search=' + q), 'application/json', function (ev3) {
             try { counts[id] = JSON.parse(ev3.body).meta.count; } catch (e) { counts[id] = 0; }
             next();
           });
@@ -261,7 +429,7 @@
         var out = list.filter(function (a) { return counts[a.id] > 0; });
         out.forEach(function (a) { a.matching = counts[a.id]; });
         out.sort(function (a, b) { return b.matching - a.matching; });
-        cb({ authors: out, failed: 0 });
+        give(out);
       }
     });
   }
@@ -271,10 +439,10 @@
     var out = [], page = 1;
     var extra = keywords && keywords.length ? '&search=' + encodeURIComponent(keywordQuery(keywords)) : '';
     (function next() {
-      L.get(OA + 'works?per-page=200&page=' + page + '&sort=publication_date:desc&select=' + OA_FIELDS + '&filter=author.id:' + authorId + extra + oaKey(), 'application/json', function (ev) {
+      L.get(oaUrl('works?per-page=200&page=' + page + '&sort=publication_date:desc&select=' + OA_FIELDS + '&filter=author.id:' + authorId + extra), 'application/json', function (ev) {
         var list = null, count = 0;
         try { var d = JSON.parse(ev.body); list = d.results.map(oaToRef); count = d.meta.count; } catch (e) { list = null; }
-        if (list === null) { cb({ results: marked(out), failed: out.length ? 0 : 1, note: out.length ? '' : (ev.status === 429 ? 'OpenAlex\u2019s free allowance is used up for today.' : 'OpenAlex could not be reached.') }); return; }
+        if (list === null) { cb({ results: marked(out), failed: out.length ? 0 : 1, note: out.length ? '' : trouble(oaWhy(ev)) }); return; }
         out = out.concat(list.filter(function (r) { return r.title; }));
         if (out.length < count && page < 2) { page++; next(); return; }
         cb({ results: marked(out), failed: 0, note: count > out.length ? 'The ' + out.length + ' newest of ' + count + '.' : '' });
@@ -292,8 +460,8 @@
     var out = [], cursor = '*';
     function short(id) { return String(id || '').replace(/^.*\//, ''); }
     (function next() {
-      L.get(OA + 'works?per-page=200&select=id,publication_year,authorships&sort=publication_date:desc&filter=author.id:' + encodeURIComponent(authorId) +
-        ',from_publication_date:' + fromYear + '-01-01&cursor=' + encodeURIComponent(cursor) + oaKey(), 'application/json', function (ev) {
+      L.get(oaUrl('works?per-page=200&select=id,publication_year,authorships&sort=publication_date:desc&filter=author.id:' + encodeURIComponent(authorId) +
+        ',from_publication_date:' + fromYear + '-01-01&cursor=' + encodeURIComponent(cursor)), 'application/json', function (ev) {
         var d = null;
         try { d = JSON.parse(ev.body); } catch (e) { d = null; }
         if (!d || !d.results) {
@@ -331,19 +499,24 @@
   /** Journals by name: [{ id, name, publisher, works }]. */
   /** Journals, and preprint servers (bioRxiv, medRxiv, arXiv: repositories in OpenAlex), by name. */
   function findJournals(q, cb) {
-    L.get(OA + 'sources?per-page=12&filter=type:journal|repository&search=' + encodeURIComponent(q) + oaKey(), 'application/json', function (ev) {
+    var key = 'sources|' + q, had = recall(key);
+    if (had) { cb(null, had.slice()); return; }
+    L.get(oaUrl('sources?per-page=12&select=id,display_name,host_organization_name,works_count&filter=type:journal|repository&search=' + encodeURIComponent(q)), 'application/json', function (ev) {
       if (ev.status !== 200) { cb(new Error(ev.error || 'OpenAlex did not answer'), []); return; }
+      var list;
       try {
-        cb(null, (JSON.parse(ev.body).results || []).map(function (r) {
+        list = (JSON.parse(ev.body).results || []).map(function (r) {
           return { id: String(r.id || '').replace(/^.*\//, ''), name: M.cleanJournal(r.display_name || ''), publisher: r.host_organization_name || '', works: r.works_count || 0 };
-        }).filter(function (j) { return j.id && j.name; }));
-      } catch (e) { cb(e, []); }
+        }).filter(function (j) { return j.id && j.name; });
+      } catch (e) { cb(e, []); return; }
+      remember(key, list);
+      cb(null, list.slice());
     });
   }
 
   /** OpenAlex's research fields ([{ id: '28', name: 'Neuroscience' }]), or the subfields of one field. */
   function researchFields(field, cb) {
-    var url = OA + (field ? 'subfields?filter=field.id:' + encodeURIComponent(field) + '&' : 'fields?') + 'per-page=100&select=id,display_name' + oaKey();
+    var url = oaUrl((field ? 'subfields?filter=field.id:' + encodeURIComponent(field) + '&' : 'fields?') + 'per-page=100&select=id,display_name');
     L.get(url, 'application/json', function (ev) {
       if (ev.status !== 200) { cb(new Error(ev.error || 'OpenAlex did not answer'), []); return; }
       try {
@@ -361,7 +534,7 @@
   function fieldJournals(opts, cb) {
     var since = new Date(Date.now() - 730 * 86400000).toISOString().slice(0, 10);
     var by = opts.subfield ? 'primary_topic.subfield.id:' + opts.subfield : 'primary_topic.field.id:' + opts.field;
-    L.get(OA + 'works?filter=' + by + ',type:article,from_publication_date:' + since + '&group_by=primary_location.source.id' + oaKey(), 'application/json', function (ev) {
+    L.get(oaUrl('works?filter=' + by + ',type:article,from_publication_date:' + since + '&group_by=primary_location.source.id'), 'application/json', function (ev) {
       if (ev.status !== 200) { cb(new Error(ev.error || 'OpenAlex did not answer'), []); return; }
       var groups;
       try { groups = JSON.parse(ev.body).group_by || []; } catch (e) { cb(e, []); return; }
@@ -372,7 +545,7 @@
       var out = [], left = 0, failed = null;
       for (var i = 0; i < ids.length; i += 50) {
         left++;
-        L.get(OA + 'sources?per-page=50&select=id,display_name,host_organization_name,type,summary_stats&filter=openalex:' + ids.slice(i, i + 50).join('|') + oaKey(), 'application/json', function (sev) {
+        L.get(oaUrl('sources?per-page=50&select=id,display_name,host_organization_name,type,summary_stats&filter=openalex:' + ids.slice(i, i + 50).join('|')), 'application/json', function (sev) {
           if (sev.status !== 200) failed = new Error(sev.error || 'OpenAlex did not answer');
           else {
             try {
@@ -415,6 +588,15 @@
     var k = S.getMeta('openalex_key', ''), m = S.getMeta('unpaywall_email', '');
     return (k ? '&api_key=' + encodeURIComponent(k) : '') + (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m) ? '&mailto=' + encodeURIComponent(m) : '');
   }
+  /**
+   * An OpenAlex address with your key (and email) on it. Every OpenAlex call is made through here: one without the key
+   * would spend the small allowance OpenAlex gives without one, also for people who have a key.
+   */
+  function oaUrl(rest) {
+    var k = oaKey();
+    return OA + rest + (k ? (rest.indexOf('?') < 0 ? '?' + k.slice(1) : k) : '');
+  }
+  function hasKey() { return !!S.getMeta('openalex_key', ''); }
 
   function invertedAbstract(inv) {
     if (!inv) return '';
@@ -443,7 +625,7 @@
   }
 
   function oaList(filter, sort, cb) {
-    L.get(OA + 'works?per-page=100&select=' + OA_FIELDS + '&filter=' + filter + (sort ? '&sort=' + sort : '') + oaKey(), 'application/json', function (ev) {
+    L.get(oaUrl('works?per-page=100&select=' + OA_FIELDS + '&filter=' + filter + (sort ? '&sort=' + sort : '')), 'application/json', function (ev) {
       if (ev.status !== 200) { cb(null, ev.status); return; }
       try { cb(JSON.parse(ev.body).results.map(oaToRef)); } catch (e) { cb(null, 0); }
     });
@@ -515,10 +697,10 @@
     }
     var id = ref.doi ? 'doi:' + ref.doi : (ref.pmid ? 'pmid:' + ref.pmid : '');
     if (!id) { cb({ results: [], failed: 0, note: 'This reference has no DOI or PubMed ID to look it up by.' }); return; }
-    L.get(OA + 'works/' + encodeURIComponent(id).replace(/%3A/i, ':').replace(/%2F/gi, '/') + '?select=id,referenced_works,cited_by_count' + oaKey(), 'application/json', function (ev) {
+    L.get(oaUrl('works/' + encodeURIComponent(id).replace(/%3A/i, ':').replace(/%2F/gi, '/') + '?select=id,referenced_works,cited_by_count'), 'application/json', function (ev) {
       var work = null;
       try { work = ev.status === 200 ? JSON.parse(ev.body) : null; } catch (e) { work = null; }
-      if (!work) { fallback(ev.status === 429 || ev.status === 401 || ev.status === 403 ? 'OpenAlex refused the request; its free allowance without a key is small. Add a free OpenAlex key in Export and settings.' : 'OpenAlex does not know this paper.'); return; }
+      if (!work) { fallback(ev.status === 429 || ev.status === 401 || ev.status === 403 ? trouble(oaWhy(ev)) : 'OpenAlex does not know this paper.'); return; }
       var wid = String(work.id || '').replace(/^.*\//, '');
       if (which === 'citations') {
         oaList('cites:' + wid, 'publication_date:desc', function (list, status) {
@@ -566,9 +748,12 @@
    * Addresses that may serve this article's PDF, in the order they are tried:
    * the publisher's own free copy, then PubMed Central, then preprint servers, then other repositories.
    * The downloader checks each answer really is a PDF, so a paywalled link just falls through. cb(urls)
+   *
+   * The services (Unpaywall, Crossref, Europe PMC, bioRxiv) are asked at the same time, not one after the other: what
+   * they say is then read in the same fixed order, so the list comes out the same and sooner.
    */
   function findPdf(ref, cb) {
-    var buckets = [[], [], [], []], seen = {}, steps = [];
+    var buckets = [[], [], [], []], seen = {};
     function add(u, kind) {
       if (!u || !/^https?:\/\//i.test(u) || seen[u]) return;
       seen[u] = true;
@@ -586,66 +771,85 @@
     if (ref.doi && !ax && !/^10\.1101\//.test(ref.doi)) dois.push(ref.doi);
 
     var email = S.getMeta('unpaywall_email', '');
-    function publisherSteps(doi) {
-      if (email) {
-        steps.push(function (next) {
-          L.get('https://api.unpaywall.org/v2/' + encodeURIComponent(doi) + '?email=' + encodeURIComponent(email), 'application/json', function (ev) {
-            try {
-              var d = JSON.parse(ev.body);
-              (d.oa_locations || []).forEach(function (l) {
-                if (!l.url_for_pdf) return;
-                add(l.url_for_pdf, l.host_type === 'publisher' ? 0 : (kindOf(l.url_for_pdf) || 3));
-              });
-            } catch (e) { /* no luck */ }
-            next();
-          });
-        });
-      }
-      steps.push(function (next) {
-        L.get('https://api.crossref.org/works/' + encodeURIComponent(doi).replace(/%2F/gi, '/'), 'application/json', function (ev) {
+    // each lookup answers done(found, more): found = [[url, kind], ...]; more = lookups to make after this round
+    function unpaywall(doi) {
+      return function (done) {
+        L.get('https://api.unpaywall.org/v2/' + encodeURIComponent(doi) + '?email=' + encodeURIComponent(email), 'application/json', function (ev) {
+          var found = [];
           try {
-            (JSON.parse(ev.body).message.link || []).forEach(function (l) {
-              if (l['content-type'] === 'application/pdf' && l['intended-application'] !== 'text-mining') add(l.URL, 0);
+            (JSON.parse(ev.body).oa_locations || []).forEach(function (l) {
+              if (l.url_for_pdf) found.push([l.url_for_pdf, l.host_type === 'publisher' ? 0 : (kindOf(l.url_for_pdf) || 3)]);
             });
           } catch (e) { /* no luck */ }
-          next();
+          done(found);
         });
-      });
+      };
     }
-    dois.forEach(publisherSteps);
-    if (!ref.pmcid && (ref.doi || ref.pmid)) {
-      steps.push(function (next) {
-        var q = ref.doi ? 'DOI:"' + ref.doi + '"' : 'EXT_ID:' + ref.pmid + ' AND SRC:MED';
-        L.get(EPMC + encodeURIComponent(q), 'application/json', function (ev) {
+    function crossref(doi) {
+      return function (done) {
+        L.get('https://api.crossref.org/works/' + encodeURIComponent(doi).replace(/%2F/gi, '/'), 'application/json', function (ev) {
+          var found = [];
           try {
-            var hit = JSON.parse(ev.body).resultList.result[0];
-            if (hit) epmcToRef(hit)._pdf.forEach(function (u) { add(u); });
+            (JSON.parse(ev.body).message.link || []).forEach(function (l) {
+              if (l['content-type'] === 'application/pdf' && l['intended-application'] !== 'text-mining') found.push([l.URL, 0]);
+            });
           } catch (e) { /* no luck */ }
-          next();
+          done(found);
+        });
+      };
+    }
+    function publisher(doi) { return email ? [unpaywall(doi), crossref(doi)] : [crossref(doi)]; }
+    function epmc(done) {
+      var q = ref.doi ? 'DOI:"' + ref.doi + '"' : 'EXT_ID:' + ref.pmid + ' AND SRC:MED';
+      L.get(EPMC + encodeURIComponent(q), 'application/json', function (ev) {
+        var found = [];
+        try {
+          var hit = JSON.parse(ev.body).resultList.result[0];
+          if (hit) epmcToRef(hit)._pdf.forEach(function (u) { found.push([u, undefined]); });
+        } catch (e) { /* no luck */ }
+        done(found);
+      });
+    }
+    function biorxiv(done) {
+      var server = /medrxiv/i.test(ref.journal + ref.publisher) ? 'medrxiv' : 'biorxiv';
+      L.get('https://api.biorxiv.org/details/' + server + '/' + ref.doi, 'application/json', function (ev) {
+        var found = [], more = [];
+        try {
+          var col = JSON.parse(ev.body).collection || [];
+          var last = col[col.length - 1];
+          // the journal version it became: its publisher's free copy is looked for next
+          if (last && last.published && last.published !== 'NA') more = publisher(U.cleanDoi(last.published));
+          if (last) found.push(['https://www.' + (last.server || server).toLowerCase() + '.org/content/' + ref.doi + 'v' + last.version + '.full.pdf', 2]);
+        } catch (e) { /* no luck */ }
+        done(found, more);
+      });
+    }
+    var jobs = [];
+    dois.forEach(function (d) { jobs = jobs.concat(publisher(d)); });
+    if (!ref.pmcid && (ref.doi || ref.pmid)) jobs.push(epmc);
+    if (/^10\.1101\//.test(ref.doi || '')) jobs.push(biorxiv);
+
+    /** A round of lookups, all asked at once; their answers taken in the order the lookups were listed. */
+    function round(list, then) {
+      if (!list.length) { then(); return; }
+      var left = list.length, answers = [], next = [];
+      list.forEach(function (job, i) {
+        var answered = false;
+        job(function (found, more) {
+          if (answered) return;
+          answered = true;
+          answers[i] = found || [];
+          if (more && more.length) next = next.concat(more);
+          if (--left) return;
+          answers.forEach(function (a) { a.forEach(function (x) { add(x[0], x[1]); }); });
+          round(next, then);
         });
       });
     }
-    if (/^10\.1101\//.test(ref.doi || '')) {
-      steps.push(function (next) {
-        var server = /medrxiv/i.test(ref.journal + ref.publisher) ? 'medrxiv' : 'biorxiv';
-        L.get('https://api.biorxiv.org/details/' + server + '/' + ref.doi, 'application/json', function (ev) {
-          try {
-            var col = JSON.parse(ev.body).collection || [];
-            var last = col[col.length - 1];
-            if (last && last.published && last.published !== 'NA') publisherSteps(U.cleanDoi(last.published));
-            if (last) add('https://www.' + (last.server || server).toLowerCase() + '.org/content/' + ref.doi + 'v' + last.version + '.full.pdf', 2);
-          } catch (e) { /* no luck */ }
-          next();
-        });
-      });
-    }
-    var i = 0;
-    (function next() {
-      if (i < steps.length) { steps[i++](next); return; }
-      cb(buckets[0].concat(buckets[1], buckets[2], buckets[3]).slice(0, 10));
-    })();
+    round(jobs, function () { cb(buckets[0].concat(buckets[1], buckets[2], buckets[3]).slice(0, 10)); });
   }
 
-  TESS.online = { citations: citations, oaToRef: oaToRef, authorFollow: authorFollow, coauthorWorks: coauthorWorks, searchFollow: searchFollow, journalFollow: journalFollow, findJournals: findJournals, researchFields: researchFields, fieldJournals: fieldJournals, feedRef: feedRef, search: search,
+  TESS.online = { oaUrl: oaUrl, OA_FIELDS: OA_FIELDS, parseOnline: parseOnline, oneId: oneId, forget: forget, trouble: trouble, hasKey: hasKey,
+    citations: citations, oaToRef: oaToRef, authorFollow: authorFollow, coauthorWorks: coauthorWorks, searchFollow: searchFollow, journalFollow: journalFollow, findJournals: findJournals, researchFields: researchFields, fieldJournals: fieldJournals, feedRef: feedRef, search: search,
     resolveAuthor: resolveAuthor, sameKey: sameKey, authorWorks: authorWorks, findAuthors: findAuthors, keywordQuery: keywordQuery, sameAuthor: sameAuthor, authorKey: authorKey, findPdf: findPdf, kindOf: kindOf, epmcToRef: epmcToRef, arxivEntries: arxivEntries };
 })(typeof window !== 'undefined' ? window : global);

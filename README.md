@@ -20,7 +20,7 @@ Needs Android 7.0 or newer.
   links, selected text, files and PDFs.
 - **Looks up** a DOI or PubMed ID online (doi.org, Crossref, NCBI). A shared PubMed, journal, bioRxiv or arXiv
   link is resolved the same way.
-- **Online search**: after searching your library, *Search online* looks the words up in OpenAlex (which covers PubMed, Crossref, arXiv and more), with Europe PMC as a fallback. A free OpenAlex key (AI services) raises the daily allowance tenfold.
+- **Online search** (the Search logic tab): the words are looked up in OpenAlex (which covers PubMed, Crossref, arXiv and more), with Europe PMC and Semantic Scholar as fallbacks; 25 papers at a time, *Show more* for the next. `"exact phrase"`, `-word`, `year:2019-2023`, `title:word` and `author:name` narrow it; a DOI, a PubMed ID, a PMC ID, an arXiv number or a link to a paper, typed on its own, finds that paper. The last searches are kept under the box. A free OpenAlex key (*Export and settings*, Lookups) raises the daily allowance tenfold.
 - **Author search**: searching online for a name lists the people with that name (OpenAlex); open a person to see their papers and Read or Follow them.
 - **Author pages**: on a reference, each author is a link to that exact person's OpenAlex profile (identified through the paper, so namesakes are excluded), with their papers newest first and boxes to tick the ones to add.
 - **PDF download**: *Find PDF online* fetches a free, legal copy, trying the publisher's own free PDF first (Unpaywall with your email, then Crossref's publisher links), then PubMed Central, then preprint servers. Downloaded PDFs are attached and a copy goes to `Download/Tesseract`, or a folder you choose once in Library tools.
@@ -30,13 +30,13 @@ Needs Android 7.0 or newer.
   targets, first-page text) and matched to a reference you have, or looked up after you confirm the match.
   PDFs open in the PDF app you already use.
 - **Search** across title, authors, journal, year, abstract, the publisher's keywords, your keywords and notes, ignoring case and accents.
-  `"exact phrase"`, `-exclude`, `year:2019-2023`, `title:word`, `keyword:name` (`tag:` still works).
+  `"exact phrase"`, `-exclude`, `year:2019-2023`, `title:word`, `keyword:name` (`tag:` still works). A word is found in its other spelling too (*tumour* finds *tumor*, *ageing* finds *aging*), and a Greek letter by its name (*alpha* finds *α*).
 - **Duplicates** are recognised by DOI, PubMed ID, or title with year and first author. Importing a paper you
   already have fills in what was missing and never creates a second copy.
 - **New papers**: follow an author or an online search, optionally only for papers mentioning any of a set of keywords. Tesseract checks OpenAlex twice a day, notifies you, and lists new papers in the *Public library*.
 - **Warnings**: retractions, corrections and expressions of concern from Crossref (which includes the Retraction Watch database) and OpenAlex; a retracted paper's title is bright red with a note. The journal version of a preprint, with one tap to switch to it.
 - **Full records**: opening a paper gathers its record from OpenAlex, Crossref, PubMed and Semantic Scholar, merged by DOI: the abstract (also for papers shared or sent to you, which travel without one), the authors' ORCIDs, notices, and the other version of a preprint; a preprint and its journal version show as one box with both PDFs and the publisher's page.
-- **Citations**: *References* and *Cited by* on each reference (OpenAlex; Europe PMC as fallback), with boxes to tick papers to add. A free OpenAlex key can be set in AI services.
+- **Citations**: *References* and *Cited by* on each reference (OpenAlex; Europe PMC as fallback), with boxes to tick papers to add. A free OpenAlex key can be set in *Export and settings*.
 - **Scanning**: photograph a poster, slide or printed reference, or share a screenshot; the text is read on the phone (ML Kit) and the paper is looked up.
 - **AI** (optional, your own keys; online only): Anthropic Claude (Opus 5.5 by default, or Sonnet 5.5, Haiku 5.5, Fable 5.2 or any model your key offers; a paid key from the Claude Console), Google Gemini, Groq, OpenRouter, Mistral, Cerebras, GitHub Models (free keys) or any OpenAI-compatible service. Each time you start an AI job (keywords for a paper, Organise, a summary) a sheet asks which services and which model each; ask one, or several at once, and a reviser you choose merges their answers into the final one. Keywords made on their own when a paper is added use the last choice. Used for keyword suggestions, Organise keywords and *Summarize*, which is saved to the note only if you tap *Save to note*. The request for keywords can be edited (by default 10 per paper, at least 5 new, covering the disease and the methods, in British English). Only Gemini reads the PDF itself; the others get its first pages' text or the abstract.
 - **Tour**: offered on the first start (with a box to not ask again), a green arrow and a card through the four tabs,
@@ -58,7 +58,7 @@ Needs Android 7.0 or newer.
 - **Open reading logic**: a switch on your profile shares your reading logic (the authors and journals you read with their keyword groups, your keywords and Concepts) openly: others see it on your profile and save what they want of it. It is brought up to date when you open your profile. In a conversation, the menu sends it to that person.
 - **Reading logic**: keyword groups per author or journal and global ones for all authors and all journals; within a group every element must match, between groups any one. Matching is by whole words, in every British and American spelling. A *Concept* (Search logic: *Keywords and Concepts*) is a named set of keywords used as `@name`. Notifications per author or journal. *Send my reading logic and keywords to a follower* (Search menu) sends it as a message, with a *Keywords and concepts* tick at the bottom for your keywords and Concepts.
 - Tabs, in order: Personal library, Public library, Search (papers, authors, journals and the Search logic), My network.
-- **Adding papers**: *Add papers* in the menu, or the **+** on the Personal library: a file (BibTeX, RIS, EndNote, .nbib, PDF), a citation pasted, a DOI or link, a folder of PDFs, or a backup. The OpenAlex key and the theme are in *Export and settings*.
+- **Adding papers**: *Add papers* in the menu, or the **+** on the Personal library: a file (BibTeX, RIS, EndNote, .nbib, PDF), a citation pasted, a DOI or link, a folder of PDFs, or a backup. The OpenAlex key, your email for Unpaywall and the theme are in *Export and settings*.
 - **Author search**: search published authors (OpenAlex), optionally only those with papers on given topics. An author's page shows their profile first, with **Read** and **Follow**, then their papers. **Read** is private: their new papers (all, or only as senior or corresponding author) come to the Public library, and nobody is told. On the optional network, verified researchers can also **Follow** each other: the followed author is told and can follow back, and followers get the papers that author shares (one tap, no text). Any two authors who have both switched messages on can exchange private messages of up to 500 characters (off when joining; following not needed). Profiles show the verified email domain, ORCID, Google Scholar and a cropped photo (or a tesseract with a quill).
 - **Reading network** (three-stripe menu): from the papers in your library, a graph of the authors you read (ringed) and the co-authors you do not read yet, pruned to each one's strongest links, each coloured by degree centrality (how many people they wrote with: five steps of one blue), each link coloured by the papers the two wrote together (five steps of one orange) and with groups who write together (modularity) each laid round a circle of its own, the circles apart; the graph's networks (linked authors; those linked to nobody are left out) are chosen above it, largest first, and *Deep scan this network* scans only that network's authors; two fingers zoom and move it, dots and labels keeping their size; each author is labelled with their surname, no dot or label overlapping another, and a tap shows their full name and affiliation (OpenAlex) with a way to their page; *Deep scan* (10 to 50 authors, the last 5, 10 or 20 years) takes the authors you read and the most connected authors in your library, fetches all their papers of those years from OpenAlex with every co-author (people told apart by their OpenAlex id, affiliations included) and draws the graph and the authors to read from those papers instead, with a switch back to your library; a list of authors to read, ranked by the papers they wrote with the authors you read (shared fairly in large teams; consortia of more than 30 make no links), each opening their page with **Read**; keywords your papers carry (or title phrases) that are not among yours; and papers that mention one of your keywords without having it, added in one tap with Undo. Worked out on the phone; affiliations are not in the records, so institutes are not shown.
 - **Keywords, notes** and sorting. *Define keywords and Concepts* (in Search logic, above the subtabs): rename, merge, delete, British or American spelling, Concepts, and AI proposals as coloured chips (on by default; hold or double-click one to change it).
@@ -313,12 +313,10 @@ Done before:
 
 Found in the review and not fixed yet (small, or a choice for the owner):
 
-- [ ] **Search, one failure, two messages**: when OpenAlex cannot be reached, Search shows *OpenAlex could not be
-      reached.* at the top and *The search services could not be reached. Check the internet connection.* under Papers
-      (`online.js`, `views.js`, near *search services could not be reached*). One message would do.
-- [ ] **Acronyms typed in lower case**: keywords start with a capital, so `dna, mri` becomes `Dna, Mri` (`U.capital` in
-      `js/util.js` keeps mixed case such as mRNA, but not an acronym typed all in lower case). A short list of known
-      acronyms (DNA, RNA, MRI, PET, GWAS, fMRI ...) would keep them as they should be.
+- [x] **Search, one failure, two messages** (done 13 December 2026): said once, under Papers, with *Try again*.
+- [x] **Acronyms typed in lower case** (done 13 December 2026): `dna, brain mri` becomes `DNA, Brain MRI` (the list is
+      `ACRONYMS` in `js/util.js`; a word that is also an acronym, such as PET, only when typed all in lower case).
+      Keywords already kept as `Dna` or `Mri` are corrected once, at the next start.
 - [ ] **Folded boxes in the Personal library**: each row reads *First author et al. (year) Journal*, so papers by the
       same author in the same year and journal look alike until the box is opened. A few words of the title would tell
       them apart.
@@ -348,6 +346,47 @@ open your whole library); Search logic in three subtabs (Keywords and Concepts, 
 capped at 180 px on tablets and desktops; one type scale (`--fs-xs` 12 to `--fs-xxl` 24 px, nothing under 12 px);
 `views.js` kept in parts (`app/src/main/views`, joined by `tools/build_views.py`) and 152 CSS rules no screen used
 removed; incremental backups; authors "wrote this", journals "published this".
+
+### Review of 13 December 2026: search, lookups, settings, screens
+
+Done:
+
+- **Lookups (OpenAlex)**: every request carries your key and email (three kinds went without: quoted-phrase
+  lookups of shared text, titles of PDFs in a folder, and full records). HTTP 429 is read for what it says: the
+  reason `daily_budget` is the day's allowance used up (said once, with the key offered; the Public library then
+  waits until it renews at midnight UTC, where it used to stop every follow for an hour after any 429); any other
+  429 is "too fast" and is asked again after 1.2 s and 2.6 s, as are 502 to 504. Follows whose keyword logic makes a
+  search with more than five AND / OR are sent one at a time (OpenAlex takes one a second without a key, two with
+  one). Saving a key clears the wait and what was remembered of earlier searches. What a search found is remembered
+  for ten minutes, so going back to it costs nothing. *Find PDF* asks Unpaywall, Crossref, Europe PMC and bioRxiv at
+  the same time instead of one after another.
+- **Search logic**: what is typed is translated for each service (OpenAlex reads a minus as a word: `-word` goes as
+  `NOT`, years as a filter, `title:` and `author:` as filters); an identifier names one paper; no author or journal
+  lookups for a query that is plainly for papers; 25 papers and *Show more*; the last eight searches; the add
+  button hidden while results show. The local list that the tab no longer showed was removed (`02-search.js`).
+- **Library search**: the other spelling of a word and Greek letters by name (see *Search* above).
+- **A link to a journal page shared to the app**: the DOI the page names is read on Android too. The app could
+  fetch only its lookup services, so this step always failed there and the page's title was searched instead; a new
+  bridge call, `pageGet`, fetches any public https page (never an address on the phone or its local network, also
+  after a redirect) and reads only its first megabyte. PMC IDs (`PMC1234567`) are read where there is no DOI.
+- **Settings**: your email for Unpaywall could not be set in current builds or on the web (its screen was reachable
+  only in shells without a save folder); it is a row under Lookups now. Rows in groups, with an arrow on those that
+  open a screen.
+- **Screens**: the search screen on one grid (badges and years hang before one column of names and titles), the
+  hint as a list of what the box takes, the empty library's three ways back in one width, a gap between the import
+  box and its button, tick boxes and drop-down lists in the app's theme and not the phone's (`color-scheme`).
+
+Found and not changed:
+
+- [ ] **Names with particles**: `M.normalizeName` reads *Bart De Strooper* as family name *Strooper*, given names
+      *Bart De* (a capital *De*), so the list shows *Strooper BD*. Changing it changes the keys duplicates are
+      found by, so it needs a pass over existing libraries.
+- [ ] **Colours with one meaning, several values**: "done" and "added" are six greens (`#34c759`, `#3fa45b`,
+      `#3ddc6f`, `#3ddc84`, `#39e27a`, `#3fae6a`); a test reads one of them. `--ok` is defined for new work.
+- [ ] **Java**: `Feed.java` and `Bridge.pageGet` are checked by the *Build APK* run only (no Android SDK where the
+      review ran); the pure parts (`budgetGone`, `operators`, `allowanceRenews`) were run on their own.
+- [ ] **The browser reads a shared page only where the site allows it**, so on the web a link without a DOI in
+      it still falls back to its title.
 
 ### Free email services
 
@@ -443,6 +482,7 @@ node web-tests/shared-library.test.js    # switches, shared libraries, reading l
 node web-tests/profile-feed.test.js      # profile and Public library (Playwright)
 node web-tests/people.test.js            # the People screens (Playwright)
 node web-tests/endorse.test.js           # the coauthor approval page (Playwright)
+node web-tests/search-online.test.js     # Search logic online: operators, paging, identifiers, HTTP 429 (Playwright)
 ```
 
 The UI tests replace the Java layer with `web-tests/mock-bridge.js`, which implements the same contract.
@@ -588,7 +628,7 @@ Hidden for now (December 2026): notifications that only confirm what happened, e
 
 - [ ] Search: A paper comes through if it has every word of any one line. A Concept stands for any of its keywords. (`02-search.js:472`)
 - [ ] Search: Only papers whose title or abstract mentions at least one of these words will come through. Leave empty to get everything. (`02-search.js:528`)
-- [ ] Adding papers: Sent only to Unpaywall, with the DOI being looked up. (`03-adding.js:448`)
+- [ ] Adding papers: Sent to Unpaywall and OpenAlex with your lookups, and nowhere else. (`03-adding.js`)
 - [ ] Tools and reading network: Tap an author for their full name and affiliation (`05-tools-reading-network.js:126`)
 - [ ] Tools and reading network: Every paper that mentions one of your keywords has it. (`05-tools-reading-network.js:149`)
 - [ ] Tools and reading network: They mention the keyword in the title, abstract or keywords, but do not have it. (`05-tools-reading-network.js:150`)

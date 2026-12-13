@@ -56,7 +56,7 @@ final class Feed {
     private static final Pattern ARXIV_DATE = Pattern.compile("<published>\\s*(\\d{4}-\\d{2}-\\d{2})");
     private static final Pattern ARXIV_TITLE = Pattern.compile("<title>([\\s\\S]*?)</title>");
 
-    /** Set when OpenAlex refused a request because the day's allowance is used up (HTTP 429). */
+    /** Set when OpenAlex refused a request because the day's allowance is used up (HTTP 429, also after asking again). */
     static volatile boolean quota = false;
 
     private Feed() { }
@@ -189,10 +189,13 @@ final class Feed {
         ensure(db);
         long now = System.currentTimeMillis();
         int added = 0;
-        // OpenAlex said "too many" not long ago: not asked again until the hour is over (each start would ask again)
+        // OpenAlex said the day's allowance is used up: not asked again until it renews (each start would ask again)
         long waitUntil = 0;
         try { waitUntil = Long.parseLong(meta(db, "openalex_wait_until")); } catch (NumberFormatException e) { waitUntil = 0; }
         quota = now < waitUntil;
+        // OpenAlex kept answering "too fast", also when asked again: left alone for the rest of this check
+        boolean busy = false;
+        int tooFast = 0;
         String oaKey = meta(db, "openalex_key");
         Settings set = new Settings(db);
         synchronized (notes) { notes.clear(); }
@@ -209,12 +212,19 @@ final class Feed {
                 Plan plan = set.plan(id, c.getString(4), c.getString(5));
                 noteLabel = c.getString(7);
                 try {
-                    if (!c.getString(4).isEmpty() && !plan.skip && !quota) added += openalex(db, id, c.getString(4), plan, first, checked, now, agent, oaKey, "");
+                    if (!c.getString(4).isEmpty() && !plan.skip && !quota) {
+                        if (busy) ok = false;   // asked at the next check
+                        else added += openalex(db, id, c.getString(4), plan, first, checked, now, agent, oaKey, "");
+                    }
                 } catch (Exception e) {
-                    if (String.valueOf(e.getMessage()).contains("429")) {
+                    String said = String.valueOf(e.getMessage());
+                    if (said.contains("429 budget")) {
+                        // the day's allowance is used up: it renews at midnight UTC, and nothing is asked before then
                         quota = true;
-                        try { db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)", new Object[] { "openalex_wait_until", String.valueOf(now + 3600L * 1000) }); }
+                        try { db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)", new Object[] { "openalex_wait_until", String.valueOf(allowanceRenews(now)) }); }
                         catch (Exception ignored) { /* kept for this run only */ }
+                    } else if (said.contains("429") && ++tooFast >= 2) {
+                        busy = true;
                     }
                     ok = false;
                 }
@@ -240,6 +250,12 @@ final class Feed {
         return added;
     }
 
+    /** When OpenAlex's daily allowance renews: midnight UTC after now (and a minute, to be sure of it). */
+    static long allowanceRenews(long now) {
+        long day = 24L * 3600 * 1000;
+        return (now / day + 1) * day + 60L * 1000;
+    }
+
     static final String JOURNAL = "filter=primary_location.source.id:";
     static final String AUTHOR = "filter=author.id:";
 
@@ -252,10 +268,11 @@ final class Feed {
         ensure(db);
         long now = System.currentTimeMillis();
         int added = 0;
-        // OpenAlex said "too many" not long ago: not asked again until the hour is over (each start would ask again)
+        // OpenAlex said the day's allowance is used up: not asked again until it renews (each scroll would ask again)
         long waitUntil = 0;
         try { waitUntil = Long.parseLong(meta(db, "openalex_wait_until")); } catch (NumberFormatException e) { waitUntil = 0; }
         quota = now < waitUntil;
+        if (quota) return 0;
         String oaKey = meta(db, "openalex_key");
         Settings set = new Settings(db);
         Cursor c = db.rawQuery("SELECT f.id, f.q_openalex, f.keywords, (SELECT MIN(pubdate) FROM feed WHERE follow_id = f.id AND pubdate <> '') "
@@ -270,8 +287,15 @@ final class Feed {
                 try {
                     added += openalex(db, c.getLong(0), c.getString(1), plan, true, 0, now, agent, oaKey, oldest.substring(0, 10));
                 } catch (Exception e) {
-                    // the next scroll tries again
-                    if (String.valueOf(e.getMessage()).contains("429")) { quota = true; break; }
+                    // the next scroll tries again; the day's allowance used up: not before it renews
+                    String said = String.valueOf(e.getMessage());
+                    if (said.contains("429 budget")) {
+                        quota = true;
+                        try { db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)", new Object[] { "openalex_wait_until", String.valueOf(allowanceRenews(now)) }); }
+                        catch (Exception ignored) { /* kept for this run only */ }
+                        break;
+                    }
+                    if (said.contains("429")) break;   // still "too fast" after asking again: enough for this scroll
                 }
             }
         } finally {
@@ -291,24 +315,100 @@ final class Feed {
         }
     }
 
-    private static String get(String url, String accept, String agent) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        InputStream in = null;
+    /** How long to wait before asking again, the second and the third time. */
+    private static final long[] RETRY_AFTER = { 1200, 2600 };
+
+    /**
+     * OpenAlex's own word that the day's allowance is used up (HTTP 429 with the reason daily_budget, or the error
+     * not_enough_credits), not "too fast" (as js/lookup.js budgetGone).
+     */
+    static boolean budgetGone(String body) {
+        if (body == null || body.isEmpty()) return false;
         try {
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(30000);
-            c.setRequestProperty("User-Agent", agent);
-            c.setRequestProperty("Accept", accept);
-            if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
-            in = c.getInputStream();
-            byte[] data = Ingest.readAll(in, 8 * 1024 * 1024);
-            if (data == null) throw new Exception("too large");
-            return new String(data, StandardCharsets.UTF_8);
-        } finally {
-            Ingest.close(in);
-            c.disconnect();
+            JSONObject o = new JSONObject(body);
+            String reason = o.optString("reason", "");
+            if (reason.isEmpty()) reason = o.optString("error", "");
+            if (!reason.isEmpty()) {
+                String r = reason.toLowerCase(Locale.ROOT);
+                return r.contains("budget") || r.contains("credit");
+            }
+        } catch (Exception e) {
+            // not JSON: read as text
+        }
+        String t = body.toLowerCase(Locale.ROOT);
+        return t.contains("daily_budget") || t.contains("daily budget") || t.contains("not_enough_credits");
+    }
+
+    /**
+     * A service that answers "too fast" (HTTP 429: OpenAlex counts requests per second, and a refused one costs nothing)
+     * or has a short hiccup (502 to 504) is asked again a moment later, twice at most. The day's allowance used up is
+     * not asked again: that fails at once, as "HTTP 429 budget".
+     */
+    private static String get(String url, String accept, String agent) throws Exception {
+        for (int attempt = 0; ; attempt++) {
+            long pause = attempt < RETRY_AFTER.length ? RETRY_AFTER[attempt] : -1;   // -1: asked often enough
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            InputStream in = null;
+            try {
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setRequestProperty("User-Agent", agent);
+                c.setRequestProperty("Accept", accept);
+                int code = c.getResponseCode();
+                if (code == 200) {
+                    in = c.getInputStream();
+                    byte[] data = Ingest.readAll(in, 8 * 1024 * 1024);
+                    if (data == null) throw new Exception("too large");
+                    return new String(data, StandardCharsets.UTF_8);
+                }
+                boolean again = code == 502 || code == 503 || code == 504;
+                if (code == 429) {
+                    String body = "";
+                    in = c.getErrorStream();
+                    if (in != null) {
+                        byte[] said = Ingest.readAll(in, 64 * 1024);
+                        if (said != null) body = new String(said, StandardCharsets.UTF_8);
+                    }
+                    if (budgetGone(body)) throw new Exception("HTTP 429 budget");
+                    // "too fast": the service says how long to wait (a second, as a rule); a long wait is left to the next check
+                    long say = seconds(c.getHeaderField("Retry-After"));
+                    again = say <= 5;
+                    if (say > 0 && pause >= 0) pause = Math.max(pause, say * 1000 + 100);
+                }
+                if (!again || pause < 0) throw new Exception("HTTP " + code);
+            } finally {
+                Ingest.close(in);
+                c.disconnect();
+            }
+            Thread.sleep(pause);
         }
     }
+
+    /** A number of seconds as a header gives it; 0 when it gives none. */
+    private static long seconds(String header) {
+        if (header == null) return 0;
+        try {
+            return Math.max(0, Long.parseLong(header.trim()));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** How many AND, OR and NOT a search has: OpenAlex takes searches with more than five more slowly. */
+    static int operators(String search) {
+        int n = 0;
+        for (String op : new String[] { " AND ", " OR ", " NOT " }) {
+            int i = search.indexOf(op);
+            while (i >= 0) {
+                n++;
+                i = search.indexOf(op, i + op.length() - 1);
+            }
+        }
+        return n;
+    }
+
+    /** When the last search with many operators was sent. */
+    private static long lastHeavy = 0;
 
     private static boolean dismissed(SQLiteDatabase db, String key) {
         Cursor c = db.rawQuery("SELECT 1 FROM dismissed WHERE key = ? LIMIT 1", new String[] { key });
@@ -452,7 +552,21 @@ final class Feed {
         // your email (as set for Unpaywall): OpenAlex's polite pool, faster and more reliable
         String mail = meta(db, "unpaywall_email");
         if (mail.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) url += "&mailto=" + URLEncoder.encode(mail, "UTF-8");
-        JSONArray list = new JSONObject(get(url, "application/json", agent)).getJSONArray("results");
+        // a search with more than five AND / OR: OpenAlex takes one of those a second without a key, two with one, and
+        // refuses one sent sooner. Each waits its turn here instead (the check runs in the background), counted from
+        // the last one's answer, so one that was asked again is not followed too soon
+        boolean heavy = !search.isEmpty() && operators(search) > 5;
+        if (heavy) {
+            long wait = lastHeavy + (key.isEmpty() ? 1100 : 550) - System.currentTimeMillis();
+            if (wait > 0) Thread.sleep(Math.min(wait, 1100));
+        }
+        String answer;
+        try {
+            answer = get(url, "application/json", agent);
+        } finally {
+            if (heavy) lastHeavy = System.currentTimeMillis();
+        }
+        JSONArray list = new JSONObject(answer).getJSONArray("results");
         int added = 0;
         // all 100 in one transaction: one write to storage instead of one per paper
         db.beginTransaction();

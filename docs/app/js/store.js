@@ -128,7 +128,8 @@
       setMeta('journals_not_all', '1');
     }
     // one star became three levels: a paper starred before is high priority
-    if (!getMeta('keyword_capitals', '')) capitalsOnce();
+    // (and once more for the known acronyms: Dna and Mri, as earlier versions capitalised them, are DNA and MRI)
+    if (!getMeta('keyword_capitals', '') || !getMeta('keyword_acronyms', '')) { capitalsOnce(); setMeta('keyword_acronyms', '1'); }
     if (!getMeta('priority_levels', '')) { exec('UPDATE refs SET starred = 3 WHERE starred = 1'); setMeta('priority_levels', '1'); }
     // preprint servers without their host's name: bioRxiv, not bioRxiv (Cold Spring Harbor Laboratory)
     if (!getMeta('preprint_names', '')) {
@@ -369,6 +370,43 @@
 
   var LIKE = " LIKE ? ESCAPE '\\'";
 
+  // Greek letters and their names stand for each other in a search: "alpha-synuclein" also finds "\u03b1-synuclein",
+  // "amyloid \u03b2" also "amyloid beta" (as the reading logic reads them)
+  var GREEK_NAME = { alpha: '\u03b1', beta: '\u03b2', gamma: '\u03b3', delta: '\u03b4', epsilon: '\u03b5', zeta: '\u03b6', theta: '\u03b8',
+    kappa: '\u03ba', lambda: '\u03bb', sigma: '\u03c3', omega: '\u03c9' };
+  var GREEK_LETTER = {};
+  Object.keys(GREEK_NAME).forEach(function (n) { GREEK_LETTER[GREEK_NAME[n]] = n; });
+
+  /**
+   * A search word (or phrase) in the other ways it is written: British and American spelling (tumour, tumor; ageing,
+   * aging) and a Greek letter for its name (alpha, \u03b1). The word as typed comes first.
+   */
+  function variants(text) {
+    var typed = U.fold(text), out = [typed];
+    function add(v) { v = U.fold(v); if (v && out.indexOf(v) < 0 && out.length < 5) out.push(v); }
+    // only known pairs of spellings (logic.js): "calling" is not "caling", nor "prize" "prise", which would find other words
+    var Lg = TESS.logic;
+    if (Lg && Lg.spellAs) { add(Lg.spellAs(typed, 'us')); add(Lg.spellAs(typed, 'uk')); }
+    var named = typed.replace(/(^|[^a-z])(alpha|beta|gamma|delta|epsilon|zeta|theta|kappa|lambda|sigma|omega)(?![a-z])/g, function (all, before, n) { return before + GREEK_NAME[n]; });
+    add(named);
+    add(typed.replace(/[\u03b1-\u03c9]/g, function (c) { return GREEK_LETTER[c] || c; }));
+    return out;
+  }
+  /**
+   * The column has the word as typed (anywhere, as before: "glia" finds "microglia"), or another way of writing it
+   * where a word starts (at the start, or after a space, a hyphen or a bracket): "ageing" finds "aging", not "imaging".
+   * -> { sql, args }
+   */
+  function likeAny(col, text, neg) {
+    var vs = variants(text), parts = [col + LIKE], args = [likeArg(vs[0])];
+    vs.slice(1).forEach(function (v) {
+      var rest = likeArg(v).slice(1);
+      ['% ', '%-', '%(', ''].forEach(function (lead) { parts.push(col + LIKE); args.push(lead + rest); });
+    });
+    if (parts.length === 1) return { sql: col + (neg ? ' NOT' : '') + LIKE, args: args };
+    return { sql: (neg ? 'NOT ' : '') + '(' + parts.join(' OR ') + ')', args: args };
+  }
+
   function buildWhere(opts) {
     var where = [], args = [], rank = [], rankArgs = [];
     parseQuery(opts.q).forEach(function (t) {
@@ -392,9 +430,11 @@
         return;
       }
       var col = t.field === 'title' ? 'sort_title' : 'search';
-      where.push(col + (t.neg ? ' NOT' : '') + LIKE);
-      args.push(likeArg(t.text));
-      if (!t.neg) { rank.push('sort_title' + LIKE); rankArgs.push(likeArg(t.text)); }
+      // the word in each way it is written (tumour and tumor, \u03b1 and alpha)
+      var hit = likeAny(col, t.text, t.neg);
+      where.push(hit.sql);
+      args = args.concat(hit.args);
+      if (!t.neg) { var inTitle = likeAny('sort_title', t.text, false); rank.push(inTitle.sql); rankArgs = rankArgs.concat(inTitle.args); }
     });
     if (opts.filter === 'pdf') where.push("pdf <> ''");
     else if (opts.filter === 'nopdf') where.push("pdf = ''");
@@ -970,6 +1010,10 @@
     setMeta('spare_tags', JSON.stringify(spareTags().map(U.capital)));
     var cs = concepts();
     if (cs.length) setMeta('concepts', JSON.stringify(cs.map(function (c) { return { name: U.capital(c.name), words: (c.words || []).map(U.capital) }; })));
+    // the main names of keywords with aliases too (the aliases themselves stay as typed)
+    var fams = aliasList(), renamed = false;
+    fams.forEach(function (f) { var n = U.capital(f.name); if (n !== f.name) { f.name = n; renamed = true; } });
+    if (renamed) { setMeta('keyword_aliases', JSON.stringify(fams)); aliasMemo = null; }
     setMeta('keyword_capitals', '1');
   }
 

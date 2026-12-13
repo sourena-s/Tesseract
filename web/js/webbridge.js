@@ -440,8 +440,38 @@
       if (state === 0 && note && !first && !countShown) notes.push(note);
       return countShown ? (state !== 2 && state !== 5 ? 1 : 0) : (state === 0 ? 1 : 0);
     }
-    var quota = false;   // OpenAlex refused: the day's allowance is used up
-    function getJson(url) { return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) { if (r.status === 429 && /openalex/.test(url)) quota = true; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+    var quota = false;   // OpenAlex said the day's allowance is used up (not "too fast": that is asked again)
+    var RETRY_AFTER = [1200, 2600];
+    function later(ms) { return new Promise(function (done) { setTimeout(done, ms); }); }
+    /** OpenAlex's own word that the allowance is used up: the reason daily_budget (as js/lookup.js budgetGone). */
+    function budgetGone(text) {
+      var said = '';
+      try { var o = JSON.parse(text); said = String(o.reason || o.error || ''); } catch (e) { said = ''; }
+      return said ? /budget|credit/i.test(said) : /daily[_ ]budget|not_enough_credits/i.test(String(text || ''));
+    }
+    /**
+     * A service that answers "too fast" (429: OpenAlex counts requests per second, and a refused one costs nothing) or
+     * has a short hiccup (502 to 504) is asked again a moment later, twice at most. The day's allowance used up is not.
+     */
+    function getJson(url, tries) {
+      var n = tries || 0;
+      function again(status) {
+        if (n >= RETRY_AFTER.length) throw new Error('HTTP ' + status);
+        return later(RETRY_AFTER[n]).then(function () { return getJson(url, n + 1); });
+      }
+      return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
+        if (r.ok) return r.json();
+        if (r.status === 502 || r.status === 503 || r.status === 504) return again(r.status);
+        if (r.status !== 429) throw new Error('HTTP ' + r.status);
+        return r.text().then(function (text) {
+          if (/openalex/.test(url) && budgetGone(text)) { quota = true; throw new Error('HTTP 429 budget'); }
+          return again(429);
+        });
+      });
+    }
+    /** How many AND, OR and NOT a search has: OpenAlex takes searches with more than five more slowly. */
+    function operators(search) { return (String(search).match(/ (AND|OR|NOT)(?= )/g) || []).length; }
+    var lastHeavy = 0;
     // the first time: the newest 100; later: everything since the last check; before: 100 older than that date
     function openalex(f, plan, first, now, before) {
       var query = f.q_openalex, senior = /;senior$/.test(query);
@@ -455,7 +485,17 @@
       var key = rows("SELECT v FROM meta WHERE k = 'openalex_key'").map(function (r) { return r.v; })[0] || '';
       var url = 'https://api.openalex.org/works?per-page=100&sort=publication_date:desc&select=' + OA_FIELDS + (filter ? '&filter=' + filter : '') + rest +
         (search ? '&search=' + encodeURIComponent(search) : '') + (key ? '&api_key=' + encodeURIComponent(key) : '');
-      return getJson(url).then(function (j) {
+      // your email (as set for Unpaywall): OpenAlex answers named callers more reliably
+      var mail = rows("SELECT v FROM meta WHERE k = 'unpaywall_email'").map(function (r) { return r.v; })[0] || '';
+      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) url += '&mailto=' + encodeURIComponent(mail);
+      // the allowance is used up: nothing more is asked in this check
+      if (quota) return Promise.reject(new Error('HTTP 429 budget'));
+      // a search with more than five AND / OR: OpenAlex takes one a second without a key, two with one. Each waits its turn
+      // (counted from the last one's answer, so one that was asked again is not followed too soon)
+      var heavy = !!search && operators(search) > 5, wait = heavy ? Math.max(0, lastHeavy + (key ? 550 : 1100) - Date.now()) : 0;
+      function answered(v) { if (heavy) lastHeavy = Date.now(); return v; }
+      return (wait ? later(wait) : Promise.resolve()).then(function () { return getJson(url); })
+        .then(answered, function (e) { answered(); throw e; }).then(function (j) {
         var added = 0;
         db.run('BEGIN');
         try {
@@ -687,6 +727,8 @@
 
       // ---- lookups and AI services
       httpGet: function (id, url, accept) { request(id, 'GET', url, accept, null, null, false); },
+      // a paper's own page: a browser reads it only where the site allows other pages to (most do not; the title is looked up then)
+      pageGet: function (id, url) { request(id, 'GET', url, 'text/html,application/xhtml+xml', null, null, false); },
       aiPost: function (id, url, key, body) { request(id, 'POST', url, 'application/json', key, body || '', true); },
       aiGet: function (id, url, key) { request(id, 'GET', url, 'application/json', key, null, true); },
       aiPostPdf: function () { return fail(new Error('missing')); },

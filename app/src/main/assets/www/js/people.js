@@ -530,7 +530,9 @@
    * Network members, journals and published authors for text (with papers about kw), into host. Journals and
    * authors get a Read button; members also Follow.
    */
-  function findOnline(text, kw, host) {
+  function findOnline(text, kw, host, who) {
+    // who: { authors, journals }: which of them to look for (words that cannot be a name or a journal ask nothing)
+    who = who || { authors: true, journals: true };
     var seq = ++found.seq;
     found.syncs = [];
     D.clear(host);
@@ -539,11 +541,12 @@
     var netSec = h('div', { role: 'list' });
     var jSec = h('div', { role: 'list' });
     var pubSec = h('div', { role: 'list' });
-    var status = h('div.online-status.is-small', h('div.spinner', { 'aria-hidden': 'true' }), h('span', 'Finding authors and journals\u2026'));
+    var status = h('div.online-status.is-small', h('div.spinner.spinner-small', { 'aria-hidden': 'true' }), h('span', 'Finding authors and journals\u2026'));
     host.appendChild(netSec); host.appendChild(jSec); host.appendChild(status); host.appendChild(pubSec);
-    var waiting = 2;
+    var waiting = (who.journals && !kw.length && O.findJournals ? 1 : 0) + (who.authors ? 1 : 0) + (onNet ? 1 : 0);
     function landed() { if (--waiting <= 0 && status.parentNode) status.parentNode.removeChild(status); }
-    if (!kw.length && O.findJournals) {
+    if (!waiting) landed();
+    if (who.journals && !kw.length && O.findJournals) {
       O.findJournals(text, ui.guard(function (err, list) {
         if (seq !== found.seq) return;
         landed();
@@ -558,9 +561,8 @@
             [readToggle(function () { return ui.journalFollowing(j); }, function () { ui.followSource(j); })]));
         });
       }));
-    } else landed();
+    }
     if (onNet) {
-      waiting++;
       C.rpc('search_members', { q: C.fold(text) }, ui.guard(function (err, list) {
         if (seq !== found.seq) return;
         landed();
@@ -579,15 +581,17 @@
         });
       }));
     }
-    O.findAuthors(text, kw, ui.guard(function (res) {
+    if (who.authors) O.findAuthors(text, kw, ui.guard(function (res) {
       if (seq !== found.seq) return;
       landed();
       if (!res.authors.length) {
-        if (kw.length || res.note) pubSec.appendChild(h('p.note-line', res.note || ('Nobody called \u201c' + text + '\u201d has papers mentioning ' + kw.join(' or ') + '.')));
+        // OpenAlex not answering is said once, with the papers (they come from another service then); here only that
+        // nobody with papers on these keywords was found
+        if (kw.length) pubSec.appendChild(h('p.note-line', res.note || ('Nobody called \u201c' + text + '\u201d has papers mentioning ' + kw.join(' or ') + '.')));
         return;
       }
       pubSec.appendChild(h('h2.section-title', 'Published authors'));
-      pubSec.appendChild(h('p.note-line.flush.online-note', plural(res.authors.length, 'person', 'people') + (kw.length ? ' with papers mentioning ' + kw.join(' or ') : '') + '. Read one to get their new papers, or open them to see their papers.'));
+      pubSec.appendChild(h('p.note-line.online-note', plural(res.authors.length, 'person', 'people') + (kw.length ? ' with papers mentioning ' + kw.join(' or ') : '') + '. Read one to get their new papers, or open them to see their papers.'));
       var shown = 0, more = null;
       function add(a) {
         var rb = ui.readButton(a, kw);

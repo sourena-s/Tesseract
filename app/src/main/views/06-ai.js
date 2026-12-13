@@ -444,7 +444,7 @@
   function handleOcr(ev) {
     if (!ev.ok) { D.toast(ev.message || 'No text could be read from that image.'); return; }
     var ids = P.findIdentifiers(ev.text);
-    if (ids.dois.length || ids.pmids.length) { lookupFlow(ids, ev.text); return; }
+    if (ids.dois.length || ids.pmids.length || ids.pmcids.length) { lookupFlow(ids, ev.text); return; }
     var area = h('textarea.input.is-serif', { rows: '4', 'aria-label': 'Text to search for' });
     area.value = titleGuess(ev.text);
     var entry = D.sheet({ title: 'Find this paper' }, h('div.sheet-pad',

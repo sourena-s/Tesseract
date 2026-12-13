@@ -188,10 +188,27 @@
   /**
    * A keyword or Concept starting with a capital letter: "microglia" -> "Microglia", "tau, sleep" -> "Tau, Sleep",
    * "@memory" -> "@Memory". A word with a capital after its first letter keeps its own (mRNA, miRNA, lncRNA, fMRI,
-   * iPSC, scRNA-seq), and so do a lower-case letter before a digit (p53, n-3) and p-tau; x-ray is X-ray.
+   * iPSC, scRNA-seq), and so do a lower-case letter before a digit (p53, n-3) and p-tau; x-ray is X-ray. Known
+   * acronyms get their own capitals wherever they stand in it: "dna, brain mri" -> "DNA, Brain MRI".
    */
+  // Acronyms as they are written, whichever capitals were typed: dna and Dna are DNA, fmri is fMRI, rna-seq is RNA-seq.
+  // Only names that are nothing else; a word that is also a gene of the mouse or a plain word (apoe, pet, ct) is changed
+  // only when typed all in small letters, so Apoe, Pet and Ct stay as written.
+  var ACRONYMS = {}, ACRONYMS_SMALL = {};
+  ('DNA RNA mRNA miRNA siRNA lncRNA tRNA rRNA cDNA mtDNA scRNA snRNA MRI fMRI DTI EEG MEG ECG EMG GWAS SNP SNPs QTL eQTL PCR qPCR CRISPR HIV COPD ADHD ' +
+    'ALS CSF CNS BBB iPSC iPSCs GABA NMDA AMPA ATP NIH FDA RCT RCTs ICU BMI PTSD OCD TMS fNIRS LTP UK USA').split(' ').forEach(function (a) { ACRONYMS[a.toLowerCase()] = a; });
+  'PET CT AI APOE BDNF ELISA SPECT'.split(' ').forEach(function (a) { ACRONYMS_SMALL[a.toLowerCase()] = a; });
+  function acronyms(text) {
+    return text.replace(/(^|[^A-Za-z0-9])([A-Za-z]{2,6})(?![A-Za-z0-9])/g, function (all, before, w) {
+      var low = w.toLowerCase();
+      if (ACRONYMS[low] && (w === low || w === low.charAt(0).toUpperCase() + low.slice(1))) return before + ACRONYMS[low];
+      if (ACRONYMS_SMALL[low] && w === low) return before + ACRONYMS_SMALL[low];
+      return all;
+    });
+  }
+
   function capital(text) {
-    return String(text === null || text === undefined ? '' : text).replace(/(^|,\s*|@)([a-z\u00e0-\u00f6\u00f8-\u00fe])([^\s,]*)/g, function (all, before, c, rest) {
+    return acronyms(String(text === null || text === undefined ? '' : text)).replace(/(^|,\s*|@)([a-z\u00e0-\u00f6\u00f8-\u00fe])([^\s,]*)/g, function (all, before, c, rest) {
       var word = /^[^\s-]*/.exec(rest)[0];
       if (/[A-Z]/.test(word) || /^-?[0-9]/.test(rest) || (c === 'p' && rest.charAt(0) === '-')) return all;
       return before + c.toUpperCase() + rest;
