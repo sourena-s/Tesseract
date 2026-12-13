@@ -63,15 +63,15 @@ async function quiet() {
   ok(/Undo/.test(await page.evaluate(() => document.getElementById('toasts').textContent)), 'a message with a button shows');
   ok(await page.evaluate(() => !document.querySelector('[title]')), 'no tooltips');
   ok(await page.evaluate(() => { const e = TESS.dom.h('button', { title: 'Edit' }); return !e.title && e.getAttribute('aria-label') === 'Edit'; }), 'a tooltip\u2019s words kept for screen readers');
-  // the grip, open, tapped twice: a line above it says how it works
+  // the toggle, tapped: folds and opens (no hint any more)
   await page.evaluate(() => TESS.store.importRefs([TESS.model.normalizeRef({ type: 'article', title: 'A', doi: '10.4444/a', tags: ['Sleep'] })]));
   await page.click('.tab[data-root=library]'); await page.waitForTimeout(300); await page.click('.tab[data-root=folders]'); await page.waitForTimeout(600);
   const grip = page.locator('.view-folders .fold-btn:visible').first();
   if ((await grip.getAttribute('aria-expanded')) !== 'true') { await grip.click(); await page.waitForTimeout(300); }
-  await grip.click(); await page.waitForTimeout(150);
-  ok(!(await page.$('.view-folders .fold-hint')), 'one tap: no hint');
-  await grip.click(); await page.waitForTimeout(150);
-  ok(/Drag up/.test((await page.textContent('.view-folders .fold-hint')) || ''), 'two taps: the hint above the grip');
+  await grip.click(); await page.waitForTimeout(300);
+  ok((await page.getAttribute('.view-folders .fold-btn', 'aria-expanded')) === 'false', 'one tap: folded');
+  await page.locator('.view-folders .fold-btn').first().click(); await page.waitForTimeout(300);
+  ok((await page.getAttribute('.view-folders .fold-btn', 'aria-expanded')) === 'true' && !(await page.$('.view-folders .fold-hint')), 'again: open, no hint');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
 }

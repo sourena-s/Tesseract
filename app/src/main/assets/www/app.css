@@ -2539,6 +2539,19 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .pcard.is-red-now .pcard-lowline, .pcard.is-red-now .pcard-doomline { display: block; margin-top: 6px; font-size: var(--fs-s); color: var(--danger); opacity: 1; }
 /* each chip page: All (every chip on), then None (every chip off), in place of the cross; neutral, the chips keep clear of it */
 .filter-head.kw-head.has-all, .filter-panel .filter-head.kw-head.has-all { right: 10px; }
-.filter-head.kw-head.has-all + .filter-body { padding-right: 52px; }
 .filter-all { padding: 2px 4px; border: 0; background: transparent; color: var(--text-2, var(--text)); opacity: .8; font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; }
 .filter-all:active { opacity: .5; }
+/* the chips use the whole width (small margins); the chips scroll behind All / None, which then moves to a free spot */
+.labels-top.filter-panel { padding-left: 4px; padding-right: 4px; }
+.kw-page, .kw-page.kw-page1, .filter-secs .kw-page { flex-basis: 100%; padding-left: 4px; padding-right: 4px; }
+.kw-page .filter-body { padding-left: 0; padding-right: 0; }
+.filter-head.kw-head.has-all + .filter-body { padding-right: 0; }
+.filter-head.kw-head.has-all { transition: top .15s ease; }
+.filter-head.kw-head.has-all .filter-all { background: var(--bg); border-radius: 6px; }
+.filter-head.kw-head.has-all.is-away { visibility: hidden; }
+/* the toggle of the chip window: small, on the middle of the thick line (a tap opens or folds) */
+.fold-handle.has-topics { border-bottom: 3px solid var(--line); padding-bottom: 12px; overflow: visible; }
+.fold-handle.has-topics .fold-btn { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); width: 44px; min-width: 0; height: 20px; padding: 0;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); z-index: 3; }
+.fold-handle.has-topics:not(.is-open) { padding-top: 6px; }
+.fold-grip { flex-direction: row; gap: 0; }
