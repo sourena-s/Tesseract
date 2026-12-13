@@ -3,9 +3,9 @@
  * papers have each, and the other Concepts a keyword is in) and their aliases as a tree joined by solid lines, the
  * levels named over it in a stair. An arrow before a branch folds it (remembered); a find box keeps what has the
  * letters typed. The toolbox on the left: the pencil (edit mode; a name held turns it on too, with that name chosen),
- * Add, Rename, Move and Delete for what is chosen, the levels and help. Moving: a bar over the screen, the places it
- * can go outlined green (its level) or red (another, asked first); every change can be undone from the message after
- * it; Back stops a move, then ends edit mode.
+ * Add, Rename, Move and Delete for what is chosen, the levels and help. Moving, at its own level only: a green Move
+ * here right under each place it can go; every change can be undone from the message after it; Back stops a move,
+ * then ends edit mode.
  * Run: node web-tests/tree.test.js   (needs Playwright)
  */
 'use strict';
@@ -119,51 +119,47 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|')) === 'MAPT|Strigiformes|Night birds|Owls' && !(await page.$(rbox)), 'merged: Owls and its aliases are aliases of Tau: ' + await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|')));
   await page.click('.toast-action'); await wait(400);
   ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|') + '/' + TESS.store.aliasesOf('Owls').join('|')) === 'MAPT/Strigiformes|Night birds', 'Undo: as before');
-  // ---- moving: the bar over the screen; the places outlined; nothing moves on the page
+  // ---- moving: at its own level only; a green Move here right under each place it can go
+  const moves = () => page.$$eval(T + '.tree-move-here', (n) => n.map((x) => { const l = x.closest('.tree-line'); let p = l.previousElementSibling; return x.textContent + '@' + (p ? Array.from(p.querySelectorAll('.tree-name')).map((y) => y.textContent).join('') : ''); }));
   await named('kw', 'Owls').click(); await wait(150); await named('alias', 'MAPT').click(); await wait(150);
-  ok((await picked()).sort().join('|') === 'MAPT|Owls', 'Owls and MAPT chosen');
-  const before = await page.$$eval(T + '.tree-line', (n) => n.map((l) => Math.round(l.getBoundingClientRect().top)).join(','));
-  await page.click(TB + '.tree-tool-move'); await wait(300);
-  const after = await page.$$eval(T + '.tree-line', (n) => n.map((l) => Math.round(l.getBoundingClientRect().top)).join(','));
-  ok(before === after, 'moving starts: no line moves');
-  ok(/Moving Owls, MAPT|Moving MAPT, Owls/.test(await page.textContent('.view-library .tree-moving')) && await page.evaluate(() => getComputedStyle(document.querySelector('.view-library .tree-moving')).position) === 'fixed', 'a bar over the screen says what moves');
-  const tg = await page.$$eval(T + '.tree-name', (n) => n.map((x) => x.textContent + ':' + (x.classList.contains('is-same') ? 'g' : x.classList.contains('is-level') ? 'r' : x.classList.contains('is-off') ? '-' : x.classList.contains('is-moving') ? 'm' : '?')).join(' '));
-  ok(tg === 'Dementia:r Tau:- MAPT:m Sleep:r Rest:r Sleep:r In no Concept:- Owls:m Strigiformes:- Night birds:-', 'the places both can go, red (a level changes for one of them); not In no Concept (Owls is there): ' + tg);
-  // one only: the alias, to another keyword (green), straight away
-  await page.click('.view-library .tree-moving-cancel'); await wait(200);
-  await named('kw', 'Owls').click(); await wait(150);
   await page.click(TB + '.tree-tool-move'); await wait(250);
-  ok(await page.$$eval(T + '.tree-name.is-target.is-same', (n) => n.map((x) => x.textContent).join('|')) === 'Sleep|Sleep|Owls', 'MAPT alone: green on the other keywords');
-  await named('kw', 'Sleep').click(); await wait(400);
-  ok(await page.evaluate(() => TESS.store.aliasesOf('Sleep').join('|')) === 'MAPT' && !(await page.isVisible('.view-library .tree-moving')), 'moved, no question; the bar gone');
-  await page.click('.toast-action'); await wait(400);
-  ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|')) === 'MAPT', 'Undo: back under Tau');
-  // to another level: asked; a Concept down a level, its @ in the search logic follows
-  await page.evaluate(() => { TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Night', words: ['Owls'] }])); TESS.store.setJournalGroups(['@Night, Sleep']); });
-  await page.click(TB + '.tree-tool-edit'); await wait(150); await page.click(TB + '.tree-tool-edit'); await wait(200);   // (drawn again)
-  await named('concept', 'Night').click(); await wait(200);
-  ok((await picked()).join('|') === 'Night', 'the Concept Night chosen');
-  await page.click(TB + '.tree-tool-move'); await wait(250);
-  await named('concept', 'Rest').click(); await wait(300);
-  ok(/The Concept Night becomes a keyword in Rest/.test(await page.textContent('.dialog')), 'another level: asked, saying what happens');
-  await page.click('.dialog .btn-primary'); await wait(400);
-  ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).join('|') + '/' + TESS.store.aliasesOf('Night').join('|') + '/' + TESS.store.journalGroups().groups.join(';')) === 'Dementia:Tau,Sleep|Rest:Sleep,Night/Strigiformes|Night birds|Owls/Night, Sleep',
-    'Night a keyword in Rest, Owls and its aliases its aliases; @Night in the search logic is Night now: ' + await page.evaluate(() => TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).join('|') + '/' + TESS.store.aliasesOf('Night').join('|')));
-  await page.click('.toast-action'); await wait(400);
-  ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name).join('|') + '/' + TESS.store.journalGroups().groups.join(';')) === 'Dementia|Rest|Night/@Night, Sleep', 'Undo: the Concept and the logic as they were');
-  // up a level: + Concept's line is the place
+  ok(!(await page.$(T + '.tree-move-here')) && /not both/.test(await page.textContent('.toast')), 'a keyword and an alias together: not moved (each moves at its own level)');
   await named('alias', 'MAPT').click(); await wait(150);
   await page.click(TB + '.tree-tool-move'); await wait(250);
-  await page.click(T + '.tree-move-here.is-level'); await wait(300);
-  ok(/MAPT becomes a Concept/.test(await page.textContent('.dialog')), 'up as a Concept: asked');
-  await page.click('.dialog .btn-primary'); await wait(400);
-  ok(await page.evaluate(() => TESS.store.concepts().some((c) => c.name === 'MAPT') && TESS.store.aliasesOf('Tau').length === 0), 'MAPT a Concept now');
+  ok((await moves()).join('|') === 'Move Owls here@Dementia|Move Owls here@Rest', 'Owls: Move here right under each Concept; nothing to another level: ' + (await moves()).join('|'));
+  ok(!(await page.$(T + '.tree-name.is-target')) && !(await page.$('.view-library .tree-moving')), 'no outlines, no bar');
+  ok(await page.$$eval(T + '.tree-move-here', (n) => n.every((x) => getComputedStyle(x).borderTopStyle === 'dashed' && getComputedStyle(x).borderTopColor === 'rgb(34, 164, 71)')), 'green and dashed');
+  await page.locator(T + '.tree-move-here').last().click(); await wait(400);
+  ok(await page.evaluate(() => TESS.store.concepts()[1].words.join('|')) === 'Sleep|Owls' && !(await page.$(T + '.tree-move-here')) && (await picked()).join('|') === 'Owls', 'moved into Rest, no question; still chosen');
   await page.click('.toast-action'); await wait(400);
+  ok(await page.evaluate(() => TESS.store.concepts()[1].words.join('|')) === 'Sleep', 'Undo: out of Rest again');
+  // an alias: to another keyword
+  await named('alias', 'MAPT').click(); await wait(150);
+  await page.click(TB + '.tree-tool-move'); await wait(250);
+  ok((await moves()).join('|') === 'Move MAPT here@Sleep|Move MAPT here@Sleep|Move MAPT here@Owls', 'MAPT: under the other keywords: ' + (await moves()).join('|'));
+  await page.locator(T + '.tree-move-here').first().click(); await wait(400);
+  ok(await page.evaluate(() => TESS.store.aliasesOf('Sleep').join('|') + '/' + TESS.store.aliasesOf('Tau').length) === 'MAPT/0', 'MAPT an alias of Sleep');
+  await page.click('.toast-action'); await wait(400);
+  // a keyword out of its Concept; a Concept has nowhere to go
+  await named('concept', 'Rest').click(); await wait(150);
+  await page.click(TB + '.tree-tool-move'); await wait(250);
+  ok(!(await page.$(T + '.tree-move-here')) && /A Concept has no other place/.test(await page.textContent('.toast')), 'a Concept: not moved');
+  await named('concept', 'Rest').click(); await wait(150);
+  await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Night', words: ['Owls'] }])));
+  await page.click(TB + '.tree-tool-edit'); await wait(150); await page.click(TB + '.tree-tool-edit'); await wait(200);   // (drawn again)
+  await page.locator(T + '.tree-line', { has: page.locator('.tree-concept', { hasText: /^Dementia$/ }) }).first().waitFor();
+  await page.locator(T + '.tree-kw', { hasText: /^Tau$/ }).click(); await wait(150);
+  await page.click(TB + '.tree-tool-move'); await wait(250);
+  ok((await moves()).join('|') === 'Move Tau here@Rest|Move Tau here@Night|Move Tau here@In no Concept', 'Tau: other Concepts, or In no Concept: ' + (await moves()).join('|'));
+  await page.locator(T + '.tree-move-here').last().click(); await wait(400);
+  ok(await page.evaluate(() => TESS.store.concepts()[0].words.join('|')) === 'Sleep' && (await lines()).indexOf('1 Tau 2') > (await lines()).indexOf('0 In no Concept'), 'Tau in no Concept now');
+  await page.click('.toast-action'); await wait(400);
+  ok(await page.evaluate(() => TESS.store.concepts()[0].words.join('|')) === 'Tau|Sleep', 'Undo: back in Dementia');
   // ---- Back: stops moving, then ends edit mode
   await named('kw', 'Owls').click(); await wait(150);
   await page.click(TB + '.tree-tool-move'); await wait(200);
   await page.evaluate(() => TESS.views.back()); await wait(250);
-  ok(!(await page.isVisible('.view-library .tree-moving')) && (await picked()).join('|') === 'Owls', 'Back: the move stops, Owls still chosen');
+  ok(!(await page.$(T + '.tree-move-here')) && (await picked()).join('|') === 'Owls', 'Back: the move stops, Owls still chosen');
   await page.evaluate(() => TESS.views.back()); await wait(250);
   ok(await page.getAttribute(TB + '.tree-tool-edit', 'aria-pressed') === 'false' && !(await picked()).length && await page.isVisible('.view-library .kw-tree'), 'Back again: edit mode ends, still on the Tree');
   // ---- Delete, with Undo

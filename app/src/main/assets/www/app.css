@@ -2779,19 +2779,6 @@ html[data-theme="day"] .tree-tool-level.is-concepts { color: var(--text); }
 /* how many papers have a keyword; the other Concepts it is in */
 .tree-count { flex: none; align-self: flex-start; line-height: 22px; margin-left: 4px; color: var(--text-3); font-size: var(--fs-xs); }
 .tree-also { align-self: flex-start; line-height: 22px; min-width: 0; white-space: normal; margin-left: 8px; color: var(--text-3); font-size: var(--fs-xs); font-style: italic; }
-/* moving: where it can go, outlined (green: its own level; red: another); the rest faded */
-.tree-name.is-target { border-style: dashed; cursor: pointer; }
-.tree-name.is-target.is-same { border-color: #22a447; background: color-mix(in srgb, #22a447 10%, transparent); }
-.tree-name.is-target.is-level { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
-.tree-name.is-off { opacity: .4; }
 .kw-tree .label-chip.tree-add.is-off { opacity: .35; pointer-events: none; }
 .kw-tree .label-chip.tree-move-here.is-off { opacity: .4; border-color: var(--line); background: none; color: var(--text-3); }
-/* (over the screen, just above the tab bar: the tree does not move when it comes or goes) */
-.tree-moving { position: fixed; left: 12px; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 60; display: flex; align-items: center; gap: 8px; padding: 8px 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); border: 1px solid var(--amber); border-radius: 10px; background: var(--surface); font-size: var(--fs-s); }
-.tree-moving[hidden] { display: none; }
-.tree-moving-text { flex: 1 1 auto; min-width: 0; line-height: 1.35; }
-.tree-moving-key.is-same { color: #3ec463; }
-html[data-theme="day"] .tree-moving-key.is-same { color: #1a7f37; }
-.tree-moving-key.is-level { color: var(--danger); }
-.tree-body.is-moving { padding-bottom: 72px; }
-.kw-tree .tree-drop { box-sizing: border-box; width: min(320px, calc(100vw - 96px)); margin: 2px 0 8px 2px; white-space: normal; }
+html[data-theme="day"] .kw-tree .tree-drop { box-sizing: border-box; width: min(320px, calc(100vw - 96px)); margin: 2px 0 8px 2px; white-space: normal; }
