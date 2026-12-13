@@ -8246,9 +8246,9 @@
    * Tree (an experiment): Concepts, under each its keywords, under each keyword its aliases (the leaves); the keywords
    * in no Concept at the end. Solid lines join them; over each level its name, written upwards.
    * A + at every level: a new Concept (it starts with a keyword of its own name: a Concept has at least one), an alias
-   * for that keyword, a keyword for no Concept: a box in place that stays after each one added, one line down, for
+   * for that keyword (after a keyword that has none yet, else as the last leaf), a keyword for no Concept: a box in place that stays after each one added, one line down, for
    * the next. A Concept's + keyword opens its list of keywords, as under its chip on Keywords.
-   * A red bin before each name strikes it through; all that is struck through is deleted together, once confirmed:
+   * A red bin after each name strikes it through; all that is struck through is deleted together, once confirmed:
    * a Concept (its keywords stay), a keyword under a Concept (it leaves that Concept), a keyword in no Concept (gone,
    * also from its papers), an alias.
    */
@@ -8272,7 +8272,7 @@
       nodes.forEach(function (x) { if (x) row.appendChild(x); });
       return row;
     }
-    /** The red bin before a name: struck through, to delete with the rest; again: kept. */
+    /** The red bin after a name: struck through, to delete with the rest; again: kept. */
     function bin(key, what, name, info) {
       var on = !!marked[key];
       var b = h('button.tree-del' + (on ? '.is-on' : ''), { type: 'button', 'aria-pressed': on ? 'true' : 'false',
@@ -8350,12 +8350,14 @@
     }
     /** A keyword and, under it, its aliases. key: what its bin strikes (the keyword in that Concept, or the keyword itself). */
     function keywordLines(path, w, key, info) {
-      rowsBox.appendChild(line(1, false, [bin(key, 'keyword', w, info), name('tree-kw', key, w)]));
-      S.aliasesOf(w).forEach(function (a) {
+      // a keyword with no alias yet: its + alias after it, on its own line (no leaf for that alone)
+      var al = S.aliasesOf(w);
+      rowsBox.appendChild(line(1, false, [name('tree-kw', key, w), bin(key, 'keyword', w, info), al.length ? null : aliasAdder(path, w)]));
+      al.forEach(function (a) {
         var ak = 'a|' + fk(w) + '|' + fk(a);
-        rowsBox.appendChild(line(2, false, [bin(ak, 'alias', a, { kind: 'alias', word: w, alias: a }), name('tree-alias', ak, a)]));
+        rowsBox.appendChild(line(2, false, [name('tree-alias', ak, a), bin(ak, 'alias', a, { kind: 'alias', word: w, alias: a })]));
       });
-      rowsBox.appendChild(line(2, true, [aliasAdder(path, w)]));
+      if (al.length) rowsBox.appendChild(line(2, true, [aliasAdder(path, w)]));
     }
     function drawRows() {
       D.clear(rowsBox);
@@ -8374,12 +8376,12 @@
       if (openDrop && !live[openDrop]) { openDrop = null; dropMade = null; }
       concepts.forEach(function (c) {
         var ck = 'c|' + fk(c.name);
-        rowsBox.appendChild(line(0, false, [bin(ck, 'Concept', c.name, { kind: 'concept', name: c.name }), name('tree-concept', ck, c.name)]));
+        rowsBox.appendChild(line(0, false, [name('tree-concept', ck, c.name), bin(ck, 'Concept', c.name, { kind: 'concept', name: c.name })]));
         c.words.forEach(function (w) { keywordLines(fk(c.name), w, 'k|' + fk(c.name) + '|' + fk(w), { kind: 'out', concept: c.name, word: w }); });
         rowsBox.appendChild(line(1, true, [keywordAdder(c)]));
       });
       if (showLoose) {
-        rowsBox.appendChild(line(0, false, [h('span.tree-dot', { 'aria-hidden': 'true' }), h('span.tree-name.tree-none', 'In no Concept')]));
+        rowsBox.appendChild(line(0, false, [h('span.tree-name.tree-none', 'In no Concept')]));
         loose.forEach(function (w) { keywordLines('', w, 'k||' + fk(w), { kind: 'keyword', word: w }); });
         rowsBox.appendChild(line(1, true, [adder('loose', 'keyword', 'Keyword', function (v) {
           var n = clean(v), twin = S.tagCounts().filter(function (t) { return sameName(t.tag, n); })[0];
