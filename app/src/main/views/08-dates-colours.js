@@ -413,7 +413,7 @@
   function placeCorner(card) {
     var corner = card.querySelector('.pcard-corner'), meta = card.querySelector('.pcard-meta'), tags = card.querySelector('.pcard-tags');
     if (!corner || !meta || !tags || !card.isConnected) return;
-    if (corner.parentNode !== tags) tags.appendChild(corner);
+    if (corner.parentNode !== tags) tags.insertBefore(corner, tags.querySelector('.pcard-acts'));
     meta.classList.remove('has-corner');
     if (card.classList.contains('is-open') || corner.classList.contains('is-quiet') || !corner.offsetWidth) return;
     var range = root.document.createRange();
@@ -495,6 +495,25 @@
     return quiet(h('button.ltag.pcard-pdf.when-open', { type: 'button', onclick: guard(function () { bridge.pickPdf(String(r.id)); }) }, icon('file', 12), 'Attach PDF'));
   }
 
+  /** The paper on its publisher's site, one tap away (an icon; none when there is no address for it). */
+  function publisherLink(r) {
+    var url = M.publisherUrl(r);
+    if (!url) return null;
+    return h('button.pcard-link', { type: 'button', 'aria-label': 'The paper at its publisher', title: 'Publisher', onclick: guard(function (e) {
+      if (e) { e.stopPropagation(); e.preventDefault(); }   // the paper itself does not open
+      bridge.openUrl(url);
+    }) }, icon('link', 14));
+  }
+  /** A paper not in your Personal library: its free PDF, found and opened to read (the paper stays where it is). */
+  function readPdfButton(ref) {
+    if (!(ref.doi || ref.pmid || ref.pmcid || ref.url || (ref._pdf && ref._pdf.length))) return null;
+    var btn = h('button.ltag.pcard-pdf.pcard-read', { type: 'button', 'aria-label': 'Read the PDF', onclick: guard(function (e) {
+      if (e) { e.stopPropagation(); e.preventDefault(); }
+      readPdf(ref, btn);
+    }) }, icon('file', 12), h('span.pdf-read-text', 'PDF'));
+    return btn;
+  }
+
   /** A paper as a grey box: title (two lines at most), first author, year and journal as in a citation, its labels. */
   function paperCard(r, open) {
     var card = paperCardNode(r, open);
@@ -512,13 +531,15 @@
         meta || r.journal ? h('span.pcard-meta', meta, r.journal ? h('i', (meta ? ' ' : '') + r.journal) : null) : null,
         h('span.pcard-tags',
           (r.tags || []).map(function (t) { return h('span.ltag', { style: '--c:' + labelColour(t) }, t); }),
-        // a pen, to edit it (always there)
-        h('span.pick-tools',
-          quiet(h('button.pcard-edit', { type: 'button', 'aria-label': 'Edit this paper', title: 'Edit', onclick: guard(function () { endPick(); openEdit(r.id); }) }, icon('pencil', 16)))),
         // the PDF: on the journal and year's row when it fits there (placeCorner),
         // else at the end of the keywords' row, else on the next row. A saved note shows by itself when the paper opens.
         h('span.pcard-corner', { 'class': r.pdf || pdfJobs[r.id] ? '' : 'is-quiet' },
-          pdfTag(r)))),
+          pdfTag(r)),
+        // last, at the bottom right, as high as a keyword (the row is no taller for them): the publisher's page, and a
+        // pen to edit it
+        h('span.pcard-acts', publisherLink(r),
+          h('span.pick-tools',
+            quiet(h('button.pcard-edit', { type: 'button', 'aria-label': 'Edit this paper', title: 'Edit', onclick: guard(function () { endPick(); openEdit(r.id); }) }, icon('pencil', 14))))))),
       h('div.pcard-fold', h('div.pcard-fold-inner')));
   }
 

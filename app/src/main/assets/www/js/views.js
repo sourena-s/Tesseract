@@ -2496,6 +2496,35 @@
     }));
   }
 
+  /**
+   * A paper that is not in your Personal library (the Public library, a search): its free PDF found, fetched and
+   * opened to read, the paper staying where it is. In your library already with its PDF: that one opens. btn says
+   * how far it has come.
+   */
+  function readPdf(ref, btn) {
+    if (WEB) { openPdfOnline(ref, ref._pdf || []); return; }
+    var have = S.checkDuplicates([ref])[0];
+    if (have !== null && have !== undefined) { var mine = S.get(have); if (mine && mine.pdf) { openOrRefind(have); return; } }
+    if (btn && btn.classList.contains('is-busy')) return;
+    var text = btn ? btn.querySelector('.pdf-read-text') : null;
+    function busy(t) { if (!btn) return; btn.classList.toggle('is-busy', !!t); if (text) text.textContent = t || 'PDF'; }
+    ensureFolder(guard(function () {
+      busy('Finding\u2026');
+      O.findPdf(ref, guard(function (urls) {
+        if (!urls.length) { busy(''); noPdf(ref, 'No free copy of this article was found.'); return; }
+        busy('Downloading\u2026');
+        var token = 'r' + (++dlSeq);
+        downloads[token] = { ref: ref, read: true, busy: { set: function () { busy('Checking\u2026'); }, close: function () { busy(''); } }, timer: root.setTimeout(function () {
+          if (!downloads[token]) return;
+          delete downloads[token];
+          busy('');
+          noPdf(ref, 'The download took too long.');
+        }, 240000) };
+        bridge.downloadPdf(token, JSON.stringify(urls), M.pdfDisplayName(ref));
+      }));
+    }));
+  }
+
   /** The PDF could not be fetched: a note at the bottom (the app stays usable), with the article page one tap away. */
   function noPdf(ref, why) {
     var url = M.bestUrl(ref);
@@ -2518,13 +2547,20 @@
         delete downloads[ev.token];
         job.busy.close();
       }, 300000);
-      var r0 = S.get(job.id);
+      var r0 = job.read ? job.ref : S.get(job.id);
       bridge.fetchInBrowser(ev.token, ev.checkUrl, r0 ? M.pdfDisplayName(r0) : 'article.pdf');
       return;
     }
     delete downloads[ev.token];
     root.clearTimeout(job.timer);
     job.busy.close();
+    // only to read (a paper not in your library): it opens, and the paper stays where it is
+    if (job.read) {
+      if (!ev.ok) { noPdf(job.ref, ev.message || 'The download failed.'); return; }
+      var opened = JSON.parse(bridge.openPdf(ev.file, M.pdfDisplayName(job.ref)));
+      if (opened.error) D.toast('The PDF could not be opened.');
+      return;
+    }
     var ref = S.get(job.id);
     if (!ev.ok || !ref) {
       if (ev.ok) bridge.deleteFile(ev.file);
@@ -4742,6 +4778,9 @@
     // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
     var repos = repoChips(r, 'span'), head = card.querySelector('.pcard-head'), tags = card.querySelector('.pcard-tags');
     if (repos && head) head.insertBefore(repos, tags);
+    // at the bottom right: its free PDF to read (it stays in the Public library), and its page at the publisher
+    var acts = [readPdfButton(r), publisherLink(r)].filter(Boolean);
+    if (acts.length && tags) { tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts)); }
     card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }
       if (textChosen()) return;   // held to select text: the paper stays as it is
@@ -5115,7 +5154,7 @@
       btn.dismiss();
       shareBox(card, x, ctx);
     }) }, icon('share', 11), 'Share');
-    tags.insertBefore(btn, tags.querySelector('.pick-tools'));
+    tags.insertBefore(btn, tags.querySelector('.pcard-acts'));
     // any touch anywhere else: back to the paper as it was (the touch then does what it would anyway)
     function away(e) { if (!btn.contains(e.target)) btn.dismiss(); }
     btn.dismiss = function () {
@@ -6926,7 +6965,7 @@
   function placeCorner(card) {
     var corner = card.querySelector('.pcard-corner'), meta = card.querySelector('.pcard-meta'), tags = card.querySelector('.pcard-tags');
     if (!corner || !meta || !tags || !card.isConnected) return;
-    if (corner.parentNode !== tags) tags.appendChild(corner);
+    if (corner.parentNode !== tags) tags.insertBefore(corner, tags.querySelector('.pcard-acts'));
     meta.classList.remove('has-corner');
     if (card.classList.contains('is-open') || corner.classList.contains('is-quiet') || !corner.offsetWidth) return;
     var range = root.document.createRange();
@@ -7008,6 +7047,25 @@
     return quiet(h('button.ltag.pcard-pdf.when-open', { type: 'button', onclick: guard(function () { bridge.pickPdf(String(r.id)); }) }, icon('file', 12), 'Attach PDF'));
   }
 
+  /** The paper on its publisher's site, one tap away (an icon; none when there is no address for it). */
+  function publisherLink(r) {
+    var url = M.publisherUrl(r);
+    if (!url) return null;
+    return h('button.pcard-link', { type: 'button', 'aria-label': 'The paper at its publisher', title: 'Publisher', onclick: guard(function (e) {
+      if (e) { e.stopPropagation(); e.preventDefault(); }   // the paper itself does not open
+      bridge.openUrl(url);
+    }) }, icon('link', 14));
+  }
+  /** A paper not in your Personal library: its free PDF, found and opened to read (the paper stays where it is). */
+  function readPdfButton(ref) {
+    if (!(ref.doi || ref.pmid || ref.pmcid || ref.url || (ref._pdf && ref._pdf.length))) return null;
+    var btn = h('button.ltag.pcard-pdf.pcard-read', { type: 'button', 'aria-label': 'Read the PDF', onclick: guard(function (e) {
+      if (e) { e.stopPropagation(); e.preventDefault(); }
+      readPdf(ref, btn);
+    }) }, icon('file', 12), h('span.pdf-read-text', 'PDF'));
+    return btn;
+  }
+
   /** A paper as a grey box: title (two lines at most), first author, year and journal as in a citation, its labels. */
   function paperCard(r, open) {
     var card = paperCardNode(r, open);
@@ -7025,13 +7083,15 @@
         meta || r.journal ? h('span.pcard-meta', meta, r.journal ? h('i', (meta ? ' ' : '') + r.journal) : null) : null,
         h('span.pcard-tags',
           (r.tags || []).map(function (t) { return h('span.ltag', { style: '--c:' + labelColour(t) }, t); }),
-        // a pen, to edit it (always there)
-        h('span.pick-tools',
-          quiet(h('button.pcard-edit', { type: 'button', 'aria-label': 'Edit this paper', title: 'Edit', onclick: guard(function () { endPick(); openEdit(r.id); }) }, icon('pencil', 16)))),
         // the PDF: on the journal and year's row when it fits there (placeCorner),
         // else at the end of the keywords' row, else on the next row. A saved note shows by itself when the paper opens.
         h('span.pcard-corner', { 'class': r.pdf || pdfJobs[r.id] ? '' : 'is-quiet' },
-          pdfTag(r)))),
+          pdfTag(r)),
+        // last, at the bottom right, as high as a keyword (the row is no taller for them): the publisher's page, and a
+        // pen to edit it
+        h('span.pcard-acts', publisherLink(r),
+          h('span.pick-tools',
+            quiet(h('button.pcard-edit', { type: 'button', 'aria-label': 'Edit this paper', title: 'Edit', onclick: guard(function () { endPick(); openEdit(r.id); }) }, icon('pencil', 14))))))),
       h('div.pcard-fold', h('div.pcard-fold-inner')));
   }
 

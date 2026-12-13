@@ -166,6 +166,9 @@
     // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
     var repos = repoChips(r, 'span'), head = card.querySelector('.pcard-head'), tags = card.querySelector('.pcard-tags');
     if (repos && head) head.insertBefore(repos, tags);
+    // at the bottom right: its free PDF to read (it stays in the Public library), and its page at the publisher
+    var acts = [readPdfButton(r), publisherLink(r)].filter(Boolean);
+    if (acts.length && tags) { tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts)); }
     card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }
       if (textChosen()) return;   // held to select text: the paper stays as it is
@@ -539,7 +542,7 @@
       btn.dismiss();
       shareBox(card, x, ctx);
     }) }, icon('share', 11), 'Share');
-    tags.insertBefore(btn, tags.querySelector('.pick-tools'));
+    tags.insertBefore(btn, tags.querySelector('.pcard-acts'));
     // any touch anywhere else: back to the paper as it was (the touch then does what it would anyway)
     function away(e) { if (!btn.contains(e.target)) btn.dismiss(); }
     btn.dismiss = function () {

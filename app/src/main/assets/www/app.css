@@ -1899,6 +1899,23 @@ html[data-theme="day"] .tesseract-face .t-back, html[data-theme="day"] .tesserac
 /* while choosing (a paper held): a pen on the chosen paper, to edit it */
 .pick-tools .pcard-edit { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: none; color: var(--text); cursor: pointer; }
 .pick-tools .pcard-edit:active { background: var(--raised); }
+/* the end of a paper's last row: its publisher's page and the pen, no taller than a keyword (the row keeps its height) */
+.pcard-tags > .pcard-acts { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 13px; flex: none; }
+/* (the buttons stand out of the row above and below: big enough to tap, the row as high as its keywords) */
+.pcard-tags > .pcard-acts > button, .pcard-tags > .pcard-acts .pcard-edit { margin-top: -5px; margin-bottom: -5px; }
+.pcard-tags > .pcard-corner:not(.is-quiet) + .pcard-acts, .pcard.is-open .pcard-tags > .pcard-corner + .pcard-acts { margin-left: 8px; }
+.pcard-acts .pick-tools .pcard-edit { width: 26px; height: 22px; border-radius: 4px; }
+.pcard-acts .pcard-edit .icon { width: 13px; height: 13px; }
+.pcard-link { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--link); cursor: pointer; }
+.pcard-link .icon { width: 14px; height: 14px; }
+.pcard-link:active { background: var(--raised); }
+/* in the Public library: at the bottom right of the lines that brought it in */
+.pcard-tags.has-acts { position: relative; }
+.pcard-tags.has-acts > .pcard-src:last-of-type { padding-right: 96px; box-sizing: border-box; }
+.pcard-tags > .pcard-acts.is-public { position: absolute; right: 0; bottom: 0; margin: 0; }
+.pcard-acts .pcard-read { box-sizing: border-box; height: 18px; line-height: 16px; padding: 0 6px; gap: 3px; }
+.pcard-acts .pcard-read .icon { width: 12px; height: 12px; }
+.pcard-acts .pcard-read.is-busy { opacity: .7; }
 
 /* the paper's form: Concepts, a line, then the keywords in no Concept; a Concept tapped opens its keywords under it */
 .edit-concepts { margin: 8px 0 0; }

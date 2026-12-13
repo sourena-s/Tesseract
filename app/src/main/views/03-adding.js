@@ -336,6 +336,35 @@
     }));
   }
 
+  /**
+   * A paper that is not in your Personal library (the Public library, a search): its free PDF found, fetched and
+   * opened to read, the paper staying where it is. In your library already with its PDF: that one opens. btn says
+   * how far it has come.
+   */
+  function readPdf(ref, btn) {
+    if (WEB) { openPdfOnline(ref, ref._pdf || []); return; }
+    var have = S.checkDuplicates([ref])[0];
+    if (have !== null && have !== undefined) { var mine = S.get(have); if (mine && mine.pdf) { openOrRefind(have); return; } }
+    if (btn && btn.classList.contains('is-busy')) return;
+    var text = btn ? btn.querySelector('.pdf-read-text') : null;
+    function busy(t) { if (!btn) return; btn.classList.toggle('is-busy', !!t); if (text) text.textContent = t || 'PDF'; }
+    ensureFolder(guard(function () {
+      busy('Finding\u2026');
+      O.findPdf(ref, guard(function (urls) {
+        if (!urls.length) { busy(''); noPdf(ref, 'No free copy of this article was found.'); return; }
+        busy('Downloading\u2026');
+        var token = 'r' + (++dlSeq);
+        downloads[token] = { ref: ref, read: true, busy: { set: function () { busy('Checking\u2026'); }, close: function () { busy(''); } }, timer: root.setTimeout(function () {
+          if (!downloads[token]) return;
+          delete downloads[token];
+          busy('');
+          noPdf(ref, 'The download took too long.');
+        }, 240000) };
+        bridge.downloadPdf(token, JSON.stringify(urls), M.pdfDisplayName(ref));
+      }));
+    }));
+  }
+
   /** The PDF could not be fetched: a note at the bottom (the app stays usable), with the article page one tap away. */
   function noPdf(ref, why) {
     var url = M.bestUrl(ref);
@@ -358,13 +387,20 @@
         delete downloads[ev.token];
         job.busy.close();
       }, 300000);
-      var r0 = S.get(job.id);
+      var r0 = job.read ? job.ref : S.get(job.id);
       bridge.fetchInBrowser(ev.token, ev.checkUrl, r0 ? M.pdfDisplayName(r0) : 'article.pdf');
       return;
     }
     delete downloads[ev.token];
     root.clearTimeout(job.timer);
     job.busy.close();
+    // only to read (a paper not in your library): it opens, and the paper stays where it is
+    if (job.read) {
+      if (!ev.ok) { noPdf(job.ref, ev.message || 'The download failed.'); return; }
+      var opened = JSON.parse(bridge.openPdf(ev.file, M.pdfDisplayName(job.ref)));
+      if (opened.error) D.toast('The PDF could not be opened.');
+      return;
+    }
     var ref = S.get(job.id);
     if (!ev.ok || !ref) {
       if (ev.ok) bridge.deleteFile(ev.file);

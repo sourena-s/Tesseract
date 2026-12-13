@@ -409,6 +409,17 @@
     return '';
   }
 
+  /**
+   * The paper on its publisher's site: its own address when that is the publisher's (not PubMed, PMC, Europe PMC or
+   * a DOI address), else its DOI (which leads there). '' when there is neither.
+   */
+  function publisherUrl(r) {
+    var u = String(r.url || '');
+    if (u && !/^https?:\/\/([^/]*\.)?(ncbi\.nlm\.nih\.gov|europepmc\.org|doi\.org|dx\.doi\.org|openalex\.org|scholar\.google\.[a-z.]+)(\/|$)/i.test(u)) return u;
+    if (r.doi) return 'https://doi.org/' + encodeURI(r.doi).replace(/#/g, '%23').replace(/\?/g, '%3F');
+    return u;
+  }
+
   /** File name offered to PDF viewers and share targets: "LeCun 2015 - Deep learning.pdf". */
   function pdfDisplayName(r) {
     var fam = r.authors && r.authors.length ? nameParts(r.authors[0]).family : '';
@@ -425,7 +436,7 @@
     normalizeName: normalizeName, nameParts: nameParts, shortName: shortName, authorsLine: authorsLine, cleanNames: cleanNames,
     normalizeRef: normalizeRef, isEmptyRef: isEmptyRef, mergeRefs: mergeRefs, repoLinks: repoLinks,
     searchText: searchText, sortAuthor: sortAuthor, makeCiteKey: makeCiteKey,
-    sourceLine: sourceLine, formatCitation: formatCitation, bestUrl: bestUrl, pdfDisplayName: pdfDisplayName,
+    sourceLine: sourceLine, formatCitation: formatCitation, bestUrl: bestUrl, publisherUrl: publisherUrl, pdfDisplayName: pdfDisplayName,
     journalCase: journalCase, looksCorporate: looksCorporate
   };
 })(typeof window !== 'undefined' ? window : global);
