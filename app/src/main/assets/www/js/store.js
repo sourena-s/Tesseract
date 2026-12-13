@@ -761,6 +761,46 @@
     return n;
   }
 
+  /**
+   * What a change of keywords touches (Concepts, aliases, keywords with no papers, the reading logic, every paper's
+   * keywords, the keywords of each author or journal read), kept to go back to: Undo after a move or a delete in the
+   * Tree. restoreWords puts back only what differs.
+   */
+  var WORD_META = ['concepts', 'keyword_aliases', 'spare_tags', 'keyword_changes', 'label_colours', 'journal_groups', 'author_groups'];
+  function wordsSnapshot() {
+    var meta = {}, tags = {}, fol = {};
+    WORD_META.forEach(function (k) { meta[k] = getMeta(k, null); });
+    query("SELECT id, tags FROM refs").forEach(function (r) { tags[r.id] = String(r.tags || ''); });
+    query('SELECT id, keywords FROM follows').forEach(function (r) { fol[r.id] = String(r.keywords || ''); });
+    return { meta: meta, tags: tags, fol: fol };
+  }
+  function restoreWords(snap) {
+    if (!snap) return;
+    WORD_META.forEach(function (k) {
+      var v = snap.meta[k];
+      if (getMeta(k, null) === v) return;
+      if (k === 'journal_groups') { setJournalGroups(String(v || '').split('\n')); return; }
+      if (k === 'author_groups') { setAuthorGroups(String(v || '').split('\n')); return; }
+      if (v === null) { exec('DELETE FROM meta WHERE k = ?', [k]); if (metaMemo) delete metaMemo[k]; } else setMeta(k, v);
+    });
+    aliasMemo = null;
+    var back = {};
+    query("SELECT id, tags FROM refs").forEach(function (r) { if (has(snap.tags, r.id) && snap.tags[r.id] !== String(r.tags || '')) back[r.id] = snap.tags[r.id]; });
+    var ids = Object.keys(back), stmts = [];
+    for (var ci = 0; ci < ids.length; ci += 400) {
+      query('SELECT ' + recordCols() + ' FROM refs WHERE id IN (' + ids.slice(ci, ci + 400).map(Number).join(',') + ')').forEach(function (row) {
+        var ref = rowToRef(row);
+        ref.tags = back[row.id].split('\n').filter(Boolean);
+        stmts.push(updateStatement(ref.id, ref));
+      });
+    }
+    query('SELECT id, keywords FROM follows').forEach(function (r) {
+      if (has(snap.fol, r.id) && snap.fol[r.id] !== String(r.keywords || '')) stmts.push({ sql: 'UPDATE follows SET keywords = ?, checked = 0 WHERE id = ?', args: [snap.fol[r.id], Number(r.id)] });
+    });
+    for (var bi = 0; bi < stmts.length; bi += 500) batch(stmts.slice(bi, bi + 500));
+    changedAt = Date.now(); changeSeq++; settingsSeq++;
+  }
+
   // ---- aliases: other names of one keyword (AD, Alzheimer for Alzheimer's disease). Papers, chips and logic carry the
   // main name only; the aliases are looked for in titles and abstracts too, and a paper that comes with one gets the
   // main name. Kept as [{ name, aliases: [...] }].
@@ -1598,7 +1638,7 @@
     shelf: shelf, follows: follows, findFollow: findFollow, addFollow: addFollow, removeFollow: removeFollow, setFollowKeywords: setFollowKeywords, forgetIndex: forgetIndex, generation: generation, fullBackup: fullBackup, profileExport: profileExport, restoreFull: restoreFull, lastChange: lastChange, journalGroups: journalGroups, setJournalGroups: setJournalGroups, authorGroups: authorGroups, setAuthorGroups: setAuthorGroups, readsAll: readsAll, setReadsAll: setReadsAll, setFollow: setFollow,
     feedSig: feedSig, feedItems: feedItems, feedUnseen: feedUnseen, setFeedState: setFeedState,
     checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, dropOldMeta: dropOldMeta, isPreprint: isPre, backupStats: function () { return backupStats; },
-    getMeta: getMeta, setMeta: setMeta, buildBackup: buildBackup, restoreBackup: restoreBackup,
+    getMeta: getMeta, setMeta: setMeta, wordsSnapshot: wordsSnapshot, restoreWords: restoreWords, buildBackup: buildBackup, restoreBackup: restoreBackup,
     unreferencedFiles: unreferencedFiles, SORT_LABELS: SORT_LABELS
   };
   }
