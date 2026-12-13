@@ -103,6 +103,8 @@
         TESS.people.readingPane(readHost, sub === 'journals' ? 'journal' : 'author', demo ? S : null);
       },
       onBack: function () {
+        // the Tree: Back stops a move, puts a box away, ends edit mode first
+        if (sub === 'tree' && treeBack && treeBack()) return true;
         if (sub !== 'search') { showSub('search'); return true; }
         if (lib.q) { setQuery(''); return true; }
         return false;
