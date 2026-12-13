@@ -1,10 +1,11 @@
 /*
  * Search logic, Tree (an experiment, the second subtab): + Concept first, then Concepts, their keywords and their
  * aliases as a tree joined by solid lines, the levels named over it in a stair (Categories, Concepts, Keywords,
- * Aliases). A name held is chosen (a grey chip): then a pen, arrows and a bin after every name, + keyword and + alias
- * as the last leaves, and a bin beside the search box for all that are chosen. The arrows: every place it can go
- * becomes "Move ... here". Not choosing: no + keyword or + alias, and a tap folds a branch; a level's name folds or
- * opens that level everywhere. A box being typed in stays in the page while the tree is drawn again.
+ * Aliases). Edit mode (the pencil in the toolbox, or a name held, which is then chosen: a grey chip): a pen, arrows and
+ * a bin after every name, + keyword and + alias as the last leaves, and a bin beside the search box for all that are
+ * chosen. The arrows: every place it can go becomes "Move ... here", at its level or one up or down (when nothing
+ * would be lost). Not in edit mode: no + keyword or + alias, and a tap folds a branch; a level's name folds or opens
+ * that level everywhere, and so does the toolbox, in turn. A box being typed in stays in the page while drawn again.
  * Run: node web-tests/tree.test.js   (needs Playwright)
  */
 'use strict';
@@ -34,6 +35,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let t = await lines();
   ok(t.join('|') === '0 Concept|0 Dementia|1 Tau|2 MAPT|0 Rest|1 Sleep|0 In no Concept|1 Owls', 'not choosing: no + keyword or + alias: ' + t.join(' / '));
   ok((await cellsOf()).join('|') === 'tee|tee|bar,end|bar,blank,end|tee|bar,end|end|blank,end', 'the lines end at the last of each branch: ' + (await cellsOf()).join(' | '));
+  ok(await page.$$eval(T + '.tree-line', (n) => n.every((l) => l.getBoundingClientRect().height <= 22.5)), 'the lines close together (22px)');
+  // the toolbox on the left stays on the screen as the tree scrolls
+  ok(await page.evaluate(() => { const b = document.querySelector('.view-library .tree-toolbox'); const k = document.querySelector('.view-library .kw-tree'); return getComputedStyle(b).position === 'sticky' && b.getBoundingClientRect().right <= k.getBoundingClientRect().left; }), 'a toolbox left of the tree, sticky');
   // the level names: a stair, twice as far apart as before, each in the type of what it names; the first line goes up to Categories
   const head = await page.evaluate((sel) => {
     const c = Array.from(document.querySelectorAll(sel + '.tree-head-cell'));
@@ -75,19 +79,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.keyboard.press('Escape'); await wait(250);
   ok(!(await page.$(box)), 'Esc puts it away');
   // ---- moving: the arrows; every place it can go says so, nothing else is offered meanwhile
-  const moves = () => page.$$eval(T + '.tree-move-here', (n) => n.map((x) => x.closest('.tree-line').previousElementSibling ? x.textContent : x.textContent));
+  const moves = () => page.$$eval(T + '.tree-move-here', (n) => n.map((x) => x.textContent));
+  const moveTo = (text, i) => page.locator(T + '.tree-move-here', { hasText: new RegExp('^' + text + '$') }).nth(i || 0).click();
   await lineOf('Owls').locator('.tree-mov').click(); await wait(250);
-  ok((await moves()).length === 2 && (await moves()).every((x) => x === 'Move Owls here') && !(await page.$(T + '.tree-add')), 'Owls: Move here under each Concept, no + anywhere: ' + (await moves()).join('|'));
+  ok((await moves()).join('|') === 'Move Owls here as a Concept|Move Owls here as an alias|Move Owls here|Move Owls here as an alias|Move Owls here' && !(await page.$(T + '.tree-add')), 'Owls: as a Concept, as an alias of each other keyword, into each Concept; no + anywhere: ' + (await moves()).join('|'));
   await lineOf('Owls').locator('.tree-mov').click(); await wait(250);
   ok(!(await moves()).length && await page.$$eval(T + '.tree-add', (n) => n.length) > 0, 'the arrows again: not moving');
   await lineOf('Owls').locator('.tree-mov').click(); await wait(250);
-  await page.locator(T + '.tree-move-here').first().click(); await wait(400);
+  await moveTo('Move Owls here'); await wait(400);
   ok(await page.evaluate(() => TESS.store.concepts()[0].words.join('|')) === 'Tau|Owls' && (await lines()).indexOf('0 In no Concept') < 0, 'moved into Dementia');
   // an alias: to any other keyword
   await lineOf('MAPT').locator('.tree-mov').click(); await wait(250);
-  const mm = await page.$$eval(T + '.tree-move-here', (n) => n.map((x) => { let l = x.closest('.tree-line'); while (l && !l.querySelector('.tree-kw')) l = l.previousElementSibling; return l.querySelector('.tree-kw').textContent; }));
+  const mm = await page.$$eval(T + '.tree-move-here', (n) => n.filter((x) => x.textContent === 'Move MAPT here').map((x) => { let l = x.closest('.tree-line'); while (l && !l.querySelector('.tree-kw')) l = l.previousElementSibling; return l.querySelector('.tree-kw').textContent; }));
   ok(mm.join('|') === 'Owls|Sleep', 'MAPT: Move here under the other keywords: ' + mm.join('|'));
-  await page.locator(T + '.tree-move-here').last().click(); await wait(400);
+  ok((await moves()).filter((x) => / as a /.test(x)).join('|') === 'Move MAPT here as a Concept|Move MAPT here as a keyword|Move MAPT here as a keyword|Move MAPT here as a keyword', 'and up: as a Concept, as a keyword: ' + (await moves()).join('|'));
+  await moveTo('Move MAPT here', 1); await wait(400);
   ok(await page.evaluate(() => TESS.store.aliasesOf('Sleep').join('|') + '/' + TESS.store.aliasesOf('Tau').join('|')) === 'MAPT/Tubulin associated unit|Tau protein', 'MAPT an alias of Sleep now');
   // a keyword out of its Concept (In no Concept shows as a place); not the last one of a Concept
   await lineOf('Sleep').locator('.tree-mov').click(); await wait(250);
@@ -102,43 +108,84 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // a Concept: first in the list
   await lineOf('Rest').locator('.tree-mov').click(); await wait(250);
   ok((await lines())[0] === '0 Move Rest here', 'a Concept: to the top');
+  ok((await moves()).join('|') === 'Move Rest here', 'not down: its keyword has an alias, which would be lost');
   await page.locator(T + '.tree-move-here').click(); await wait(400);
   ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name).join('|')) === 'Rest|Dementia', 'Rest first now');
+  // across levels: a keyword up, as a Concept; a Concept down, as a keyword; an alias up, as a keyword; a keyword down, as an alias
+  await lineOf('Owls').locator('.tree-mov').click(); await wait(250);
+  await moveTo('Move Owls here as a Concept'); await wait(400);
+  ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).join('|')) === 'Rest:Sleep|Dementia:Tau|Owls:Owls', 'Owls a Concept now (its keyword Owls in it)');
+  await page.locator(T + '.tree-line', { has: page.locator('.tree-concept', { hasText: /^Owls$/ }) }).locator('.tree-mov').click(); await wait(250);
+  await moveTo('Move Owls here as a keyword', 1); await wait(400);   // (Rest, then Dementia)
+  ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).join('|')) === 'Rest:Sleep|Dementia:Tau,Owls', 'the Concept Owls a keyword of Dementia now');
+  await lineOf('Tau protein').locator('.tree-mov').click(); await wait(250);
+  await moveTo('Move Tau protein here as a keyword', 2); await wait(400);   // (in no Concept)
+  ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|') + '/' + TESS.store.tagCounts().some((x) => x.tag === 'Tau protein')) === 'Tubulin associated unit/true' && (await lines()).indexOf('1 Tau protein') > 0, 'the alias Tau protein a keyword now, in no Concept');
+  await lineOf('Tau protein').locator('.tree-mov').click(); await wait(250);
+  await moveTo('Move Tau protein here as an alias', 2); await wait(300);   // (under Sleep, Tau, Owls)
+  ok(/becomes an alias of Owls/.test(await page.textContent('.dialog')), 'down a level merges: asked first');
+  await page.click('.dialog .btn-primary'); await wait(400);
+  ok(await page.evaluate(() => TESS.store.aliasesOf('Owls').join('|') + '/' + TESS.store.tagCounts().some((x) => x.tag === 'Tau protein')) === 'Tau protein/false', 'Tau protein an alias of Owls');
+  // a Concept with several keywords down a level: they become its aliases
+  await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Night', words: ['Night', 'Owls'] }])));
+  await page.evaluate(() => TESS.store.removeAlias('Owls', 'Tau protein')); await named('Rest').click(); await wait(100); await named('Rest').click(); await wait(250);
+  await page.locator(T + '.tree-line', { has: page.locator('.tree-concept', { hasText: /^Night$/ }) }).locator('.tree-mov').click(); await wait(250);
+  await moveTo('Move Night here as a keyword', 0); await wait(300);   // (into Rest)
+  ok(/Its keywords \(Owls\) become aliases of Night/.test(await page.textContent('.dialog')), 'asked: its keywords become its aliases');
+  await page.click('.dialog .btn-primary'); await wait(400);
+  ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).join('|') + '/' + TESS.store.aliasesOf('Night').join('|') + '/' + TESS.store.all({})[0].tags.join('|')) === 'Rest:Sleep,Night|Dementia:Tau,Night/Owls/Tau|Sleep|Night', 'Night a keyword of Rest, Owls its alias (its papers and Concepts too)');
   // ---- the pen: rename in place
   const rbox = T + '.tree-rename-box input';
   await lineOf('Tau').locator('.tree-ren').click(); await wait(250);
   ok(await page.evaluate((s) => { const b = document.querySelector(s); return !!b && document.activeElement === b && b.value === 'Tau'; }, rbox), 'the pen: a box with the name');
   await page.fill(rbox, 'tau tangles'); await page.keyboard.press('Enter'); await wait(400);
-  ok(await page.evaluate(() => TESS.store.concepts()[1].words.join('|') + '/' + TESS.store.all({})[0].tags.join('|')) === 'Tau tangles/Tau tangles|Sleep|Owls', 'a keyword renamed, in its Concept and its papers');
+  ok(await page.evaluate(() => TESS.store.concepts()[1].words.join('|') + '/' + TESS.store.all({})[0].tags.join('|')) === 'Tau tangles,Night/Tau tangles|Sleep|Night'.replace(',', '|'), 'a keyword renamed, in its Concept and its papers');
   // ---- deleting: all that are chosen, beside the search box
-  await named('Owls').click(); await wait(200);
-  ok((await picked()).sort().join('|') === 'MAPT|Owls', 'a tap chooses more');
+  await page.locator(T + '.tree-kw', { hasText: /^Night$/ }).first().click(); await wait(200);
+  ok((await picked()).sort().join('|') === 'MAPT|Night', 'a tap chooses more: ' + (await picked()).join('|'));
   await page.click(TOOLS + ' .tree-sel-delete'); await wait(300);
   const said = await page.textContent('.dialog');
-  ok(/also from its papers/.test(said) && /1 alias \(MAPT\)/.test(said), 'one question: ' + said);
+  ok(/Night from Rest/.test(said) && /1 alias \(MAPT\)/.test(said), 'one question: ' + said);
   await page.click('.dialog .btn-danger'); await wait(500);
-  ok(await page.evaluate(() => TESS.store.aliasesOf('Sleep').length === 0 && !TESS.store.tagCounts().some((x) => x.tag === 'Owls')) && await page.isHidden(TOOLS) && !(await page.$(T + '.tree-act')), 'deleted; nothing chosen, the tools gone');
+  ok(await page.evaluate(() => TESS.store.aliasesOf('Sleep').length === 0 && TESS.store.concepts()[0].words.join('|') === 'Sleep') && await page.isHidden(TOOLS) && !(await picked()).length && !!(await page.$(T + '.tree-act')), 'deleted; nothing chosen, the bin beside the search box gone; still in edit mode');
+  // the pencil: edit mode off, and on again
+  ok(await page.getAttribute('.view-library .tree-tool-edit', 'aria-pressed') === 'true', 'the pencil shows edit mode on');
+  await page.click('.view-library .tree-tool-edit'); await wait(250);
+  ok(!(await page.$(T + '.tree-act')) && await page.$$eval(T + '.tree-add', (n) => n.map((x) => x.textContent).join('|')) === 'Concept', 'the pencil: edit mode off');
+  await page.click('.view-library .tree-tool-edit'); await wait(250);
+  ok(!!(await page.$(T + '.tree-act')) && !(await picked()).length, 'and on again, nothing chosen');
+  await page.click('.view-library .tree-tool-edit'); await wait(250);
   // ---- folding, not choosing
   const n0 = (await lines()).length;
   await named('Dementia').click(); await wait(250);
   t = await lines();
-  ok(t.indexOf('0 Dementia1') >= 0 && t.length === n0 - 3, 'a Concept tapped: folded, with a count: ' + t.join(' / '));
+  ok(t.indexOf('0 Dementia2') >= 0 && t.length === n0 - 4, 'a Concept tapped: folded, with a count: ' + t.join(' / '));
   // a level's name: every one of that level, the folded ones too
   await page.click(T + '.tree-head-cell.is-concepts'); await wait(250);
   t = await lines();
-  ok(t.join('|') === '0 Concept|0 Rest1|0 Dementia1', 'Concepts: every Concept folded: ' + t.join(' / '));
+  ok(t.join('|') === '0 Concept|0 Rest1|0 Dementia2', 'Concepts: every Concept folded: ' + t.join(' / '));
   await page.click(T + '.tree-head-cell.is-concepts'); await wait(250);
   ok((await lines()).length === n0 && !(await page.$(T + '.is-folded')), 'again: every one open (the one folded by itself too)');
   await page.click(T + '.tree-head-cell.is-concepts'); await wait(250);
   await page.click(T + '.tree-head-cell.is-keywords'); await wait(250);
   t = await lines();
-  ok(t.indexOf('1 Tau tangles2') >= 0 && t.indexOf('0 Dementia') >= 0 && t.indexOf('0 Rest') >= 0, 'Keywords with the Concepts folded: the Concepts open, down to the keywords: ' + t.join(' / '));
+  ok(t.indexOf('1 Tau tangles1') >= 0 && t.indexOf('0 Dementia') >= 0 && t.indexOf('0 Rest') >= 0, 'Keywords with the Concepts folded: the Concepts open, down to the keywords: ' + t.join(' / '));
   await page.click(T + '.tree-head-cell.is-keywords'); await wait(250);
   ok((await lines()).length === n0, 'Keywords again: their aliases open');
   await page.click(T + '.tree-head-cell.is-root'); await wait(250);
-  ok((await lines()).join('|') === '0 Concept|0 Rest1|0 Dementia1', 'Categories: everything folded');
+  ok((await lines()).join('|') === '0 Concept|0 Rest1|0 Dementia2', 'Categories: everything folded');
   await page.click(T + '.tree-head-cell.is-aliases'); await wait(250);
   ok((await lines()).length === n0, 'Aliases: everything open, down to the aliases');
+  // the toolbox, in turn: down to the Concepts, the keywords, the aliases
+  const lvl = '.view-library .tree-tool-level';
+  ok(await page.textContent(lvl) === 'A', 'the toolbox shows: down to the aliases');
+  await page.click('.view-library .tree-tool-depth'); await wait(250);
+  ok((await lines()).join('|') === '0 Concept|0 Rest1|0 Dementia2' && await page.textContent(lvl) === 'C', 'then down to the Concepts');
+  await page.click('.view-library .tree-tool-depth'); await wait(250);
+  t = await lines();
+  ok(t.indexOf('1 Tau tangles1') >= 0 && t.indexOf('0 Dementia') >= 0 && await page.textContent(lvl) === 'K', 'then down to the keywords: ' + t.join(' / '));
+  await page.click('.view-library .tree-tool-depth'); await wait(250);
+  ok((await lines()).length === n0 && await page.textContent(lvl) === 'A', 'then everything open again');
   // ---- typing: back where it was when the box goes
   await wait(1500);
   const sc = await page.evaluate((sel) => {
@@ -154,7 +201,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.evaluate(() => { document.querySelector('[data-test-scroller]').scrollTop += 90; }); await wait(100);   // (as the keyboard would)
   await page.keyboard.press('Escape'); await wait(900);
   ok(sc === 120 && await page.evaluate(() => document.querySelector('[data-test-scroller]').scrollTop) === 120, 'the box gone: back where it was');
-  await named('Sleep').click(); await wait(200);
+  await page.click('.view-library .tree-tool-edit'); await wait(200);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.click('.view-library .search-tabs [data-sub=concepts]'); await wait(500);
   ok((await page.$$eval('.view-library .concept-cloud .concept-name', (n) => n.map((c) => c.textContent))).join('|') === 'Rest|Dementia', 'the Keywords subtab shows the same Concepts');

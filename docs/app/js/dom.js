@@ -511,6 +511,8 @@
     // a rolled scroll
     scroll: [['path', { d: 'M8 4.5h9a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-1V17a2.5 2.5 0 0 1-2.5 2.5H7a2.5 2.5 0 0 1-2.5-2.5v-1H8z' }], ['path', { d: 'M10.5 10.5h3M10.5 13.5h3' }]],
     menu: [['path', { d: 'M4 7h16M4 12h16M4 17h16' }]],
+    // levels: three steps, each further in
+    levels: [['path', { d: 'M3 6h9M7 12h9M11 18h9' }], ['circle', { cx: 4.5, cy: 12, r: .6 }]],
     move: [['path', { d: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3' }]],
     next: [['path', { d: 'M9.5 6l6 6-6 6' }]],
     // people linked to each other

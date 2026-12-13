@@ -408,18 +408,21 @@
    * for that keyword (after a keyword that has none yet, else as the last leaf), a keyword for no Concept: a box in
    * place that stays after each one added, one line down, for the next. A Concept's + keyword opens its list of
    * keywords, as under its chip on Keywords.
-   * A name held (or a right click) is chosen: a grey chip round it, and after every name a pen (rename it in place)
-   * and a bin (delete it). While one is chosen, a tap chooses more or lets one go; the bin beside the search box
-   * deletes all that are chosen, once confirmed. Deleting: a Concept (its keywords stay), a keyword under a Concept (it
+   * Edit mode (the pencil in the toolbox on the left, or a name held, which is then chosen): + keyword and + alias as
+   * the last leaves, and after every name a pen (rename it in place), arrows (move it: every place it can go shows
+   * Move ... here, at its own level or one up or down when nothing would be lost) and a bin (delete it). A tap chooses
+   * a name (a grey chip) or lets it go; the bin beside the search box deletes all that are chosen, once confirmed.
+   * The toolbox also shows the tree down to the Concepts, the keywords or the aliases, in turn. Deleting: a Concept (its keywords stay), a keyword under a Concept (it
    * leaves that Concept), a keyword in no Concept (gone, also from its papers), an alias.
-   * Not choosing, a Concept, a keyword with aliases or In no Concept tapped folds what hangs under it (again: opens).
+   * Not in edit mode, a Concept, a keyword with aliases or In no Concept tapped folds what hangs under it (again: opens).
    * Typing: the screen moves only as far as the keyboard needs, and back to where it was when the box goes.
    */
   function openKeywordTree(host) {
     var openAdd = null, addNode = null, addInput = null;   // the + that is a box now, kept while it is open
     var openDrop = null, dropMade = null;                  // the Concept whose list of keywords is open, and the list
     var chosen = {};                                       // the names held or tapped since: key -> what it is
-    function choosing() { return Object.keys(chosen).length > 0; }
+    var editing = false;                                   // edit mode: a name held, or the pencil in the toolbox
+    function choosing() { return editing; }
     var returnTo = null;                                   // where the screen was when a box was opened
     var folded = {};                                       // branches folded: what hangs under them is not drawn
     var moving = null;                                     // { key, info, text }: being moved; its places show
@@ -471,6 +474,28 @@
       var menu = v && v.querySelector('.ribbon .ribbon-menu');
       if (menu) menu.parentNode.insertBefore(tools, menu);
     })();
+    // the toolbox, on the left: it stays where it is on the screen as the tree scrolls by
+    var pencil = h('button.tree-tool.tree-tool-edit', { type: 'button', 'aria-label': 'Edit mode', title: 'Edit mode', 'aria-pressed': 'false', onclick: guard(function () {
+      editing = !editing;
+      if (!editing) { chosen = {}; moving = null; endRename(); openAdd = null; addNode = null; addInput = null; openDrop = null; dropMade = null; }
+      draw();
+    }) }, icon('edit', 20));
+    // the tree down to one level, in turn: Concepts, keywords, aliases (everything open)
+    var LEVELS = ['Concepts', 'Keywords', 'Aliases'];
+    function depthNow() {
+      var c = levelKeys(1), k = levelKeys(2);
+      if (c.length && c.every(function (x) { return folded[x]; })) return 1;
+      if (k.length && k.every(function (x) { return folded[x]; })) return 2;
+      return 3;
+    }
+    function showDepth(d) {
+      levelKeys(1).forEach(function (x) { if (d === 1) folded[x] = 1; else delete folded[x]; });
+      levelKeys(2).forEach(function (x) { if (d === 2) folded[x] = 1; else delete folded[x]; });
+      draw();
+    }
+    var depthTag = h('span.tree-tool-level');
+    var depthTool = h('button.tree-tool.tree-tool-depth', { type: 'button', onclick: guard(function () { showDepth(depthNow() % 3 + 1); }) }, icon('levels', 20), depthTag);
+    var toolbox = h('div.tree-toolbox', { role: 'toolbar', 'aria-label': 'Tree tools', 'aria-orientation': 'vertical' }, pencil, depthTool);
     var lastTop = false;   // drawing under the last Concept (or In no Concept): no line goes on below it
     var lastKw = false;    // drawing under the last keyword of a branch (nothing after it): the same one level down
     var livePart = null;   // the box being typed in, kept in the page while the rows are drawn again
@@ -483,7 +508,7 @@
       nodes.forEach(function (x) { if (x) row.appendChild(x); });
       return row;
     }
-    /** While choosing, after every name: a pen (rename it in place), arrows (move it) and a bin (delete it, once confirmed). */
+    /** In edit mode, after every name: a pen (rename it in place), arrows (move it) and a bin (delete it, once confirmed). */
     function acts(key, what, text, info) {
       if (!choosing() || renaming === key) return null;
       function act(cls, ic, label, fn) {
@@ -504,7 +529,7 @@
         act('tree-del', 'trash', 'Delete', function () { confirmDelete(one); }));
     }
     /**
-     * A name. Held: chosen (a grey chip). While choosing, a tap chooses it too, or lets it go. Not choosing, a tap
+     * A name. Held: chosen (a grey chip). In edit mode, a tap chooses it too, or lets it go. Not in edit mode, a tap
      * folds what hangs under it, or opens it again (fold: its key, and how many lines hang under it; none: a leaf).
      */
     function name(cls, key, text, info, fold) {
@@ -525,7 +550,7 @@
         draw();
       }
       // (the rows are drawn again under the finger: the phone's own long press and the lift do not count again)
-      function hold() { pressHeld = true; flip(); }
+      function hold() { pressHeld = true; if (!editing) { editing = true; chosen[key] = info; draw(); } else flip(); }
       function stop() { if (timer) { root.clearTimeout(timer); timer = null; } }
       el.addEventListener('pointerdown', function () {
         stop();
@@ -625,16 +650,132 @@
       if (roots.folders && roots.folders.render) roots.folders.render();
       return true;
     }
-    /** A place it can go, while moving: a dashed chip in place of the +. */
-    function moveHere(fn) {
-      return h('button.label-chip.tree-move-here', { type: 'button', onclick: guard(function () {
+    /**
+     * A place it can go, while moving: a dashed chip in place of the +. as: the level it takes there when that is not
+     * its own (a keyword as a Concept, say); ask: what happens, when something is merged on the way (asked first).
+     */
+    function moveHere(fn, as, ask) {
+      var text = moving.text;
+      function go() {
         var m = moving;
+        if (!m) return;
         moving = null;
         var now = fn(m);   // where it is now ({ key, info }), to stay chosen there; false: not moved
         if (now === false) { moving = m; return; }
         if (chosen[m.key]) { delete chosen[m.key]; if (now) chosen[now.key] = now.info; }
+        refreshLibrary(false);
         draw();
-      }) }, icon('next', 14), 'Move ' + moving.text + ' here');
+      }
+      return h('button.label-chip.tree-move-here', { type: 'button', onclick: guard(function () {
+        if (ask) D.dialog({ title: 'Move ' + text + '?', confirm: 'Move', body: ask, onConfirm: guard(go) }); else go();
+      }) }, icon('next', 14), 'Move ' + text + ' here' + (as ? ' as ' + as : ''));
+    }
+    /** What is moving, when it is a keyword (in a Concept or in none). */
+    function movingWord() { return movingKind(['out', 'keyword']); }
+    /** The new Concept a keyword or an alias becomes (moved up to the Concepts); null when there is one of that name. */
+    function asConcept(n) {
+      var made = conceptName(n);   // its name a keyword (added when new): '' when a Concept has it
+      if (!made) return null;
+      S.setConcepts(S.concepts().concat([{ name: made, words: [made] }]));
+      return { key: 'c|' + fk(made), info: { kind: 'concept', name: made } };
+    }
+    /** + Concept's place, while moving: a Concept to the top; a keyword or an alias up, as a Concept of its own. */
+    function moveToTop(first) {
+      var m = moving && moving.info;
+      if (!m) return null;
+      if (m.kind === 'concept') {
+        if (!first || fk(first.name) === fk(m.name)) return null;
+        return moveHere(function (mv) {
+          var list = S.concepts(), it = list.filter(function (x) { return fk(x.name) === fk(mv.info.name); })[0];
+          if (!it) return;
+          S.setConcepts([it].concat(list.filter(function (x) { return x !== it; })));
+          return { key: mv.key, info: mv.info };
+        });
+      }
+      var n = m.kind === 'alias' ? m.alias : m.word;
+      if (S.concepts().some(function (x) { return sameName(x.name, n); })) return null;
+      return moveHere(function (mv) {
+        var i = mv.info;
+        if (i.kind === 'alias') S.removeAlias(i.word, i.alias);
+        else { var list = outOf(S.concepts(), i); if (!list) return false; S.setConcepts(list); }
+        var now = asConcept(n);
+        if (!now) return false;
+        D.toast(n + ' is a Concept now');
+        return now;
+      }, 'a Concept');
+    }
+    /**
+     * A Concept's + keyword (c), or the one in no Concept (c null), while moving: a keyword there; an alias up, as a
+     * keyword; a Concept down, as a keyword (its keywords its aliases: only when none of them has aliases, which would
+     * be lost).
+     */
+    function moveToKeywords(c) {
+      var m = moving && moving.info;
+      if (!m) return null;
+      function inC(w) { return c && c.words.some(function (x) { return fk(x) === fk(w); }); }
+      function intoC(list, w) { return c ? list.map(function (x) { return fk(x.name) === fk(c.name) && !x.words.some(function (y) { return fk(y) === fk(w); }) ? { name: x.name, words: x.words.concat([w]) } : x; }) : list; }
+      function keyFor(w) { return c ? { key: 'k|' + fk(c.name) + '|' + fk(w), info: { kind: 'out', concept: c.name, word: w } } : { key: 'k||' + fk(w), info: { kind: 'keyword', word: w } }; }
+      if (m.kind === 'out' || m.kind === 'keyword') {
+        if (c ? inC(m.word) : m.kind !== 'out') return null;
+        return moveHere(function (mv) {
+          var list = outOf(S.concepts(), mv.info);
+          if (!list) return false;
+          S.setConcepts(intoC(list, mv.info.word));
+          D.toast(c ? mv.info.word + ' moved to ' + c.name : mv.info.word + ' taken out of ' + mv.info.concept);
+          // (in no Concept now, unless another Concept has it)
+          if (!c && S.concepts().some(function (x) { return x.words.some(function (y) { return fk(y) === fk(mv.info.word); }); })) return null;
+          return keyFor(mv.info.word);
+        });
+      }
+      if (m.kind === 'alias') {
+        return moveHere(function (mv) {
+          var a = U.capital(mv.info.alias);
+          S.removeAlias(mv.info.word, mv.info.alias);
+          S.addTag(a);
+          S.setConcepts(intoC(S.concepts(), a));
+          D.toast(a + ' is a keyword now');
+          return keyFor(a);
+        }, 'a keyword');
+      }
+      // a Concept, down a level
+      var con = S.concepts().filter(function (x) { return fk(x.name) === fk(m.name); })[0];
+      if (!con || (c && fk(c.name) === fk(con.name))) return null;
+      if (con.words.some(function (w) { return S.aliasesOf(w).length; })) return null;   // its aliases would be lost
+      var others = con.words.filter(function (w) { return fk(w) !== fk(con.name); });
+      return moveHere(function (mv) {
+        var nm = con.name;
+        S.setConcepts(S.concepts().filter(function (x) { return fk(x.name) !== fk(nm); }));
+        if (!S.tagCounts().some(function (t) { return fk(t.tag) === fk(nm); })) S.addTag(nm);
+        if (others.length) { S.retag(others, nm); S.addAliases(nm, others); }
+        S.setConcepts(intoC(S.concepts(), nm));
+        var used = conceptUses(nm);
+        D.toast(nm + ' is a keyword now' + (used ? '. @' + nm + ' was in your search logic: it matches nothing now.' : ''));
+        return keyFor(nm);
+      }, 'a keyword', others.length ? h('p', 'Its keywords (' + others.join(', ') + ') become aliases of ' + con.name + '; their papers get ' + con.name + '.') : null);
+    }
+    /** A keyword's + alias (w), while moving: an alias there; a keyword down, as an alias (only one with no aliases). */
+    function moveToAliases(w) {
+      var m = moving && moving.info;
+      if (!m) return null;
+      if (m.kind === 'alias') {
+        if (fk(m.word) === fk(w)) return null;
+        return moveHere(function (mv) {
+          S.removeAlias(mv.info.word, mv.info.alias);
+          S.addAliases(w, [mv.info.alias]);
+          D.toast(mv.info.alias + ' is an alias of ' + w + ' now');
+          return { key: 'a|' + fk(w) + '|' + fk(mv.info.alias), info: { kind: 'alias', word: w, alias: mv.info.alias } };
+        });
+      }
+      if ((m.kind === 'out' || m.kind === 'keyword') && fk(m.word) !== fk(w) && !S.aliasesOf(m.word).length) {
+        return moveHere(function (mv) {
+          var x = mv.info.word;
+          S.retag([x], w);
+          S.addAliases(w, [x]);
+          D.toast(x + ' is an alias of ' + w + ' now');
+          return { key: 'a|' + fk(w) + '|' + fk(x), info: { kind: 'alias', word: w, alias: x } };
+        }, 'an alias', h('p', m.word + ' becomes an alias of ' + w + ': its papers and Concepts get ' + w + '.'));
+      }
+      return null;
     }
     function movingKind(kinds) { return moving && kinds.indexOf(moving.info.kind) >= 0 ? moving.info : null; }
     /** A keyword taken out of the Concept it is in (false when that would leave the Concept with none). */
@@ -685,18 +826,8 @@
     }
     /** A Concept's + keyword: its list of keywords in place (tick one of yours after three letters, or type a new one). */
     function keywordAdder(c) {
-      var key = fk(c.name), mk = movingKind(['out', 'keyword']);
-      if (moving && !mk) return null;   // (while moving, only the places it can go)
-      if (mk) {
-        if (c.words.some(function (w) { return fk(w) === fk(mk.word); })) return null;
-        return moveHere(function (m) {
-          var list = outOf(S.concepts(), m.info);
-          if (!list) return false;
-          S.setConcepts(list.map(function (x) { return fk(x.name) === fk(c.name) ? { name: x.name, words: x.words.concat([m.info.word]) } : x; }));
-          D.toast(m.info.word + ' moved to ' + c.name);
-          return { key: 'k|' + fk(c.name) + '|' + fk(m.info.word), info: { kind: 'out', concept: c.name, word: m.info.word } };
-        });
-      }
+      var key = fk(c.name);
+      if (moving) return moveToKeywords(c);   // (while moving, only the places it can go)
       if (openDrop !== key) {
         var chip = h('button.label-chip.label-add.tree-add', { type: 'button', 'aria-label': 'Keywords for ' + c.name }, icon('plus', 14), 'keyword');
         chip.addEventListener('click', guard(function () { openDrop = key; dropMade = null; openAdd = null; addNode = null; addInput = null; endRename(); focusNext = 'drop'; draw(); }));
@@ -710,17 +841,7 @@
       return keepOr(dropMade.el);
     }
     function aliasAdder(path, w) {
-      var ma = movingKind(['alias']);
-      if (moving && !ma) return null;
-      if (ma) {
-        if (fk(ma.word) === fk(w)) return null;
-        return moveHere(function (m) {
-          S.removeAlias(m.info.word, m.info.alias);
-          S.addAliases(w, [m.info.alias]);
-          D.toast(m.info.alias + ' is an alias of ' + w + ' now');
-          return { key: 'a|' + fk(w) + '|' + fk(m.info.alias), info: { kind: 'alias', word: w, alias: m.info.alias } };
-        });
-      }
+      if (moving) return moveToAliases(w);
       return adder('+|' + path + '|' + fk(w), 'alias', 'Alias of ' + w, function (v) {
         v = v.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
         if (sameName(v, w)) { D.toast('That is the keyword itself'); return false; }
@@ -732,7 +853,7 @@
     }
     /** A keyword and, under it, its aliases. key: what its bin strikes (the keyword in that Concept, or the keyword itself). */
     function keywordLines(path, w, key, info) {
-      // (the + alias only while choosing: the last leaf, after its aliases; with none, where the first would be)
+      // (the + alias only in edit mode: the last leaf, after its aliases; with none, where the first would be)
       var al = S.aliasesOf(w), fold = al.length ? { key: 'f|' + key, n: al.length } : null;
       out.appendChild(line(1, false, [name('tree-kw', key, w, info, fold), acts(key, 'keyword', w, info)]));
       if (fold && folded[fold.key]) return;
@@ -749,8 +870,8 @@
       var concepts = S.concepts(), inSome = {}, live = {};
       concepts.forEach(function (c) { c.words.forEach(function (w) { inSome[fk(w)] = 1; }); });
       var loose = S.tagCounts().map(function (t) { return t.tag; }).filter(function (t) { return !inSome[fk(t)]; });
-      if (moving && !choosing()) moving = null;
-      var showLoose = loose.length || !concepts.length || !!movingKind(['out']);
+      if (!editing) { moving = null; chosen = {}; }
+      var showLoose = loose.length || !concepts.length || !!movingKind(['out', 'alias', 'concept']);
       // what is struck through and no longer there, the box of a line that went: forgotten
       concepts.forEach(function (c) {
         live['c|' + fk(c.name)] = 1; live[fk(c.name)] = 1;
@@ -761,17 +882,12 @@
       if (renaming && !live[renaming]) endRename();
       if (openAdd && openAdd !== 'concept' && !(openAdd === 'loose' && showLoose) && !live[openAdd]) { openAdd = null; addNode = null; addInput = null; }
       if (openDrop && !live[openDrop]) { openDrop = null; dropMade = null; }
-      // not choosing: no + keyword or + alias (+ Concept stays)
+      // not in edit mode: no + keyword or + alias (+ Concept stays)
       if (!choosing()) { if (openAdd && openAdd !== 'concept') { openAdd = null; addNode = null; addInput = null; } openDrop = null; dropMade = null; }
       // + Concept first (moving a Concept: first in the list)
       lastTop = false;
-      var mc = movingKind(['concept']);
-      if (mc && concepts.length && fk(concepts[0].name) !== fk(mc.name)) out.appendChild(line(0, false, [moveHere(function (m) {
-        var list = S.concepts(), it = list.filter(function (x) { return fk(x.name) === fk(m.info.name); })[0];
-        if (!it) return;
-        S.setConcepts([it].concat(list.filter(function (x) { return x !== it; })));
-        return { key: m.key, info: m.info };
-      })]));
+      var top = moving ? moveToTop(concepts[0]) : null;
+      if (top) out.appendChild(line(0, false, [top]));
       else if (!moving) out.appendChild(line(0, false, [adder('concept', 'Concept', 'Concept name', function (v) {
         var n = clean(v);
         if (!n) return false;
@@ -803,16 +919,8 @@
         out.appendChild(line(0, true, [name('tree-none', 'none', 'In no Concept', null, nf)]));
         lastTop = true;
         if (folded[nf.key]) { lastTop = false; place(); drawTools(); return; }
-        var mo = movingKind(['out']);
         var tailL = null;
-        if (mo && !loose.some(function (w) { return fk(w) === fk(mo.word); })) tailL = moveHere(function (m) {
-          var list = outOf(S.concepts(), m.info);
-          if (!list) return false;
-          S.setConcepts(list);
-          D.toast(m.info.word + ' taken out of ' + m.info.concept);
-          // (in no Concept now, unless another Concept has it)
-          return S.concepts().some(function (x) { return x.words.some(function (y) { return fk(y) === fk(m.info.word); }); }) ? null : { key: 'k||' + fk(m.info.word), info: { kind: 'keyword', word: m.info.word } };
-        });
+        if (moving) { var mo = movingWord(); tailL = mo && loose.some(function (w) { return fk(w) === fk(mo.word); }) ? null : moveToKeywords(null); }
         else if (choosing() && !moving) tailL = adder('loose', 'keyword', 'Keyword', function (v) {
           var n = clean(v), twin = S.tagCounts().filter(function (t) { return sameName(t.tag, n); })[0];
           if (!n) return false;
@@ -858,6 +966,12 @@
       });
     }
     function drawTools() {
+      var d = depthNow();
+      depthTag.textContent = LEVELS[d - 1].charAt(0);
+      depthTag.className = 'tree-tool-level is-' + LEVELS[d - 1].toLowerCase();
+      depthTool.setAttribute('aria-label', 'Shown down to ' + LEVELS[d - 1] + '. Show down to ' + LEVELS[d % 3]);
+      pencil.classList.toggle('is-on', editing);
+      pencil.setAttribute('aria-pressed', editing ? 'true' : 'false');
       D.clear(tools);
       var n = Object.keys(chosen).length;
       tools.hidden = !n || !tools.isConnected;
@@ -960,8 +1074,8 @@
     }
     D.clear(host);
     host.appendChild(h('div.form.org-form.tree-form',
-      h('p.note-line.tree-lead', 'An experiment: your Concepts, their keywords and their aliases as a tree. Hold a name to change: rename, delete, add. Tap a branch to fold it.'),
-      h('div.kw-tree', { role: 'tree', 'aria-label': 'Concepts, keywords and aliases' }, head, rowsBox)));
+      h('p.note-line.tree-lead', 'An experiment: your Concepts, their keywords and their aliases as a tree. Edit mode (the pencil, or hold a name): add, rename, move, delete. Tap a branch to fold it.'),
+      h('div.tree-body', toolbox, h('div.kw-tree', { role: 'tree', 'aria-label': 'Concepts, keywords and aliases' }, head, rowsBox))));
     draw();
   }
 

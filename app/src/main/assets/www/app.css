@@ -2690,7 +2690,7 @@ html[data-theme="day"] { color-scheme: light; }
 /* Tree (an experiment): Concepts, keywords and aliases joined by solid lines; over each level its name, written upwards */
 .tree-form { padding-top: 6px; }
 .tree-lead { margin: 0 0 8px; }
-.kw-tree { --tree-w: 48px; --tree-act: 26px; --tree-h: 28px; --tree-line: color-mix(in srgb, var(--text-3) 70%, transparent); overflow-x: auto; overflow-y: hidden; padding-bottom: 12px; font-size: var(--fs-s); }
+.kw-tree { --tree-w: 48px; --tree-act: 26px; --tree-h: 22px;  --tree-line: color-mix(in srgb, var(--text-3) 70%, transparent); overflow-x: auto; overflow-y: hidden; padding-bottom: 12px; font-size: var(--fs-s); }
 .tree-head { display: flex; align-items: flex-end; }
 .tree-head-cell { flex: none; width: var(--tree-w); display: flex; justify-content: center; align-items: flex-end; padding-bottom: 4px; }
 .tree-head-cell > span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: var(--fs-xs); line-height: var(--tree-w); color: var(--text-3); }
@@ -2724,12 +2724,12 @@ html[data-theme="day"] .tree-head-cell.is-concepts { color: var(--text); }
 .tree-act.tree-mov { color: var(--amber); }
 .tree-act.tree-mov.is-on { background: color-mix(in srgb, var(--amber) 18%, transparent); }
 .tree-name.is-moving { border-style: dashed; border-color: var(--amber); }
-.kw-tree .label-chip.tree-move-here { --c: var(--amber); align-self: center; min-height: 0; height: 22px; margin: 3px 0 3px 2px; padding: 0 8px; border: 1px dashed var(--amber); border-radius: 5px; background: color-mix(in srgb, var(--amber) 10%, transparent); color: var(--amber); font-size: var(--fs-xs); line-height: 20px; gap: 4px; }
+.kw-tree .label-chip.tree-move-here { --c: var(--amber); align-self: center; min-height: 0; height: 20px; margin: 1px 0 1px 2px; padding: 0 8px; border: 1px dashed var(--amber); border-radius: 5px; background: color-mix(in srgb, var(--amber) 10%, transparent); color: var(--amber); font-size: var(--fs-xs); line-height: 18px; gap: 4px; }
 .kw-tree .label-chip.tree-move-here .icon { width: 12px; height: 12px; }
 .tree-act:hover, .tree-act:active { background: color-mix(in srgb, currentColor 16%, transparent); }
 .tree-acts + .tree-add, .tree-acts + .tree-add-box, .tree-name + .tree-add, .tree-name + .tree-add-box { margin-left: 6px; }
 /* a name: a grey chip round it when chosen (its border always there, so nothing moves) */
-.tree-name { align-self: center; box-sizing: border-box; height: 22px; margin: 3px 0; padding: 0 5px; border: 1px solid transparent; border-radius: 5px; line-height: 20px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: default; }
+.tree-name { align-self: center; box-sizing: border-box; height: 20px; margin: 1px 0; padding: 0 5px; border: 1px solid transparent; border-radius: 5px; line-height: 18px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: default; }
 .tree-name.is-chosen { background: color-mix(in srgb, var(--text-3) 24%, transparent); border-color: color-mix(in srgb, var(--text-3) 60%, transparent); }
 .tree-name[role="button"] { cursor: pointer; }
 /* a branch folded: how many lines hang under it, small and grey */
@@ -2740,9 +2740,21 @@ html[data-theme="day"] .tree-name.tree-concept { color: var(--text); }
 .tree-kw { color: var(--link); }
 .tree-alias { color: var(--text-2); font-style: italic; }
 .tree-none { color: var(--text-3); }
-.kw-tree .label-chip.tree-add { align-self: center; min-height: 0; height: 20px; margin: 4px 0 4px 2px; padding: 0 7px; border: 1px dashed var(--line); border-radius: 5px; background: none; color: var(--text-3); font-size: var(--fs-xs); line-height: 18px; gap: 3px; }
+.kw-tree .label-chip.tree-add { align-self: center; min-height: 0; height: 20px; margin: 1px 0 1px 2px; padding: 0 7px; border: 1px dashed var(--line); border-radius: 5px; background: none; color: var(--text-3); font-size: var(--fs-xs); line-height: 18px; gap: 3px; }
 .kw-tree .label-chip.tree-add .icon { width: 11px; height: 11px; }
 .kw-tree .tree-add-box { margin-left: 2px; }
-.kw-tree .tree-add-box .org-chip-edit { height: 28px; }
-.kw-tree .tree-add-box .org-kw-ok, .kw-tree .tree-add-box .org-kw-no { width: 28px; height: 28px; }
+.kw-tree .tree-add-box .org-chip-edit { height: 26px; }
+.kw-tree .tree-add-box .org-kw-ok, .kw-tree .tree-add-box .org-kw-no { width: 26px; height: 26px; }
+/* the toolbox on the left: it stays on the screen as the tree scrolls by */
+.tree-body { display: flex; align-items: flex-start; gap: 6px; }
+.tree-body > .kw-tree { flex: 1 1 auto; min-width: 0; }
+.tree-toolbox { position: sticky; top: 8px; z-index: 2; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.tree-tool { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
+.tree-tool:active { background: color-mix(in srgb, var(--text-3) 16%, transparent); }
+.tree-tool-edit.is-on { background: color-mix(in srgb, var(--link) 22%, transparent); color: var(--link); }
+.tree-tool-level { position: absolute; right: 2px; bottom: 1px; font-size: var(--fs-xs); line-height: 1; }
+.tree-tool-level.is-concepts { color: #fff; font-weight: 700; }
+html[data-theme="day"] .tree-tool-level.is-concepts { color: var(--text); }
+.tree-tool-level.is-keywords { color: var(--link); }
+.tree-tool-level.is-aliases { font-style: italic; color: var(--text-2); }
 .kw-tree .tree-drop { box-sizing: border-box; width: min(320px, calc(100vw - 96px)); margin: 2px 0 8px 2px; white-space: normal; }
