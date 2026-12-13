@@ -971,7 +971,8 @@
    * the focus in fn (the screen then follows that box). A hold inside a hold changes nothing: the outer one keeps.
    * opts.anchor: an element that stays at the same height on the screen if it is still there afterwards (the chip
    *   tapped, when something above it opened or closed);
-   * opts.top: an element that must not end above the top of the scrolling box (the chip a closed list hung under).
+   * opts.top: an element that must not end above the top of the scrolling box (the chip a closed list hung under);
+   * opts.want: the place to keep (where the screen was before, say, a box was typed in), not where it is now.
    */
   function holdPlace(el, fn, opts) {
     if (!inPage(el)) return fn();
@@ -981,7 +982,7 @@
     // a hold still at work (the keyboard leaving, say) gives its place; one that has done its work, or that the screen
     // has since left, does not
     var live = was && (Date.now() <= was.until || Math.abs(sc.scrollTop - was.want) <= 1);
-    var hold = { want: live ? was.want : sc.scrollTop, busy: true, until: Date.now() + 1300, offs: [] };
+    var hold = { want: opts && typeof opts.want === 'number' ? opts.want : live ? was.want : sc.scrollTop, busy: true, until: Date.now() + 1300, offs: [] };
     // where an element is in the page (not on the screen): the same however far the page is scrolled
     function placeOf(x) { return x.getBoundingClientRect().top - (sc === doc.scrollingElement ? 0 : sc.getBoundingClientRect().top) + sc.scrollTop; }
     var anchor = opts && opts.anchor && inPage(opts.anchor) ? opts.anchor : null, at = anchor ? placeOf(anchor) : 0;
