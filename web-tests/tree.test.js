@@ -109,8 +109,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // a Concept: first in the list
   await lineOf('Rest').locator('.tree-mov').click(); await wait(250);
   ok((await lines())[0] === '0 Move Rest here', 'a Concept: to the top');
-  ok((await moves()).join('|') === 'Move Rest here', 'not down: its keyword has an alias, which would be lost');
-  await page.locator(T + '.tree-move-here').click(); await wait(400);
+  const rm = (await moves()).join('|');
+  ok(/^Move Rest here\|/.test(rm) && /Move Rest here as a keyword/.test(rm) && /Move Rest here as an alias/.test(rm), 'a Concept: to the top, or down as a keyword or as an alias (its keyword Sleep has an alias: it comes along): ' + rm);
+  await moveTo('Move Rest here'); await wait(400);
   ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name).join('|')) === 'Rest|Dementia', 'Rest first now');
   // across levels: a keyword up, as a Concept; a Concept down, as a keyword; an alias up, as a keyword; a keyword down, as an alias
   await lineOf('Owls').locator('.tree-mov').click(); await wait(250);
@@ -202,10 +203,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.evaluate(() => { document.querySelector('[data-test-scroller]').scrollTop += 90; }); await wait(100);   // (as the keyboard would)
   await page.keyboard.press('Escape'); await wait(900);
   ok(sc === 120 && await page.evaluate(() => document.querySelector('[data-test-scroller]').scrollTop) === 120, 'the box gone: back where it was');
+  // a Concept whose keywords have aliases, two levels down: all of it becomes aliases, no name lost (still in edit mode)
+  await page.locator(T + '.tree-line', { has: page.locator('.tree-concept', { hasText: /^Dementia$/ }) }).locator('.tree-mov').click(); await wait(250);
+  await page.locator(T + '.tree-move-here', { hasText: /as an alias$/ }).first().click(); await wait(300);   // (under Sleep)
+  const said3 = await page.textContent('.dialog');
+  ok(/The Concept Dementia goes; its keywords \(Tau tangles, Night\) and their aliases \(Tubulin associated unit, Owls\) become aliases of Sleep/.test(said3), 'asked, saying what comes along: ' + said3);
+  await page.click('.dialog .btn-primary'); await wait(400);
+  ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name).join('|') + '/' + TESS.store.aliasesOf('Sleep').slice().sort().join('|') + '/' + TESS.store.all({})[0].tags.join('|')) === 'Rest/Night|Owls|Tau tangles|Tubulin associated unit/Sleep',
+    'Dementia gone; its keywords and their aliases all aliases of Sleep; the paper has Sleep');
   await page.click('.view-library .tree-tool-edit'); await wait(200);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.click('.view-library .search-tabs [data-sub=concepts]'); await wait(500);
-  ok((await page.$$eval('.view-library .concept-cloud .concept-name', (n) => n.map((c) => c.textContent))).join('|') === 'Rest|Dementia', 'the Keywords subtab shows the same Concepts');
+  ok((await page.$$eval('.view-library .concept-cloud .concept-name', (n) => n.map((c) => c.textContent))).join('|') === 'Rest', 'the Keywords subtab shows the same Concepts');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('tree: ' + passed + ' passed, ' + failed + ' failed');

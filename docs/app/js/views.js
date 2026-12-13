@@ -8258,7 +8258,8 @@
    * keywords, as under its chip on Keywords.
    * Edit mode (the pencil in the toolbox on the left, or a name held, which is then chosen): + keyword and + alias as
    * the last leaves, and after every name a pen (rename it in place), arrows (move it: every place it can go shows
-   * Move ... here, at its own level or one up or down when nothing would be lost) and a bin (delete it). A tap chooses
+   * Move ... here, right under each parent, at its own level or another: what hangs under it comes along as aliases,
+   * so no name is lost) and a bin (delete it). A tap chooses
    * a name (a grey chip) or lets it go; the bin beside the search box deletes all that are chosen, once confirmed.
    * The toolbox also shows the tree down to the Concepts, the keywords or the aliases, in turn. Deleting: a Concept (its keywords stay), a keyword under a Concept (it
    * leaves that Concept), a keyword in no Concept (gone, also from its papers), an alias.
@@ -8554,8 +8555,7 @@
     }
     /**
      * A Concept's + keyword (c), or the one in no Concept (c null), while moving: a keyword there; an alias up, as a
-     * keyword; a Concept down, as a keyword (its keywords its aliases: only when none of them has aliases, which would
-     * be lost).
+     * keyword; a Concept down, as a keyword (its keywords, and their aliases, become its aliases: no name is lost).
      */
     function moveToKeywords(c) {
       var m = moving && moving.info;
@@ -8588,20 +8588,23 @@
       // a Concept, down a level
       var con = S.concepts().filter(function (x) { return fk(x.name) === fk(m.name); })[0];
       if (!con || (c && fk(c.name) === fk(con.name))) return null;
-      if (con.words.some(function (w) { return S.aliasesOf(w).length; })) return null;   // its aliases would be lost
       var others = con.words.filter(function (w) { return fk(w) !== fk(con.name); });
+      var theirs = [].concat.apply([], con.words.map(function (w) { return S.aliasesOf(w); }));
       return moveHere(function (mv) {
         var nm = con.name;
         S.setConcepts(S.concepts().filter(function (x) { return fk(x.name) !== fk(nm); }));
         if (!S.tagCounts().some(function (t) { return fk(t.tag) === fk(nm); })) S.addTag(nm);
-        if (others.length) { S.retag(others, nm); S.addAliases(nm, others); }
+        if (others.length) { S.retag(others, nm); S.addAliases(nm, others); }   // (their aliases go with them)
         S.setConcepts(intoC(S.concepts(), nm));
         var used = conceptUses(nm);
         D.toast(nm + ' is a keyword now' + (used ? '. @' + nm + ' was in your search logic: it matches nothing now.' : ''));
         return keyFor(nm);
-      }, 'a keyword', others.length ? h('p', 'Its keywords (' + others.join(', ') + ') become aliases of ' + con.name + '; their papers get ' + con.name + '.') : null);
+      }, 'a keyword', others.length ? h('p', 'Its keywords (' + others.join(', ') + ')' + (theirs.length ? ' and their aliases (' + theirs.join(', ') + ')' : '') + ' become aliases of ' + con.name + '; their papers get ' + con.name + '.') : null);
     }
-    /** A keyword's + alias (w), while moving: an alias there; a keyword down, as an alias (only one with no aliases). */
+    /**
+     * A keyword's + alias (w), while moving: an alias there; a keyword down, as an alias (its own aliases too); a
+     * Concept two down: it goes, and its keywords and their aliases become aliases of w. No name is lost.
+     */
     function moveToAliases(w) {
       var m = moving && moving.info;
       if (!m) return null;
@@ -8614,14 +8617,31 @@
           return { key: 'a|' + fk(w) + '|' + fk(mv.info.alias), info: { kind: 'alias', word: w, alias: mv.info.alias } };
         });
       }
-      if ((m.kind === 'out' || m.kind === 'keyword') && fk(m.word) !== fk(w) && !S.aliasesOf(m.word).length) {
+      if ((m.kind === 'out' || m.kind === 'keyword') && fk(m.word) !== fk(w)) {
+        var own = S.aliasesOf(m.word);
         return moveHere(function (mv) {
           var x = mv.info.word;
-          S.retag([x], w);
+          S.retag([x], w);   // (its aliases go to w with it)
           S.addAliases(w, [x]);
           D.toast(x + ' is an alias of ' + w + ' now');
           return { key: 'a|' + fk(w) + '|' + fk(x), info: { kind: 'alias', word: w, alias: x } };
-        }, 'an alias', h('p', m.word + ' becomes an alias of ' + w + ': its papers and Concepts get ' + w + '.'));
+        }, 'an alias', h('p', m.word + (own.length ? ' and its aliases (' + own.join(', ') + ')' : '') + ' become' + (own.length ? '' : 's') + ' an alias of ' + w + ': its papers and Concepts get ' + w + '.'));
+      }
+      if (m.kind === 'concept') {
+        var con = S.concepts().filter(function (x) { return fk(x.name) === fk(m.name); })[0];
+        if (!con || con.words.some(function (x) { return fk(x) === fk(w); })) return null;
+        var all = con.words.slice();
+        if (!all.some(function (x) { return fk(x) === fk(con.name); }) && S.tagCounts().some(function (t) { return fk(t.tag) === fk(con.name); })) all.push(con.name);
+        var theirs = [].concat.apply([], all.map(function (x) { return S.aliasesOf(x); }));
+        return moveHere(function (mv) {
+          var nm = con.name;
+          S.setConcepts(S.concepts().filter(function (x) { return fk(x.name) !== fk(nm); }));
+          S.retag(all, w);   // (their aliases go to w with them)
+          S.addAliases(w, all);
+          var used = conceptUses(nm);
+          D.toast(nm + ' is an alias of ' + w + ' now' + (used ? '. @' + nm + ' was in your search logic: it matches nothing now.' : ''));
+          return { key: 'a|' + fk(w) + '|' + fk(nm), info: { kind: 'alias', word: w, alias: nm } };
+        }, 'an alias', h('p', 'The Concept ' + con.name + ' goes; its keywords (' + all.join(', ') + ')' + (theirs.length ? ' and their aliases (' + theirs.join(', ') + ')' : '') + ' become aliases of ' + w + '; their papers and Concepts get ' + w + '.'));
       }
       return null;
     }
