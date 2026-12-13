@@ -1477,6 +1477,10 @@ html[data-theme="day"] .segment.net-tabs button.is-on, html[data-theme="day"] .s
 .shelf-loose .shelf-papers { padding: 0 6px; }
 /* a Personal library paper with a preprint: tap the purple mark for the preprint */
 button.badge-preprint.is-link { background: color-mix(in srgb, #9B8CFF 16%, transparent); cursor: pointer; padding: 0 7px; }
+/* where else a paper is kept (Zenodo, the NIMH Data Archive ...): purple chips like the preprint's, on a line under it */
+.repo-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 1px; }
+.repo-chips .badge-repo { margin: 0; font-style: normal; }
+.row-main .repo-chips { margin-top: 4px; }
 /* joining: the two ways in, the two ways to be verified, papers to tick */
 .join-big { margin-top: 12px; }
 .join-role { border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; padding: 12px 14px; background: none; color: inherit; font: inherit; }

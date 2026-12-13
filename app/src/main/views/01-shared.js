@@ -87,8 +87,21 @@
       h('span.row-main',
         h('span.row-title', r.title || 'Untitled'),
         names.length ? h('span.row-authors', M.authorsLine(names, 3)) : null,
-        sourceNode(r, 'span.row-source', false)),
+        sourceNode(r, 'span.row-source', false), repoChips(r)),
       h('span.row-flags', noticeBadge(r), r.pdf ? h('span.badge-pdf', 'PDF') : null));
+  }
+
+  /**
+   * Where else a paper is kept (a dataset at Zenodo, a record at the NIMH Data Archive): a purple chip each, under the
+   * preprint's, each opening the repository's page. null when there is none.
+   */
+  function repoChips(r, cls) {
+    var links = M.repoLinks ? M.repoLinks(r) : [];
+    if (!links.length) return null;
+    return h((cls || 'span') + '.repo-chips', { role: 'group', 'aria-label': 'Also kept at' }, links.map(function (l) {
+      return h('button.badge-preprint.badge-repo.is-link', { type: 'button', title: l.url, 'aria-label': 'Open it at ' + l.name,
+        onclick: guard(function (e) { e.stopPropagation(); e.preventDefault(); bridge.openUrl(l.url); }) }, l.name);
+    }));
   }
 
   function noticeBadge(r) {

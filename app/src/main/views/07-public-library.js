@@ -307,7 +307,7 @@
     /**
      * A preprint and its journal version (same title and first author), both in the Public library: one box, the
      * journal version's, with the preprint beside it (its PDF too); what brought either in is shown. Adding,
-     * removing or marking it low priority counts for both.
+     * removing or marking it low priority counts for both. The same for a copy kept at a repository (by title alone).
      */
     function pairVersions(items) {
       var R = TESS.records;
@@ -321,6 +321,9 @@
         a.sources = a.sources.concat(b.sources).filter(function (src) { if (seen[src.key]) return false; seen[src.key] = 1; return true; });
         if (!a.ref.abstract && b.ref.abstract) a.ref.abstract = b.ref.abstract;
       }
+      // the same work kept at a repository (a dataset at Zenodo, a record at the NIMH Data Archive): a purple chip on
+      // the paper of that title, not a box of its own; adding, removing or marking it low counts for both
+      if (R.joinRepos) items = R.joinRepos(items, function (x) { return x.ref; }, join);
       // the same paper by its DOI (OpenAlex can answer a preprint's DOI with the journal version): once
       var byDoi = {};
       items = items.filter(function (x) {

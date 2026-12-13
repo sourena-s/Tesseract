@@ -274,8 +274,21 @@
       h('span.row-main',
         h('span.row-title', r.title || 'Untitled'),
         names.length ? h('span.row-authors', M.authorsLine(names, 3)) : null,
-        sourceNode(r, 'span.row-source', false)),
+        sourceNode(r, 'span.row-source', false), repoChips(r)),
       h('span.row-flags', noticeBadge(r), r.pdf ? h('span.badge-pdf', 'PDF') : null));
+  }
+
+  /**
+   * Where else a paper is kept (a dataset at Zenodo, a record at the NIMH Data Archive): a purple chip each, under the
+   * preprint's, each opening the repository's page. null when there is none.
+   */
+  function repoChips(r, cls) {
+    var links = M.repoLinks ? M.repoLinks(r) : [];
+    if (!links.length) return null;
+    return h((cls || 'span') + '.repo-chips', { role: 'group', 'aria-label': 'Also kept at' }, links.map(function (l) {
+      return h('button.badge-preprint.badge-repo.is-link', { type: 'button', title: l.url, 'aria-label': 'Open it at ' + l.name,
+        onclick: guard(function (e) { e.stopPropagation(); e.preventDefault(); bridge.openUrl(l.url); }) }, l.name);
+    }));
   }
 
   function noticeBadge(r) {
@@ -1425,7 +1438,7 @@
     function say(text, button) { D.clear(status); status.appendChild(h('p', text)); if (button) status.appendChild(button); }
     function row(r) {
       var node = rowNode({ id: 0, title: r.title, authors: r.authors, editors: r.editors, year: r.year, journal: r.journal, journalAbbr: r.journalAbbr,
-        volume: r.volume, issue: r.issue, pages: r.pages, publisher: r.publisher, type: r.type, starred: false, pdf: '' }, guard(function () { chooseOnline(r); }));
+        volume: r.volume, issue: r.issue, pages: r.pages, publisher: r.publisher, type: r.type, repos: r.repos, starred: false, pdf: '' }, guard(function () { chooseOnline(r); }));
       var flags = node.querySelector('.row-flags');
       if (r._inLibrary !== null) flags.appendChild(h('span.badge-have', 'Have'));
       else if (r._free) flags.appendChild(h('span.badge-free', 'Free'));
@@ -4721,6 +4734,9 @@
       var mline = card.querySelector('.pcard-meta');
       if (mline) mline.appendChild(h('span.badge-preprint', 'Preprint version'));
     }
+    // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
+    var repos = repoChips(r, 'span'), head = card.querySelector('.pcard-head'), tags = card.querySelector('.pcard-tags');
+    if (repos && head) head.insertBefore(repos, tags);
     card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }
       if (textChosen()) return;   // held to select text: the paper stays as it is
@@ -5772,7 +5788,7 @@
     /**
      * A preprint and its journal version (same title and first author), both in the Public library: one box, the
      * journal version's, with the preprint beside it (its PDF too); what brought either in is shown. Adding,
-     * removing or marking it low priority counts for both.
+     * removing or marking it low priority counts for both. The same for a copy kept at a repository (by title alone).
      */
     function pairVersions(items) {
       var R = TESS.records;
@@ -5786,6 +5802,9 @@
         a.sources = a.sources.concat(b.sources).filter(function (src) { if (seen[src.key]) return false; seen[src.key] = 1; return true; });
         if (!a.ref.abstract && b.ref.abstract) a.ref.abstract = b.ref.abstract;
       }
+      // the same work kept at a repository (a dataset at Zenodo, a record at the NIMH Data Archive): a purple chip on
+      // the paper of that title, not a box of its own; adding, removing or marking it low counts for both
+      if (R.joinRepos) items = R.joinRepos(items, function (x) { return x.ref; }, join);
       // the same paper by its DOI (OpenAlex can answer a preprint's DOI with the journal version): once
       var byDoi = {};
       items = items.filter(function (x) {
@@ -7677,6 +7696,9 @@
       var meta = card.querySelector('.pcard-meta');
       if (pre && meta) meta.appendChild(h('button.badge-preprint.is-link', { type: 'button', 'aria-label': 'Open the preprint version',
         onclick: guard(function (e) { e.stopPropagation(); bridge.openUrl(pre); }) }, 'Preprint version'));
+      // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
+      var repos = repoChips(r), head = card.querySelector('.pcard-head');
+      if (repos && head) head.insertBefore(repos, card.querySelector('.pcard-tags'));
       swipeable(card, r, swipeCtx);
       if (!visiting && doomed[r.id]) markDoomed(card, true);
       root.requestAnimationFrame(function () { placeCorner(card); });

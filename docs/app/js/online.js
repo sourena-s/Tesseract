@@ -186,7 +186,8 @@
     return 'OpenAlex could not be reached.';
   }
 
-  function merged(list) { return TESS.records ? TESS.records.mergeByDoi(list) : list; }
+  /** The same paper once (by DOI), with its repository copies on it (a dataset at Zenodo ...: TESS.records.joinRepos). */
+  function merged(list) { return TESS.records ? TESS.records.joinRepos(TESS.records.mergeByDoi(list)) : list; }
 
   /** Semantic Scholar's search, the last resort when OpenAlex and Europe PMC have nothing. cb(list | null) */
   function searchSemantic(pq, cb) {
@@ -623,8 +624,20 @@
     ref._free = !!(w.open_access && w.open_access.is_oa);
     ref._oaType = w.type || '';   // OpenAlex's own type (erratum, retraction ...): notices go last in the Public library
     if (w.is_retracted) ref.retracted = true;
+    // kept at a repository that is not a preprint server (a dataset at Zenodo, a record at the NIMH Data Archive): a
+    // purple chip on the paper of the same title when that paper is there too (TESS.records.joinRepos)
+    var pl = w.primary_location || {}, page = pl.landing_page_url || (ref.doi ? 'https://doi.org/' + ref.doi : '');
+    if (src.type === 'repository' && w.type !== 'preprint' && page && !(TESS.records && TESS.records.isPreprint(ref)) && !PREPRINT_HOST.test(hostOf(page))) {
+      ref._repo = { name: repoName(src.display_name), url: page };
+    }
     return ref;
   }
+  /** A repository's name without its host or the word itself: "Zenodo (CERN ...)" is Zenodo. */
+  function repoName(s) {
+    var n = String(s || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+repository$/i, '').replace(/\s+/g, ' ').trim();
+    return n || 'Repository';
+  }
+  function hostOf(url) { var m = /^https?:\/\/([^/?#]+)/i.exec(url || ''); return m ? m[1].toLowerCase() : ''; }
 
   function oaList(filter, sort, cb) {
     L.get(oaUrl('works?per-page=100&select=' + OA_FIELDS + '&filter=' + filter + (sort ? '&sort=' + sort : '')), 'application/json', function (ev) {

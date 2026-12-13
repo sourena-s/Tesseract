@@ -245,6 +245,35 @@
     return out;
   }
 
+  /** A title to match a paper's repository copies by (they often list the authors differently): '' when too short. */
+  function titleOnly(r) {
+    var t = U.fold(r.title || '').replace(/[^a-z0-9]+/g, ' ').trim();
+    return t.length < 25 ? '' : t.slice(0, 160);
+  }
+  /**
+   * Records of the same work kept at repositories (a dataset at Zenodo, a deposit at the NIMH Data Archive: OpenAlex
+   * lists each as a work of its own, under the paper's title; online.js marks them _repo) joined into the paper of that
+   * title: it gets a line for each repository (M.repoLinks), and the repository's own record goes. The journal version
+   * before a preprint. A repository record with no paper of its title stays as it is. refOf(item) gives an item's
+   * paper; onJoin(host, item), if given, for whatever else goes with it.
+   */
+  function joinRepos(items, refOf, onJoin) {
+    refOf = refOf || function (x) { return x; };
+    var host = {};
+    (items || []).forEach(function (x) {
+      var r = refOf(x), k = r && !r._repo ? titleOnly(r) : '';
+      if (k && (!host[k] || (isPreprint(refOf(host[k])) && !isPreprint(r)))) host[k] = x;
+    });
+    return (items || []).filter(function (x) {
+      var r = refOf(x), k = r && r._repo ? titleOnly(r) : '', to = k ? host[k] : null;
+      if (!to) return true;
+      var hr = refOf(to);
+      hr.repos = M.normalizeRef({ repos: (hr.repos || []).concat([r._repo.name + '|' + r._repo.url]) }).repos;
+      if (onJoin) onJoin(to, x);
+      return false;
+    });
+  }
+
   /** "Same paper" key for a preprint and its journal version: the folded title and the first author's surname. */
   function versionKey(r) {
     var t = U.fold(r.title || '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -252,5 +281,5 @@
     return t.slice(0, 140) + '|' + surname((r.authors || [])[0] || '');
   }
 
-  TESS.records = { full: full, known: known, orcidOf: orcidOf, mergeByDoi: mergeByDoi, isPreprint: isPreprint, versionKey: versionKey, keyOf: keyOf, jatsText: jatsText };
+  TESS.records = { full: full, known: known, orcidOf: orcidOf, mergeByDoi: mergeByDoi, joinRepos: joinRepos, isPreprint: isPreprint, versionKey: versionKey, keyOf: keyOf, jatsText: jatsText };
 })(typeof window !== 'undefined' ? window : global);

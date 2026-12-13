@@ -163,6 +163,9 @@
       var mline = card.querySelector('.pcard-meta');
       if (mline) mline.appendChild(h('span.badge-preprint', 'Preprint version'));
     }
+    // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
+    var repos = repoChips(r, 'span'), head = card.querySelector('.pcard-head'), tags = card.querySelector('.pcard-tags');
+    if (repos && head) head.insertBefore(repos, tags);
     card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }
       if (textChosen()) return;   // held to select text: the paper stays as it is

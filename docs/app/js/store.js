@@ -36,7 +36,7 @@
     ['date', 'date', 's'], ['journal', 'journal', 's'], ['journalAbbr', 'journal_abbr', 's'], ['volume', 'volume', 's'],
     ['issue', 'issue', 's'], ['pages', 'pages', 's'], ['publisher', 'publisher', 's'], ['place', 'place', 's'], ['doi', 'doi', 's'],
     ['pmid', 'pmid', 's'], ['pmcid', 'pmcid', 's'], ['isbn', 'isbn', 's'], ['issn', 'issn', 's'], ['url', 'url', 's'],
-    ['preprint', 'preprint', 's'],
+    ['preprint', 'preprint', 's'], ['repos', 'repos', 'l'],
     ['abstract', 'abstract', 's'], ['keywords', 'keywords', 'l'], ['tags', 'tags', 'l'], ['language', 'language', 's'],
     ['notes', 'notes', 's'], ['citekey', 'citekey', 's'], ['source', 'source', 's']
   ];
@@ -87,7 +87,8 @@
     ['notices', "notices TEXT NOT NULL DEFAULT ''"],
     ['checked', 'checked INTEGER NOT NULL DEFAULT 0'],
     ['author_key', "author_key TEXT NOT NULL DEFAULT ''"],
-    ['preprint', "preprint TEXT NOT NULL DEFAULT ''"]
+    ['preprint', "preprint TEXT NOT NULL DEFAULT ''"],
+    ['repos', "repos TEXT NOT NULL DEFAULT ''"]
   ];
 
   function init(b) {
@@ -517,9 +518,9 @@
     var rows = [];
     if (page.length) {
       var byId = {};
-      query('SELECT ' + LIGHT + ', tags, notes, doi, pmid, pmcid, url, preprint FROM refs WHERE id IN (' + page.join(',') + ')').forEach(function (row) {
+      query('SELECT ' + LIGHT + ', tags, notes, doi, pmid, pmcid, url, preprint, repos FROM refs WHERE id IN (' + page.join(',') + ')').forEach(function (row) {
         var r = lightRow(row);
-        r.doi = row.doi || ''; r.pmid = row.pmid || ''; r.pmcid = row.pmcid || ''; r.url = row.url || ''; r.preprint = row.preprint || '';
+        r.doi = row.doi || ''; r.pmid = row.pmid || ''; r.pmcid = row.pmcid || ''; r.url = row.url || ''; r.preprint = row.preprint || ''; r.repos = String(row.repos || '').split('\n').filter(Boolean);
         r.hasNote = !!String(row.notes || '').trim();
         r.tags = String(row.tags || '').split('\n').filter(function (t) { return !!U.fold(t); });
         byId[r.id] = r;
@@ -581,9 +582,9 @@
     if (!ids.length) return [];
     var byId = {};
     for (var i = 0; i < ids.length; i += 400) {
-      query('SELECT ' + LIGHT + ', tags, notes, doi, pmid, pmcid, url, preprint FROM refs WHERE id IN (' + ids.slice(i, i + 400).map(Number).join(',') + ')').forEach(function (row) {
+      query('SELECT ' + LIGHT + ', tags, notes, doi, pmid, pmcid, url, preprint, repos FROM refs WHERE id IN (' + ids.slice(i, i + 400).map(Number).join(',') + ')').forEach(function (row) {
         var r = lightRow(row);
-        r.doi = row.doi || ''; r.pmid = row.pmid || ''; r.pmcid = row.pmcid || ''; r.url = row.url || ''; r.preprint = row.preprint || '';
+        r.doi = row.doi || ''; r.pmid = row.pmid || ''; r.pmcid = row.pmcid || ''; r.url = row.url || ''; r.preprint = row.preprint || ''; r.repos = String(row.repos || '').split('\n').filter(Boolean);
         r.hasNote = !!String(row.notes || '').trim();
         r.tags = String(row.tags || '').split('\n').filter(function (t) { return !!U.fold(t); });
         byId[r.id] = r;
