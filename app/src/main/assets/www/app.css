@@ -2687,20 +2687,35 @@ html[data-theme="day"] { color-scheme: light; }
 .org-find-input { height: 30px; padding: 0 32px 0 30px; }
 .org-find-clear { width: 30px; height: 30px; }
 
-/* Tree (an experiment): Concepts, keywords and aliases as the tree command draws folders */
+/* Tree (an experiment): Concepts, keywords and aliases joined by solid lines; over each level its name, written upwards */
 .tree-form { padding-top: 6px; }
 .tree-lead { margin: 0 0 8px; }
-.kw-tree { overflow-x: auto; padding-bottom: 12px; font-size: var(--fs-s); line-height: 22px; }
-.tree-line { display: flex; align-items: center; white-space: nowrap; min-height: 22px; }
-.tree-branch { flex: none; white-space: pre; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Roboto Mono', monospace; color: var(--text-3); }
-.tree-root-name { font-weight: 600; color: var(--text-2); }
+.kw-tree { --tree-w: 24px; --tree-h: 28px; --tree-line: color-mix(in srgb, var(--text-3) 70%, transparent); overflow-x: auto; padding-bottom: 12px; font-size: var(--fs-s); }
+.tree-head { display: flex; align-items: flex-end; }
+.tree-head-cell { flex: none; width: var(--tree-w); display: flex; justify-content: center; align-items: flex-end; padding-bottom: 4px; }
+.tree-head-cell > span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: var(--fs-xs); line-height: var(--tree-w); color: var(--text-3); }
+.tree-line { display: flex; align-items: flex-start; white-space: nowrap; min-height: var(--tree-h); }
+.tree-cell { flex: none; align-self: stretch; position: relative; width: var(--tree-w); }
+.tree-cell::before { content: ''; position: absolute; left: calc(var(--tree-w) / 2 - 1px); top: 0; bottom: 0; border-left: 1px solid var(--tree-line); }
+.tree-cell.is-end::before { bottom: auto; height: calc(var(--tree-h) / 2); }
+.tree-cell.is-tee::after, .tree-cell.is-end::after { content: ''; position: absolute; left: calc(var(--tree-w) / 2 - 1px); right: 0; top: calc(var(--tree-h) / 2 - 1px); border-top: 1px solid var(--tree-line); }
+.tree-del { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--tree-w); height: var(--tree-h); padding: 0; border: 0; border-radius: 6px; background: none; color: var(--danger); opacity: .8; cursor: pointer; }
+.tree-del:hover, .tree-del:active, .tree-del.is-on { opacity: 1; background: color-mix(in srgb, var(--danger) 16%, transparent); }
+.tree-del .icon { width: 14px; height: 14px; }
+.tree-dot { flex: none; position: relative; width: var(--tree-w); height: var(--tree-h); }
+.tree-dot::before { content: ''; position: absolute; left: calc(50% - 3px); top: calc(50% - 3px); width: 5px; height: 5px; border-radius: 50%; background: var(--tree-line); }
+.tree-name { line-height: var(--tree-h); padding: 0 8px 0 3px; }
 .tree-concept { font-weight: 600; color: color-mix(in srgb, var(--c, #888) 85%, white); }
-.tree-concept::before { content: '@'; opacity: .6; }
 .tree-kw { color: color-mix(in srgb, var(--c, #888) 85%, white); }
 html[data-theme="day"] .tree-concept, html[data-theme="day"] .tree-kw { color: color-mix(in srgb, var(--c, #888) 75%, black); }
 .tree-alias { color: var(--text-2); font-style: italic; }
 .tree-none { color: var(--text-3); }
-.kw-tree .label-chip.tree-add { min-height: 0; height: 20px; padding: 0 7px; border: 1px dashed var(--line); border-radius: 5px; background: none; color: var(--text-3); font-size: var(--fs-xs); line-height: 18px; gap: 3px; }
+.tree-name.is-marked { text-decoration: line-through; text-decoration-color: var(--danger); opacity: .6; }
+.kw-tree .label-chip.tree-add { align-self: center; min-height: 0; height: 20px; margin: 4px 0 4px 2px; padding: 0 7px; border: 1px dashed var(--line); border-radius: 5px; background: none; color: var(--text-3); font-size: var(--fs-xs); line-height: 18px; gap: 3px; }
 .kw-tree .label-chip.tree-add .icon { width: 11px; height: 11px; }
+.kw-tree .tree-add-box { margin-left: 2px; }
 .kw-tree .tree-add-box .org-chip-edit { height: 28px; }
 .kw-tree .tree-add-box .org-kw-ok, .kw-tree .tree-add-box .org-kw-no { width: 28px; height: 28px; }
+.kw-tree .tree-drop { box-sizing: border-box; width: min(320px, calc(100vw - 96px)); margin: 2px 0 8px 2px; white-space: normal; }
+.tree-marks { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: flex-end; gap: 8px; margin: 0 -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+.tree-marks[hidden] { display: none; }
