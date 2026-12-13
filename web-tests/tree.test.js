@@ -1,10 +1,10 @@
 /*
  * Search logic, Tree (an experiment, the second subtab): + Concept first, then Concepts, their keywords (with how many
  * papers have each, and the other Concepts a keyword is in) and their aliases as a tree joined by solid lines, the
- * levels named over it in a stair. An arrow before a branch folds it (remembered); a find box keeps what has the
+ * levels named over it in a stair. A tap on a branch folds it (remembered); a find box keeps what has the
  * letters typed. The toolbox on the left: the pencil (edit mode; a name held turns it on too, with that name chosen),
- * Add, Rename, Move and Delete for what is chosen, the levels and help. Moving, at its own level only: a green Move
- * here right under each place it can go; every change can be undone from the message after it; Back stops a move,
+ * Add, Rename and Delete for what is chosen, the levels and help. The move icon after a keyword or an alias: at its own
+ * level only, a green Move here right under each place it can go; every change can be undone from the message after it; Back stops a move,
  * then ends edit mode.
  * Run: node web-tests/tree.test.js   (needs Playwright)
  */
@@ -34,8 +34,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // each line: how deep it is, then what it holds (the name, its paper count, the other Concepts it is in)
   const lines = () => page.$$eval(T + '.tree-line', (n) => n.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + Array.from(l.children).filter((x) => !x.classList.contains('tree-cell') && !x.classList.contains('tree-twist')).map((x) => x.textContent.trim()).filter(Boolean).join(' ')));
   let t = await lines();
-  ok(t.join('|') === '0 Concept|0 Dementia|1 Tau 2|2 MAPT|1 Sleep 1 also in Rest|0 Rest|1 Sleep 1 also in Dementia|0 In no Concept|1 Owls 1', 'the tree: paper counts, the other Concept a keyword is in: ' + t.join(' / '));
-  ok(await page.$$eval(T + '.tree-line', (n) => n.every((l) => l.getBoundingClientRect().height <= 22.5)), 'the lines close together (22px)');
+  ok(t.join('|') === '0 Concept|0 Dementia|1 Tau 2|2 MAPT|1 Sleep 1|0 Rest|1 Sleep 1|0 In no Concept|1 Owls 1', 'the tree, with paper counts: ' + t.join(' / '));
+  ok(await page.$$eval(T + '.tree-line', (n) => n.every((l) => l.getBoundingClientRect().height <= 18.5)), 'the lines close together (18px)');
+  ok(!(await page.$(T + '.tree-twist')) && !(await page.$(T + '.tree-also')) && await page.$$eval(T + '.tree-cell:not(.is-blank)', (n) => n.every((c) => { const a = c.getBoundingClientRect(), l = c.parentNode.getBoundingClientRect(); return Math.abs(a.height - l.height) < 0.5; })), 'no arrows, no "also in": lines joined from line to line');
   const geo = await page.evaluate((sel) => {
     const c = Array.from(document.querySelectorAll(sel + '.tree-head-cell'));
     const tb = document.querySelector('.view-library .tree-toolbox'), k = document.querySelector(sel);
@@ -54,14 +55,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(await page.isVisible('.view-library .tree-lead'), 'help: the text shows');
   await page.click(TB + '.tree-tool-help'); await wait(150);
   // ---- folding: the arrow before a branch; remembered when the subtab is left and opened again
-  const twistOf = (cls, name) => page.locator(T + '.tree-line', { has: page.locator('.tree-' + cls, { hasText: new RegExp('^' + name + '(\\d+)?$') }) }).first().locator('.tree-twist');
+  const twistOf = (cls, name) => page.locator(T + '.tree-' + cls, { hasText: new RegExp('^' + name + '(\\d+)?$') }).first();   // (a tap on the name folds it)
   await twistOf('kw', 'Tau').click(); await wait(200);
   ok((await lines()).indexOf('2 MAPT') < 0 && (await lines()).indexOf('1 Tau1 2') >= 0, 'the arrow folds its aliases (with a count)');
   await twistOf('concept', 'Rest').click(); await wait(200);
-  ok((await lines()).indexOf('1 Sleep 1 also in Dementia') < 0, 'and a Concept');
+  ok((await lines()).indexOf('0 Rest1') >= 0, 'and a Concept');
   await page.click('.view-library .search-tabs [data-sub=concepts]'); await wait(300);
   await page.click('.view-library .search-tabs [data-sub=tree]'); await wait(400);
-  ok(await page.$$eval(T + '.tree-twist.is-shut', (n) => n.length) === 2, 'folded still after leaving the subtab');
+  ok(await page.$$eval(T + '.tree-name.is-folded', (n) => n.length) === 2, 'folded still after leaving the subtab');
   await twistOf('kw', 'Tau').click(); await wait(150); await twistOf('concept', 'Rest').click(); await wait(150);
   const n0 = (await lines()).length;
   ok(n0 === 9, 'all open again');
@@ -74,7 +75,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.fill('.view-library .tree-find input', 'mapt'); await wait(200);
   ok((await lines()).join('|') === '0 Concept|0 Dementia|1 Tau 2|2 MAPT', 'find: an alias, with its keyword and Concept: ' + (await lines()).join(' / '));
   await page.fill('.view-library .tree-find input', 'rest'); await wait(200);
-  ok((await lines()).join('|') === '0 Concept|0 Rest|1 Sleep 1 also in Dementia', 'find: a Concept, with all it holds: ' + (await lines()).join(' / '));
+  ok((await lines()).join('|') === '0 Concept|0 Rest|1 Sleep 1', 'find: a Concept, with all it holds: ' + (await lines()).join(' / '));
   await page.fill('.view-library .tree-find input', 'zzz'); await wait(200);
   ok(await page.isVisible('.view-library .org-find-none'), 'find: nothing has it, so it says');
   await page.click('.view-library .tree-find .org-find-clear'); await wait(200);
@@ -86,7 +87,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const pt = await named('kw', 'Owls').boundingBox();
   await page.mouse.move(pt.x + 5, pt.y + 5); await page.mouse.down(); await wait(650); await page.mouse.up(); await wait(300);
   ok((await picked()).join('|') === 'Owls' && Math.abs((await named('kw', 'Owls').boundingBox()).y - y0) < 1, 'held: edit mode, chosen, the name where it was');
-  ok(await page.getAttribute(TB + '.tree-tool-edit', 'aria-pressed') === 'true' && await page.isVisible(TB + '.tree-tool-move'), 'the pencil on, the edit tools show');
+  ok(await page.getAttribute(TB + '.tree-tool-edit', 'aria-pressed') === 'true' && await page.isVisible(TB + '.tree-tool-rename') && !(await page.$(TB + '.tree-tool-move')), 'the pencil on, the edit tools show (no Move: it is after each name)');
   t = await lines();
   ok(t.indexOf('2 alias') === t.indexOf('1 Owls 1') + 1 && t.filter((x) => /alias|keyword/.test(x)).length === 2, '+ alias only under the chosen keyword (and + keyword for no Concept): ' + t.join(' / '));
   ok(!(await page.isDisabled(TB + '.tree-tool-rename')) && !(await page.isDisabled(TB + '.tree-tool-delete')), 'one chosen: Rename, Move, Delete');
@@ -103,7 +104,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.keyboard.press('Escape'); await wait(200);
   // ---- Rename (one chosen), with Undo
   await page.click(TB + '.tree-tool-rename'); await wait(250);
-  const rbox = T + '.tree-rename-box input';
+  const rbox = T + '.tree-rename-box textarea';
+  ok(await page.evaluate((s) => { const b = document.querySelector(s); const r = b.getBoundingClientRect(); return b.rows === 2 && r.right <= window.innerWidth && r.width <= 260.5; }, rbox), 'the rename box: two lines, within the screen');
   ok(await page.inputValue(rbox) === 'Owls', 'Rename: a box with the name');
   await page.fill(rbox, 'night owls'); await page.keyboard.press('Enter'); await wait(400);
   ok(await page.evaluate(() => TESS.store.all({}).some((r) => r.tags.indexOf('Night owls') >= 0)) && (await picked()).join('|') === 'Night owls', 'renamed, in its papers; still chosen');
@@ -119,37 +121,30 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|')) === 'MAPT|Strigiformes|Night birds|Owls' && !(await page.$(rbox)), 'merged: Owls and its aliases are aliases of Tau: ' + await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|')));
   await page.click('.toast-action'); await wait(400);
   ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|') + '/' + TESS.store.aliasesOf('Owls').join('|')) === 'MAPT/Strigiformes|Night birds', 'Undo: as before');
-  // ---- moving: at its own level only; a green Move here right under each place it can go
+  // ---- moving: the move icon after a keyword or an alias; at its own level only, a green Move here right under each place
   const moves = () => page.$$eval(T + '.tree-move-here', (n) => n.map((x) => { const l = x.closest('.tree-line'); let p = l.previousElementSibling; return x.textContent + '@' + (p ? Array.from(p.querySelectorAll('.tree-name')).map((y) => y.textContent).join('') : ''); }));
-  await named('kw', 'Owls').click(); await wait(150); await named('alias', 'MAPT').click(); await wait(150);
-  await page.click(TB + '.tree-tool-move'); await wait(250);
-  ok(!(await page.$(T + '.tree-move-here')) && /not both/.test(await page.textContent('.toast')), 'a keyword and an alias together: not moved (each moves at its own level)');
-  await named('alias', 'MAPT').click(); await wait(150);
-  await page.click(TB + '.tree-tool-move'); await wait(250);
+  const moverOf = (cls, name) => page.locator(T + '.tree-line', { has: page.locator('.tree-' + cls, { hasText: new RegExp('^' + name + '$') }) }).first().locator('.tree-mov');
+  ok(await page.$$eval(T + '.tree-line', (n) => n.every((l) => { const nm = l.querySelector('.tree-name'), mv = l.querySelector('.tree-mov'); if (!nm) return true; if (nm.classList.contains('tree-concept') || nm.classList.contains('tree-none')) return !mv; return !!mv && mv.getBoundingClientRect().left >= nm.getBoundingClientRect().right - 0.5; })), 'a move icon after every keyword and alias (none on a Concept)');
+  await moverOf('kw', 'Owls').click(); await wait(250);
   ok((await moves()).join('|') === 'Move Owls here@Dementia|Move Owls here@Rest', 'Owls: Move here right under each Concept; nothing to another level: ' + (await moves()).join('|'));
-  ok(!(await page.$(T + '.tree-name.is-target')) && !(await page.$('.view-library .tree-moving')), 'no outlines, no bar');
   ok(await page.$$eval(T + '.tree-move-here', (n) => n.every((x) => getComputedStyle(x).borderTopStyle === 'dashed' && getComputedStyle(x).borderTopColor === 'rgb(34, 164, 71)')), 'green and dashed');
+  await moverOf('kw', 'Owls').click(); await wait(200);
+  ok(!(await page.$(T + '.tree-move-here')), 'its icon again: not moving');
+  await moverOf('kw', 'Owls').click(); await wait(250);
   await page.locator(T + '.tree-move-here').last().click(); await wait(400);
-  ok(await page.evaluate(() => TESS.store.concepts()[1].words.join('|')) === 'Sleep|Owls' && !(await page.$(T + '.tree-move-here')) && (await picked()).join('|') === 'Owls', 'moved into Rest, no question; still chosen');
+  ok(await page.evaluate(() => TESS.store.concepts()[1].words.join('|')) === 'Sleep|Owls' && !(await page.$(T + '.tree-move-here')), 'moved into Rest, no question');
   await page.click('.toast-action'); await wait(400);
   ok(await page.evaluate(() => TESS.store.concepts()[1].words.join('|')) === 'Sleep', 'Undo: out of Rest again');
   // an alias: to another keyword
-  await named('alias', 'MAPT').click(); await wait(150);
-  await page.click(TB + '.tree-tool-move'); await wait(250);
+  await moverOf('alias', 'MAPT').click(); await wait(250);
   ok((await moves()).join('|') === 'Move MAPT here@Sleep|Move MAPT here@Sleep|Move MAPT here@Owls', 'MAPT: under the other keywords: ' + (await moves()).join('|'));
   await page.locator(T + '.tree-move-here').first().click(); await wait(400);
   ok(await page.evaluate(() => TESS.store.aliasesOf('Sleep').join('|') + '/' + TESS.store.aliasesOf('Tau').length) === 'MAPT/0', 'MAPT an alias of Sleep');
   await page.click('.toast-action'); await wait(400);
-  // a keyword out of its Concept; a Concept has nowhere to go
-  await named('concept', 'Rest').click(); await wait(150);
-  await page.click(TB + '.tree-tool-move'); await wait(250);
-  ok(!(await page.$(T + '.tree-move-here')) && /A Concept has no other place/.test(await page.textContent('.toast')), 'a Concept: not moved');
-  await named('concept', 'Rest').click(); await wait(150);
+  // a keyword out of its Concept
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Night', words: ['Owls'] }])));
   await page.click(TB + '.tree-tool-edit'); await wait(150); await page.click(TB + '.tree-tool-edit'); await wait(200);   // (drawn again)
-  await page.locator(T + '.tree-line', { has: page.locator('.tree-concept', { hasText: /^Dementia$/ }) }).first().waitFor();
-  await page.locator(T + '.tree-kw', { hasText: /^Tau$/ }).click(); await wait(150);
-  await page.click(TB + '.tree-tool-move'); await wait(250);
+  await moverOf('kw', 'Tau').click(); await wait(250);
   ok((await moves()).join('|') === 'Move Tau here@Rest|Move Tau here@Night|Move Tau here@In no Concept', 'Tau: other Concepts, or In no Concept: ' + (await moves()).join('|'));
   await page.locator(T + '.tree-move-here').last().click(); await wait(400);
   ok(await page.evaluate(() => TESS.store.concepts()[0].words.join('|')) === 'Sleep' && (await lines()).indexOf('1 Tau 2') > (await lines()).indexOf('0 In no Concept'), 'Tau in no Concept now');
@@ -157,7 +152,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(await page.evaluate(() => TESS.store.concepts()[0].words.join('|')) === 'Tau|Sleep', 'Undo: back in Dementia');
   // ---- Back: stops moving, then ends edit mode
   await named('kw', 'Owls').click(); await wait(150);
-  await page.click(TB + '.tree-tool-move'); await wait(200);
+  await moverOf('kw', 'Owls').click(); await wait(200);
   await page.evaluate(() => TESS.views.back()); await wait(250);
   ok(!(await page.$(T + '.tree-move-here')) && (await picked()).join('|') === 'Owls', 'Back: the move stops, Owls still chosen');
   await page.evaluate(() => TESS.views.back()); await wait(250);
