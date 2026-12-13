@@ -214,7 +214,7 @@
     function say(text, button) { D.clear(status); status.appendChild(h('p', text)); if (button) status.appendChild(button); }
     function row(r) {
       var node = rowNode({ id: 0, title: r.title, authors: r.authors, editors: r.editors, year: r.year, journal: r.journal, journalAbbr: r.journalAbbr,
-        volume: r.volume, issue: r.issue, pages: r.pages, publisher: r.publisher, type: r.type, starred: false, pdf: '' }, guard(function () { chooseOnline(r); }));
+        volume: r.volume, issue: r.issue, pages: r.pages, publisher: r.publisher, type: r.type, repos: r.repos, starred: false, pdf: '' }, guard(function () { chooseOnline(r); }));
       var flags = node.querySelector('.row-flags');
       if (r._inLibrary !== null) flags.appendChild(h('span.badge-have', 'Have'));
       else if (r._free) flags.appendChild(h('span.badge-free', 'Free'));

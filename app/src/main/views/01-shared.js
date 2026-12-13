@@ -87,8 +87,21 @@
       h('span.row-main',
         h('span.row-title', r.title || 'Untitled'),
         names.length ? h('span.row-authors', M.authorsLine(names, 3)) : null,
-        sourceNode(r, 'span.row-source', false)),
+        sourceNode(r, 'span.row-source', false), repoChips(r)),
       h('span.row-flags', noticeBadge(r), r.pdf ? h('span.badge-pdf', 'PDF') : null));
+  }
+
+  /**
+   * Where else a paper is kept (a dataset at Zenodo, a record at the NIMH Data Archive): a purple chip each, under the
+   * preprint's, each opening the repository's page. null when there is none.
+   */
+  function repoChips(r, cls) {
+    var links = M.repoLinks ? M.repoLinks(r) : [];
+    if (!links.length) return null;
+    return h((cls || 'span') + '.repo-chips', { role: 'group', 'aria-label': 'Also kept at' }, links.map(function (l) {
+      return h('button.badge-preprint.badge-repo.is-link', { type: 'button', title: l.url, 'aria-label': 'Open it at ' + l.name,
+        onclick: guard(function (e) { e.stopPropagation(); e.preventDefault(); bridge.openUrl(l.url); }) }, l.name);
+    }));
   }
 
   function noticeBadge(r) {
@@ -916,11 +929,17 @@
 
 
   /**
-   * A box being typed in (or a list opened in place) stays in sight above the phone's keyboard: scrolled to the middle
-   * of what is left of the screen once the keyboard is up (the page shrinks for it: adjustResize), and at once.
+   * A box being typed in stays in sight above the phone's keyboard: scrolled to the middle of what is left of the
+   * screen once the keyboard is up (the page shrinks for it: adjustResize), and at once. Only while it is there to
+   * see: a box put away since, or one the person has left for another, no longer moves the screen.
    */
   function keepAboveKeyboard(el) {
-    function show() { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); } }
+    endHold(scrollerOf(el));   // the screen follows this box now, not the place it was kept at
+    function show() {
+      if (!inPage(el)) return;
+      if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && doc.activeElement !== el) return;
+      try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+    }
     root.setTimeout(show, 60);
     root.setTimeout(show, 380);   // after the keyboard has come up
     if (root.visualViewport) {
@@ -928,4 +947,91 @@
       root.visualViewport.addEventListener('resize', once);
       root.setTimeout(function () { root.visualViewport.removeEventListener('resize', once); }, 1500);
     }
+  }
+  function inPage(el) { return !!el && (el.isConnected === undefined ? doc.documentElement.contains(el) : el.isConnected); }
+  /** The box that scrolls up and down around an element (the view's body); the page itself when there is none. */
+  function scrollerOf(el) {
+    for (var x = el && el.parentNode; x && x.nodeType === 1 && x !== doc.body && x !== doc.documentElement; x = x.parentNode) {
+      var o = root.getComputedStyle(x).overflowY;
+      if (o === 'auto' || o === 'scroll') return x;
+    }
+    return doc.scrollingElement || doc.documentElement;
+  }
+  /** The text box being typed in, if any. */
+  function typingIn() {
+    var a = doc.activeElement;
+    return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|file|color|hidden)$/.test(a.type))) ? a : null;
+  }
+  /**
+   * The screen stays where it is while fn changes the page under it (a list closed, chips drawn again, a box put
+   * away), and while the keyboard goes away afterwards: the same place, not wherever the shorter page or the taller
+   * window would leave it. When the page has become too short for that place (a list closed near the end, the
+   * keyboard gone at the bottom), a blank stretch is kept at the end of the form for as long as the person stays that
+   * far down: it shrinks as they scroll back up. Their own scrolling ends the hold, and so does a text box that takes
+   * the focus in fn (the screen then follows that box). A hold inside a hold changes nothing: the outer one keeps.
+   * opts.anchor: an element that stays at the same height on the screen if it is still there afterwards (the chip
+   *   tapped, when something above it opened or closed);
+   * opts.top: an element that must not end above the top of the scrolling box (the chip a closed list hung under).
+   */
+  function holdPlace(el, fn, opts) {
+    if (!inPage(el)) return fn();
+    var sc = scrollerOf(el), was = sc.tessHold;
+    if (was && was.busy) return fn();
+    var typed = typingIn(), padHost = (el.closest && el.closest('.org-form')) || null;
+    // a hold still at work (the keyboard leaving, say) gives its place; one that has done its work, or that the screen
+    // has since left, does not
+    var live = was && (Date.now() <= was.until || Math.abs(sc.scrollTop - was.want) <= 1);
+    var hold = { want: live ? was.want : sc.scrollTop, busy: true, until: Date.now() + 1300, offs: [] };
+    // where an element is in the page (not on the screen): the same however far the page is scrolled
+    function placeOf(x) { return x.getBoundingClientRect().top - (sc === doc.scrollingElement ? 0 : sc.getBoundingClientRect().top) + sc.scrollTop; }
+    var anchor = opts && opts.anchor && inPage(opts.anchor) ? opts.anchor : null, at = anchor ? placeOf(anchor) : 0;
+    endHold(sc);
+    sc.tessHold = hold;
+    try { fn(); } finally { hold.busy = false; }
+    if (sc.tessHold !== hold) return;                       // ended inside fn (a box took over)
+    var now = typingIn();
+    if (now && now !== typed) { endHold(sc); return; }
+    if (anchor && inPage(anchor)) hold.want = Math.max(0, hold.want + placeOf(anchor) - at);
+    var top = opts && opts.top && inPage(opts.top) ? opts.top : null;
+    if (top && placeOf(top) - 8 < hold.want) hold.want = Math.max(0, placeOf(top) - 8);
+    function keep() {
+      if (sc.tessHold !== hold) return;
+      if (!inPage(padHost || sc) || Date.now() > hold.until) { endHold(sc); return; }
+      var max = sc.scrollHeight - sc.clientHeight;
+      if (hold.want > max + 0.5 && padHost) {
+        var pad = padHost.querySelector(':scope > .hold-pad') || padHost.appendChild(h('div.hold-pad', { 'aria-hidden': 'true' }));
+        pad.style.height = Math.ceil((pad.offsetHeight || 0) + hold.want - max) + 'px';
+        watchPad(sc, pad);
+      }
+      if (Math.abs(sc.scrollTop - hold.want) > 0.5) sc.scrollTop = hold.want;
+    }
+    keep();
+    if (root.requestAnimationFrame) root.requestAnimationFrame(keep);
+    [120, 350, 700, 1100].forEach(function (ms) { root.setTimeout(keep, ms); });
+    function resized() { hold.until = Math.max(hold.until, Date.now() + 400); keep(); root.setTimeout(keep, 80); }
+    function letGo() { endHold(sc); }
+    if (root.visualViewport) { root.visualViewport.addEventListener('resize', resized); hold.offs.push(function () { root.visualViewport.removeEventListener('resize', resized); }); }
+    root.addEventListener('resize', resized); hold.offs.push(function () { root.removeEventListener('resize', resized); });
+    ['wheel', 'touchmove'].forEach(function (ev) { sc.addEventListener(ev, letGo, { passive: true }); hold.offs.push(function () { sc.removeEventListener(ev, letGo); }); });
+    root.setTimeout(function () { if (sc.tessHold === hold) endHold(sc); }, 2400);
+  }
+  function endHold(sc) {
+    var hold = sc && sc.tessHold;
+    if (!hold) return;
+    sc.tessHold = null;
+    hold.offs.forEach(function (off) { off(); });
+  }
+  /** The blank stretch at the end goes as the person scrolls back up: never more of it than where they are needs. */
+  function watchPad(sc, pad) {
+    if (pad.watched) return;
+    pad.watched = true;
+    function trim() {
+      if (!inPage(pad)) { sc.removeEventListener('scroll', trim); return; }
+      if (sc.tessHold) return;                               // still being kept in place
+      var hgt = pad.offsetHeight, need = Math.ceil(sc.scrollTop - (sc.scrollHeight - sc.clientHeight - hgt));
+      if (need >= hgt) return;
+      if (need <= 0) { sc.removeEventListener('scroll', trim); pad.parentNode.removeChild(pad); }
+      else pad.style.height = need + 'px';
+    }
+    sc.addEventListener('scroll', trim, { passive: true });
   }

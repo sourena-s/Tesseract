@@ -664,6 +664,9 @@
       var meta = card.querySelector('.pcard-meta');
       if (pre && meta) meta.appendChild(h('button.badge-preprint.is-link', { type: 'button', 'aria-label': 'Open the preprint version',
         onclick: guard(function (e) { e.stopPropagation(); bridge.openUrl(pre); }) }, 'Preprint version'));
+      // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
+      var repos = repoChips(r), head = card.querySelector('.pcard-head');
+      if (repos && head) head.insertBefore(repos, card.querySelector('.pcard-tags'));
       swipeable(card, r, swipeCtx);
       if (!visiting && doomed[r.id]) markDoomed(card, true);
       root.requestAnimationFrame(function () { placeCorner(card); });

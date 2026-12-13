@@ -615,7 +615,7 @@ async function developerInvite(rest, user, input, deps) {
 // what a shared library keeps of each paper: its record and keywords, field by field; never the owner's notes, stars
 // or PDFs, nor a field added to the app later until it is named here
 const SHARED_REF_KEEP = ['type', 'title', 'authors', 'editors', 'year', 'date', 'journal', 'journalAbbr', 'journal_abbr', 'volume', 'issue', 'pages',
-  'publisher', 'place', 'doi', 'pmid', 'pmcid', 'isbn', 'issn', 'url', 'preprint', 'abstract', 'keywords', 'tags', 'language', 'citekey', 'source',
+  'publisher', 'place', 'doi', 'pmid', 'pmcid', 'isbn', 'issn', 'url', 'preprint', 'repos', 'abstract', 'keywords', 'tags', 'language', 'citekey', 'source',
   'added', 'modified', 'notices'];
 // and of the owner's settings, only what draws the library as they see it
 const SHARED_META = ['concepts', 'label_colours', 'spare_tags'];

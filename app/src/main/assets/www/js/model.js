@@ -190,6 +190,27 @@
 
   function validType(t) { return has(TYPE_LABEL, t) ? t : ''; }
 
+  /**
+   * Where else the same work is kept, a line each: a repository's name and its page ("Zenodo|https://doi.org/...").
+   * A dataset at Zenodo or a record at the NIMH Data Archive under the paper's own title. One line per repository.
+   */
+  function cleanRepos(list) {
+    if (!list) return [];
+    if (typeof list === 'string') list = list.split('\n');
+    var out = [], seen = {};
+    list.forEach(function (line) {
+      var m = /^([^|]*)\|(.*)$/.exec(U.cleanLine(line)), name = m ? U.cleanLine(m[1]) : '', url = m ? cleanUrl(m[2]) : '';
+      if (!name || !url || seen[U.fold(name)]) return;
+      seen[U.fold(name)] = 1;
+      out.push(name + '|' + url);
+    });
+    return out;
+  }
+  /** A paper's repository copies, as { name, url }. */
+  function repoLinks(r) {
+    return cleanRepos(r && r.repos).map(function (line) { var i = line.indexOf('|'); return { name: line.slice(0, i), url: line.slice(i + 1) }; });
+  }
+
   function cleanUrl(s) {
     s = U.cleanLine(s).split(' ')[0] || '';
     if (/^www\./i.test(s)) s = 'https://' + s;
@@ -226,6 +247,7 @@
     r.issn = U.cleanLine(raw.issn);
     r.url = cleanUrl(raw.url);
     r.preprint = U.cleanDoi(raw.preprint) || cleanUrl(raw.preprint);
+    r.repos = cleanRepos(raw.repos);
     r.abstract = U.clean(U.stripTags(raw.abstract)).replace(/^abstract[:.\s]+/i, '');
     r.keywords = cleanList(raw.keywords);
     // a keyword by its main name (an alias, such as AD, becomes Alzheimer's disease), once
@@ -266,6 +288,8 @@
     if ((!out.editors || !out.editors.length) && incoming.editors && incoming.editors.length) { out.editors = incoming.editors.slice(); changed.push('editors'); }
     var kw = U.uniq((out.keywords || []).concat(incoming.keywords || []));
     if (kw.length !== (out.keywords || []).length) { out.keywords = kw; changed.push('keywords'); }
+    var rp = cleanRepos((out.repos || []).concat(incoming.repos || []));
+    if (rp.length !== cleanRepos(out.repos).length) { out.repos = rp; changed.push('repos'); }
     var tg = U.uniq((out.tags || []).concat(incoming.tags || []));
     if (tg.length !== (out.tags || []).length) { out.tags = tg; changed.push('tags'); }
     if (incoming.notes && U.fold(out.notes || '').indexOf(U.fold(incoming.notes)) < 0) {
@@ -399,7 +423,7 @@
     cleanJournal: cleanJournal,
     TYPES: TYPES, TYPE_LABEL: TYPE_LABEL,
     normalizeName: normalizeName, nameParts: nameParts, shortName: shortName, authorsLine: authorsLine, cleanNames: cleanNames,
-    normalizeRef: normalizeRef, isEmptyRef: isEmptyRef, mergeRefs: mergeRefs,
+    normalizeRef: normalizeRef, isEmptyRef: isEmptyRef, mergeRefs: mergeRefs, repoLinks: repoLinks,
     searchText: searchText, sortAuthor: sortAuthor, makeCiteKey: makeCiteKey,
     sourceLine: sourceLine, formatCitation: formatCitation, bestUrl: bestUrl, pdfDisplayName: pdfDisplayName,
     journalCase: journalCase, looksCorporate: looksCorporate
