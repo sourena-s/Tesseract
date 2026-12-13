@@ -23,7 +23,9 @@ import java.nio.charset.StandardCharsets;
 /**
  * The Tesseract network (a Supabase project): signing in with an emailed code, calls on behalf of the signed-in
  * member, and the background check for new followers and messages. The session tokens stay here, in app-private
- * preferences left out of backups; the web layer only sees results.
+ * preferences (entries named s_cloud_..., which Bridge.secretGet and secretSet refuse): the web layer only sees
+ * results. Android's backup carries them only when it is encrypted (res/xml/*_rules.xml), so that a restored phone
+ * stays signed in.
  */
 final class Cloud {
 

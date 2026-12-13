@@ -4,6 +4,7 @@
 //                        app's lookups before sign-up (papers by a corresponding author's email, a paper's contact authors)
 // deps: { fetch, env, now?: () => Date }. env holds SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY,
 // and optionally NCBI_API_KEY, BREVO_API_KEY, MAIL_FROM, ENDORSE_PAGE, TEST_MEMBERS.
+// Needs the migrations through 20261213100000_security_review.sql (take_hit, proved_accounts): deploy those first.
 
 import {
   papersWithEmail, identityFrom, findPaper, emailDomain, freeMail, fold, peerReviewed, cleanAffiliation, paperContacts, endorsersByName, nameMatches,
@@ -62,9 +63,15 @@ export function signInMethods(req) {
     return null;
   }
 }
+const CODE_METHODS = ['otp', 'magiclink', 'email/signup', 'recovery', 'invite'];
 function provedByCode(req) {
   const m = signInMethods(req);
-  return !m || m.some((x) => x === 'otp' || x === 'magiclink' || x === 'email/signup' || x === 'recovery' || x === 'invite');
+  return !m || m.some((x) => CODE_METHODS.includes(x));
+}
+/** The token itself says the session was made with an emailed code (a token that cannot be read does not count). */
+function codeSession(req) {
+  const m = signInMethods(req);
+  return !!m && m.some((x) => CODE_METHODS.includes(x));
 }
 
 function db(deps) {
@@ -141,8 +148,13 @@ export async function app(req, deps) {
     return fail('terms', 'Accept the Terms of Use and Privacy Notice first', 403);
   }
   try {
+    // what goes on to PubMed: so many an hour from one account (the lookups before sign-up are limited by connection)
+    if (input && PUBMED_ACTIONS.includes(input.action) && !(await takeHit(rest, deps, 'account:' + user.id, ACCOUNT_LOOKUPS_PER_HOUR))) {
+      return fail('limit', 'Too many lookups; try again in an hour', 429);
+    }
     switch (input && input.action) {
       case 'status': return json(await status(rest, user, deps));
+      case 'first_proof': return await firstProof(req, rest, user, deps);
       case 'check_author': return await checkAuthor(rest, user, deps, input);
       case 'find_endorsers': return await findEndorsers(user, input, deps);
       case 'send_address_code': return await sendAddressCode(rest, user, input, deps);
@@ -167,6 +179,39 @@ export async function app(req, deps) {
   } catch (e) {
     return serverError(e);
   }
+}
+
+const PUBMED_ACTIONS = ['check_author', 'find_endorsers', 'my_papers', 'affiliation_from_paper'];
+const ACCOUNT_LOOKUPS_PER_HOUR = 60;
+
+/**
+ * One more hit for a key (an address, an account), unless it already has `most` in the last hour: counted and added
+ * in one step in the database (take_hit), so requests that arrive together cannot all slip under the limit.
+ */
+async function takeHit(rest, deps, who, most) {
+  return (await rest('rpc/take_hit', { method: 'POST', body: { who, most, at: nowOf(deps).toISOString() } })) === true;
+}
+
+/**
+ * Right after signing in with an emailed code, before a password is chosen. Anyone can sign up with a password for an
+ * address that is not theirs and wait for its owner to join: the owner's code would open the same account, and the
+ * stranger's password would still work on it. So the first time an account is seen signed in by code, whatever
+ * password it had is replaced by a random one and its other sessions are ended; the owner then chooses their own.
+ * Done once for an account (proved_accounts), so a password chosen later stays when a code is used again.
+ */
+async function firstProof(req, rest, user, deps) {
+  if (!codeSession(req)) return json({ proved: false });
+  const seen = await rest('proved_accounts?select=user_id&user_id=eq.' + user.id);
+  if (seen && seen.length) return json({ proved: true, first: false });
+  const base = deps.env.SUPABASE_URL.replace(/\/$/, '');
+  const headers = { apikey: deps.env.SUPABASE_ANON_KEY || deps.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: req.headers.get('Authorization'), 'Content-Type': 'application/json' };
+  // with the owner's own session, which stays; a password no one knows (letters, digits and a sign, for any password rule)
+  const put = await deps.fetch(base + '/auth/v1/user', { method: 'PUT', headers, body: JSON.stringify({ password: newToken() + 'aA1!' }) });
+  if (!put.ok) throw new Error('Password reset ' + put.status + ': ' + (await put.text()).slice(0, 200));
+  const out = await deps.fetch(base + '/auth/v1/logout?scope=others', { method: 'POST', headers });
+  if (!out.ok) throw new Error('Ending other sessions ' + out.status);
+  await rest('proved_accounts?on_conflict=user_id', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal', body: { user_id: user.id } });
+  return json({ proved: true, first: true });
 }
 
 async function status(rest, user, deps) {
@@ -567,8 +612,11 @@ async function developerInvite(rest, user, input, deps) {
 
 // ------------------------------------------------------------------ shared private libraries
 
-// what a shared library keeps of each paper: its record and keywords; never the owner's notes, stars or PDFs
-const SHARED_REF_DROP = ['notes', 'priority', 'starred', 'pdf', 'pdf_name', 'pdf_size', 'pdfName', 'pdfSize', 'checked', 'id'];
+// what a shared library keeps of each paper: its record and keywords, field by field; never the owner's notes, stars
+// or PDFs, nor a field added to the app later until it is named here
+const SHARED_REF_KEEP = ['type', 'title', 'authors', 'editors', 'year', 'date', 'journal', 'journalAbbr', 'journal_abbr', 'volume', 'issue', 'pages',
+  'publisher', 'place', 'doi', 'pmid', 'pmcid', 'isbn', 'issn', 'url', 'preprint', 'abstract', 'keywords', 'tags', 'language', 'citekey', 'source',
+  'added', 'modified', 'notices'];
 // and of the owner's settings, only what draws the library as they see it
 const SHARED_META = ['concepts', 'label_colours', 'spare_tags'];
 
@@ -589,7 +637,7 @@ async function gzipBase64(text) {
 export function sharedLibrary(backup) {
   const refs = (Array.isArray(backup.refs) ? backup.refs : []).map((r) => {
     const o = {};
-    Object.keys(r || {}).forEach((k) => { if (!SHARED_REF_DROP.includes(k)) o[k] = r[k]; });
+    SHARED_REF_KEEP.forEach((k) => { if (r && Object.prototype.hasOwnProperty.call(r, k)) o[k] = r[k]; });
     return o;
   });
   const meta = {};
@@ -947,10 +995,9 @@ async function signInAddress(rest, input, deps) {
   // passwords tried for one address: at most SIGN_IN_TRIES_PER_HOUR an hour from anywhere, so the account's password
   // cannot be guessed here from many connections; counted for every address alike, so the limit says nothing about
   // which addresses belong to an account
-  const now = nowOf(deps), who = 'sign_in:' + email;
-  const tries = await rest('lookup_hits?select=at&ip=eq.' + encodeURIComponent(who) + '&at=gt.' + encodeURIComponent(new Date(now.getTime() - 3600000).toISOString()));
-  if (tries && tries.length >= SIGN_IN_TRIES_PER_HOUR) return fail('limit', 'Too many tries for this address; try again in an hour, or sign in with your institutional address', 429);
-  await rest('lookup_hits', { method: 'POST', prefer: 'return=minimal', body: { ip: who, at: now.toISOString() } });
+  if (!(await takeHit(rest, deps, 'sign_in:' + email, SIGN_IN_TRIES_PER_HOUR))) {
+    return fail('limit', 'Too many tries for this address; try again in an hour, or sign in with your institutional address', 429);
+  }
   const row = (await rest('member_emails?select=id&email=eq.' + encodeURIComponent(email)))[0];
   if (!row) return json({ email: null });
   const base = deps.env.SUPABASE_URL.replace(/\/$/, '');
@@ -1054,14 +1101,8 @@ function callerOf(req) {
 
 /** At most LOOKUPS_PER_HOUR lookups an hour from one address: a Response when over, else null. */
 async function overLimit(rest, deps, who) {
-  const now = nowOf(deps);
-  const hourAgo = new Date(now.getTime() - 3600000).toISOString();
-  const hits = await rest('lookup_hits?select=at&ip=eq.' + encodeURIComponent(who) + '&at=gt.' + encodeURIComponent(hourAgo));
-  if (hits && hits.length >= LOOKUPS_PER_HOUR) return fail('limit', 'Too many lookups from this connection; try again in an hour', 429);
-  await rest('lookup_hits', { method: 'POST', prefer: 'return=minimal', body: { ip: who, at: now.toISOString() } });
-  // now and then, forget hits older than a day
-  if (Math.random() < 0.02) await rest('lookup_hits?at=lt.' + encodeURIComponent(new Date(now.getTime() - 86400000).toISOString()), { method: 'DELETE', prefer: 'return=minimal' });
-  return null;
+  if (await takeHit(rest, deps, who, LOOKUPS_PER_HOUR)) return null;
+  return fail('limit', 'Too many lookups from this connection; try again in an hour', 429);
 }
 
 /** A lookup answer kept for CACHE_HOURS, so the same question does not go to PubMed again. */

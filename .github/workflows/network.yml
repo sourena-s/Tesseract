@@ -10,6 +10,11 @@ on:
     branches: [main]
     paths: ['supabase/**']
 
+# This run holds the project's access token and database password: it reads the repository and nothing more, and its
+# actions and the Supabase CLI are pinned (an exact commit, an exact version), so neither changes unseen.
+permissions:
+  contents: read
+
 concurrency:
   group: network
   cancel-in-progress: false
@@ -23,7 +28,7 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
 
       - name: Check the settings
         id: ready
@@ -39,10 +44,10 @@ jobs:
             echo "go=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb   # v1.7.3
         if: steps.ready.outputs.go == 'true'
         with:
-          version: latest
+          version: 2.122.1
 
       - name: Database tables and rules
         if: steps.ready.outputs.go == 'true'

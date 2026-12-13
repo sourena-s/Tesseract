@@ -17,6 +17,14 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 (async () => {
   const server = http.createServer((req, res) => {
+    // another site's page with the app inside a frame (one that may not take the window over, one that may)
+    const framing = /^\/(caged|open)-frame\.html$/.exec(req.url.split('?')[0]);
+    if (framing) {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<!doctype html><title>Another site</title><iframe id="f" width="900" height="700" ' +
+        (framing[1] === 'caged' ? 'sandbox="allow-scripts allow-same-origin" ' : '') + 'src="/app/"></iframe>');
+      return;
+    }
     let p = decodeURIComponent(req.url.split('?')[0]).replace(/^\/app\/?/, '/');
     if (p === '/' || p === '') p = '/index.html';
     const file = path.join(APP, p);
@@ -118,6 +126,22 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   ok(after === depth - 1, 'Back closes the paper (' + depth + ' -> ' + after + ')');
 
   ok(!errors.length, 'no page errors: ' + errors.join(' | '));
+
+  // inside another page's frame the app does not start: it takes the whole window, or stays hidden
+  const outer = await context.newPage();
+  await outer.goto(base.replace(/app\/$/, 'open-frame.html'));
+  await outer.waitForSelector('.view-folders', { timeout: 20000 });
+  ok(/\/app\/(#.*)?$/.test(outer.url()) && !(await outer.$('iframe')), 'framed: the app takes the whole window (' + outer.url() + ')');
+  await outer.close();
+  const cage = await context.newPage();
+  await cage.goto(base.replace(/app\/$/, 'caged-frame.html'));
+  await cage.waitForTimeout(1500);
+  const inner = cage.frames().find((f) => f !== cage.mainFrame());
+  const state = await inner.evaluate(() => ({ shown: getComputedStyle(document.documentElement).display, bridge: typeof window.Android, started: !!document.querySelector('.view-folders') }));
+  ok(/caged-frame\.html$/.test(cage.url()) && state.shown === 'none' && state.bridge === 'undefined' && !state.started,
+    'framed and not allowed out: hidden, and not started (' + JSON.stringify(state) + ')');
+  await cage.close();
+
   await browser.close();
   server.close();
   console.log('web-safety: ' + passed + ' passed, ' + failed + ' failed');

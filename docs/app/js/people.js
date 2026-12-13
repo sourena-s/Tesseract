@@ -966,13 +966,18 @@
       if (!/^\d{6,10}$/.test(c)) { D.toast('Enter the code from the email'); box.focus(); return; }
       go.disabled = true;
       C.verify(join.email, c, ui.guard(function (err) {
-        go.disabled = false;
-        if (err) { D.toast(err.kind === 'signin' || err.kind === 'server' ? 'That code is not right or has expired.' : err.message); return; }
-        join.sent = false; join.step = '';
-        join.askPassword = true;   // a password from now on (or a new one, after a forgotten one)
-        setMember(null);   // whoever was cached before (say, from a restored backup) is checked afresh
-        S.setMeta('people_seen', '');
-        render();
+        if (err) { go.disabled = false; D.toast(err.kind === 'signin' || err.kind === 'server' ? 'That code is not right or has expired.' : err.message); return; }
+        // the address is proved: before a password is chosen, the server replaces any password the account had (a
+        // stranger could have signed up with one for this address) and ends its other sessions, the first time only.
+        // An older server does not know this step, and nothing waits for its answer.
+        C.fn('first_proof', null, ui.guard(function () {
+          go.disabled = false;
+          join.sent = false; join.step = '';
+          join.askPassword = true;   // a password from now on (or a new one, after a forgotten one)
+          setMember(null);   // whoever was cached before (say, from a restored backup) is checked afresh
+          S.setMeta('people_seen', '');
+          render();
+        }));
       }));
     }
     go.addEventListener('click', ui.guard(submit));

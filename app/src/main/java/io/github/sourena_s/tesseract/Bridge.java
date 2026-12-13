@@ -435,21 +435,31 @@ final class Bridge {
     }
 
     /**
-     * Small secrets (the AI keys) in app-private preferences. Android's own cloud backup carries them (see
-     * res/xml/*_rules.xml); the Tesseract account keeps an encrypted copy only when the owner switches that on in Library tools.
+     * Small secrets (the AI keys) in app-private preferences. Android's own cloud backup carries them when it is
+     * encrypted (see res/xml/*_rules.xml); the Tesseract account keeps an encrypted copy only when the owner switches
+     * that on in Library tools.
      */
     @JavascriptInterface
     public String secretGet(String name) {
         try {
-            String v = activity.getSharedPreferences("secrets", android.content.Context.MODE_PRIVATE).getString("s_" + name, "");
+            String v = pageSecret(name) ? activity.getSharedPreferences("secrets", android.content.Context.MODE_PRIVATE).getString("s_" + name, "") : "";
             return new JSONObject().put("value", v == null ? "" : v).toString();
         } catch (Throwable t) {
             return fail(t);
         }
     }
 
+    /**
+     * A name the page may read and write. The network's own entries (cloud_...: the session's tokens, the server's
+     * address) are kept in the same preferences by Cloud and are not the page's: it sees only what Cloud answers.
+     */
+    static boolean pageSecret(String name) {
+        return name != null && !name.isEmpty() && !name.startsWith("cloud_");
+    }
+
     @JavascriptInterface
     public void secretSet(String name, String value) {
+        if (!pageSecret(name)) return;
         android.content.SharedPreferences.Editor e = activity.getSharedPreferences("secrets", android.content.Context.MODE_PRIVATE).edit();
         if (value == null || value.isEmpty()) e.remove("s_" + name); else e.putString("s_" + name, value);
         e.apply();
