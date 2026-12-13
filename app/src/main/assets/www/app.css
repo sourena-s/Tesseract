@@ -2690,7 +2690,7 @@ html[data-theme="day"] { color-scheme: light; }
 /* Tree (an experiment): Concepts, keywords and aliases joined by solid lines; over each level its name, written upwards */
 .tree-form { padding-top: 6px; }
 .tree-lead { margin: 0 0 8px; }
-.kw-tree { --tree-w: 48px; --tree-act: 26px; --tree-h: 22px;  --tree-line: color-mix(in srgb, var(--text-3) 70%, transparent); overflow-x: auto; overflow-y: hidden; padding-bottom: 12px; font-size: var(--fs-s); }
+.kw-tree { --tree-w: 30px; --tree-act: 26px; --tree-h: 22px;  --tree-line: color-mix(in srgb, var(--text-3) 70%, transparent); overflow-x: auto; overflow-y: hidden; padding-bottom: 12px; font-size: var(--fs-s); }
 .tree-head { display: flex; align-items: flex-end; }
 .tree-head-cell { flex: none; width: var(--tree-w); display: flex; justify-content: center; align-items: flex-end; padding-bottom: 4px; }
 .tree-head-cell > span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: var(--fs-xs); line-height: var(--tree-w); color: var(--text-3); }
