@@ -115,13 +115,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name).join('|')) === 'Rest|Dementia', 'Rest first now');
   // across levels: a keyword up, as a Concept; a Concept down, as a keyword; an alias up, as a keyword; a keyword down, as an alias
   await lineOf('Owls').locator('.tree-mov').click(); await wait(250);
-  await moveTo('Move Owls here as a Concept'); await wait(400);
+  ok(await page.$$eval(T + '.tree-move-here', (n) => n.every((x) => { const c = getComputedStyle(x).borderTopColor; return / as /.test(x.textContent) ? c !== 'rgb(34, 164, 71)' && x.classList.contains('is-level') : c === 'rgb(34, 164, 71)'; })), 'green at its own level, red at another');
+  await moveTo('Move Owls here as a Concept'); await wait(300);
+  ok(/Owls becomes a Concept/.test(await page.textContent('.dialog')), 'another level: asked first');
+  await page.click('.dialog .btn-primary'); await wait(400);
   ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).join('|')) === 'Rest:Sleep|Dementia:Tau|Owls:Owls', 'Owls a Concept now (its keyword Owls in it)');
   await page.locator(T + '.tree-line', { has: page.locator('.tree-concept', { hasText: /^Owls$/ }) }).locator('.tree-mov').click(); await wait(250);
-  await moveTo('Move Owls here as a keyword', 1); await wait(400);   // (Rest, then Dementia)
+  await moveTo('Move Owls here as a keyword', 1); await wait(300);   // (Rest, then Dementia)
+  await page.click('.dialog .btn-primary'); await wait(400);
   ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).join('|')) === 'Rest:Sleep|Dementia:Tau,Owls', 'the Concept Owls a keyword of Dementia now');
   await lineOf('Tau protein').locator('.tree-mov').click(); await wait(250);
-  await moveTo('Move Tau protein here as a keyword', 2); await wait(400);   // (in no Concept)
+  await moveTo('Move Tau protein here as a keyword', 2); await wait(300);   // (in no Concept)
+  await page.click('.dialog .btn-primary'); await wait(400);
   ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|') + '/' + TESS.store.tagCounts().some((x) => x.tag === 'Tau protein')) === 'Tubulin associated unit/true' && (await lines()).indexOf('1 Tau protein') > 0, 'the alias Tau protein a keyword now, in no Concept');
   await lineOf('Tau protein').locator('.tree-mov').click(); await wait(250);
   await moveTo('Move Tau protein here as an alias', 2); await wait(300);   // (under Sleep, Tau, Owls)

@@ -8500,8 +8500,9 @@
       return true;
     }
     /**
-     * A place it can go, while moving: a dashed chip in place of the +. as: the level it takes there when that is not
-     * its own (a keyword as a Concept, say); ask: what happens, when something is merged on the way (asked first).
+     * A place it can go, while moving: a dashed chip in place of the +, green at its own level, red at another. as: the
+     * level it takes there when that is not its own (a keyword as a Concept, say): asked first, saying what happens
+     * (ask: what is merged on the way, when something is).
      */
     function moveHere(fn, as, ask) {
       var text = moving.text;
@@ -8515,8 +8516,8 @@
         refreshLibrary(false);
         draw();
       }
-      return h('button.label-chip.tree-move-here', { type: 'button', onclick: guard(function () {
-        if (ask) D.dialog({ title: 'Move ' + text + '?', confirm: 'Move', body: ask, onConfirm: guard(go) }); else go();
+      return h('button.label-chip.tree-move-here' + (as ? '.is-level' : '.is-same'), { type: 'button', onclick: guard(function () {
+        if (as) D.dialog({ title: 'Move ' + text + '?', confirm: 'Move', body: ask || h('p', text + ' becomes ' + as + '.'), onConfirm: guard(go) }); else go();
       }) }, icon('next', 14), 'Move ' + text + ' here' + (as ? ' as ' + as : ''));
     }
     /** What is moving, when it is a keyword (in a Concept or in none). */
