@@ -9,7 +9,7 @@ server to-do list. Owner: Sourena Soheili-Nezhad (GitHub `sourena-s`).
 Deployed by hand on 11 December 2026 (every migration through `20261211300000`, functions `tesseract`, `nightowl` and `endorse`).
 Waiting to be deployed: `20261212100000_logic_share.sql` and `20261213100000_security_review.sql`, then the three functions
 (they need `take_hit` and `proved_accounts` from the second; see the README's *To do on the server: security review*).
-The functions now also let any member invite up to seven (`my_papers`, `invite_coauthors`).
+The functions now also let any member invite up to seven, at any institutional domain on their papers (`my_papers`, `invite_coauthors`).
 *Deploy the network* (`.github/workflows/network.yml`) still skips every step and shows success: the repository lacks
 `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` (secrets) and `SUPABASE_PROJECT_REF` (variable). Until the owner adds
 them, deploy by hand (this computer is signed in and linked to the project):
@@ -69,7 +69,7 @@ them, deploy by hand (this computer is signed in and linked to the project):
 npm test                                          # check its exit code, not only its output
 node supabase/tests/functions.test.mjs
 sh supabase/tests/run.sh                          # needs a local Postgres (PGHOST, PGPORT, PGUSER)
-node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words, search-online, find-chips, concept-drop, repo-chips, kw-drop, tree, paper-links, profile-scan, simple-mode, simple-logic
+node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words, search-online, find-chips, concept-drop, repo-chips, kw-drop, tree, paper-links, profile-scan, simple-mode, simple-logic, invite-domains
 ```
 
 The older browser tests (`ui`, `people`, `ribbon`, `tags` and others) already fail on main; see the README's *Later*.

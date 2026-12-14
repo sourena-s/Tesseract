@@ -327,6 +327,11 @@ Done before:
 
 In this order (the functions need the migration):
 
+- [ ] **Invites at your other institutions** (14 December 2026): `my_papers` also finds the member's papers by their
+      full name with another institutional address as corresponding author's, and returns `domains` (the account's
+      domain, then those); `invite_coauthors` takes `domain` (one of them; a co-author's paper must have the member as
+      corresponding author at that domain). The app shows the name field at once and the domain as a choice when there
+      are several. Deploy the three functions.
 - [ ] **Database**: `20261213100000_security_review.sql` (`supabase db push --remote --include-all`; it also brings
       `20261212100000_logic_share.sql`, above). Who follows whom is no longer told to others (`follow_accepted`
       answered for any two members, to anyone signed in); limits are counted and added in one step (`take_hit`);

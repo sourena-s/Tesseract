@@ -1129,6 +1129,8 @@ p.kw-or { margin: 4px 0; }
 .invite-paper .pcard-head, .invite-choice .pcard-head { align-items: flex-start; text-align: left; padding: 12px 16px; }
 .invite-mail .input-split .input-local { flex: 1 1 0; width: 0; }
 .invite-mail .input-suffix { max-width: none; flex: none; font-size: var(--fs-body); }
+.invite-mail select.invite-domain { -webkit-appearance: none; appearance: none; font-family: inherit; color: var(--text); cursor: pointer;
+  padding: 0 28px 0 12px; background: var(--card, transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center; }
 /* Public library: three sections that open to their tags */
 .feed-filters { display: flex; align-items: flex-start; gap: 6px; width: 100%; }
 .filter-secs { flex: 1; min-width: 0; }
