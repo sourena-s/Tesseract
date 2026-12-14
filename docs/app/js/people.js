@@ -2353,6 +2353,9 @@
       else if (mine) links.appendChild(addRow('Google Scholar', editScholar));
       if (links.firstChild) head.appendChild(links);
       if (editing === 'orcid' || editing === 'scholar') head.appendChild(editPad);
+      // their network (yours too): a deep scan from them on OpenAlex, as the Reading network's
+      if (ui.scanNetwork && p.name) head.appendChild(h('button.btn.btn-outline.btn-small.profile-scan', { type: 'button', onclick: ui.guard(function () { ui.scanNetwork({ name: p.name, orcid: p.orcid || '' }); }) },
+        icon('network', 16), mine ? 'Scan your network' : 'Scan their network'));
 
       if (mine) {
         // the three switches in one column, their switches lined up (each label has room for its longest wording, so

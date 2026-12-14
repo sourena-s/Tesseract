@@ -385,6 +385,17 @@
     });
   }
 
+  /** The OpenAlex author with this ORCID. cb({ author }) or cb({ error }) (none: { author: null }). */
+  function authorByOrcid(orcid, cb) {
+    L.get(oaUrl('authors/orcid:' + encodeURIComponent(orcid) + '?select=' + OA_AUTHOR), 'application/json', function (ev) {
+      if (ev.status === 404) { cb({ author: null }); return; }
+      var a = null;
+      try { a = oaAuthorInfo(JSON.parse(ev.body)); } catch (e) { a = null; }
+      if (!a || !a.id) { cb({ error: trouble(oaWhy(ev)) }); return; }
+      cb({ author: a });
+    });
+  }
+
   /** Keywords as one OpenAlex search: any of them, phrases kept together. */
   function keywordQuery(keywords) {
     // as the reading logic asks OpenAlex: each keyword (or Concept) in its British and American spelling, any one of them
@@ -867,6 +878,6 @@
   }
 
   TESS.online = { oaUrl: oaUrl, OA_FIELDS: OA_FIELDS, parseOnline: parseOnline, oneId: oneId, forget: forget, trouble: trouble, hasKey: hasKey,
-    citations: citations, oaToRef: oaToRef, authorFollow: authorFollow, coauthorWorks: coauthorWorks, searchFollow: searchFollow, journalFollow: journalFollow, findJournals: findJournals, researchFields: researchFields, fieldJournals: fieldJournals, feedRef: feedRef, search: search,
+    citations: citations, oaToRef: oaToRef, authorFollow: authorFollow, coauthorWorks: coauthorWorks, authorByOrcid: authorByOrcid, searchFollow: searchFollow, journalFollow: journalFollow, findJournals: findJournals, researchFields: researchFields, fieldJournals: fieldJournals, feedRef: feedRef, search: search,
     resolveAuthor: resolveAuthor, sameKey: sameKey, authorWorks: authorWorks, findAuthors: findAuthors, keywordQuery: keywordQuery, sameAuthor: sameAuthor, authorKey: authorKey, findPdf: findPdf, kindOf: kindOf, epmcToRef: epmcToRef, arxivEntries: arxivEntries };
 })(typeof window !== 'undefined' ? window : global);

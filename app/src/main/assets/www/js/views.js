@@ -3575,16 +3575,27 @@
     try { var o = JSON.parse(S.getMeta(NET_STATE, '') || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; }
   }
 
-  function openReadingNetwork() {
+  /**
+   * seed: a person (from their profile: { name, orcid, oaId }): their network instead of your library's, a deep scan
+   * from them (their papers of the last ten years and everyone they wrote them with, from OpenAlex), to scan further
+   * from as often as you like. It is not kept, and your own deep scan stays as it was.
+   */
+  function openReadingNetwork(seed) {
+    seed = seed && seed.name ? seed : null;
     var R = TESS.reading;
-    var kept = loadNetState();
-    if (!deepScan && kept && kept.scan) deepScan = unpackScan(kept.scan);
-    var mode = deepScan && kept && kept.mode === 'deep' ? 'deep' : deepScan && !kept ? 'deep' : 'library';
+    var kept = seed ? null : loadNetState();
+    if (!seed && !deepScan && kept && kept.scan) deepScan = unpackScan(kept.scan);
+    var ownScan = deepScan;
+    if (seed) deepScan = null;
+    var mode = seed ? 'deep' : deepScan && kept && kept.mode === 'deep' ? 'deep' : deepScan && !kept ? 'deep' : 'library';
     function saveNetState() {
+      if (seed) return;   // (a person's network is not kept)
       try { S.setMeta(NET_STATE, JSON.stringify({ scan: deepScan ? packScan(deepScan) : null, mode: mode, part: partAt })); } catch (e) { /* too large to keep: the next visit starts afresh */ }
     }
     var body = h('div.reading');
-    var view = frame('Reading network', null, body);
+    var view = frame(seed ? 'Network of ' + seed.name : 'Reading network', null, body);
+    // (a person's network shown: your own deep scan back when it closes)
+    if (seed) view.onClose = function () { deepScan = ownScan; };
     push(view);
     function mine() {
       var ks = S.tagCounts().map(function (t) { return t.tag; });
@@ -3596,7 +3607,8 @@
       var refs = S.readingRefs ? S.readingRefs() : S.all().map(function (r) {
         return { id: r.id, authors: r.authors || [], tags: r.tags || [], keywords: r.keywords || [], title: r.title || '', abstract: r.abstract || '' };
       });
-      if (!refs.length) { body.appendChild(h('p.sheet-note.reading-empty', 'Add papers to your library to see your reading network.')); return; }
+      if (seed && !deepScan) { body.appendChild(h('p.sheet-note.reading-empty', 'Scanning the network of ' + seed.name + ' on OpenAlex\u2026')); return; }
+      if (!refs.length && !seed) { body.appendChild(h('p.sheet-note.reading-empty', 'Add papers to your library to see your reading network.')); return; }
       var reading = S.follows().filter(function (f) { return f.kind === 'author'; }).map(function (f) { return f.label; });
       var lib = R.authors(refs, reading), K = R.keywords(refs, mine().filter(function (k) { return !G.isStatus || !G.isStatus(k); }));
       lastLib = lib;
@@ -3610,7 +3622,7 @@
 
       body.appendChild(h('h2.section-title', 'Graph'));
       body.appendChild(h('div.rg-mode',
-        deepScan ? h('div.rg-seg', { role: 'tablist' },
+        deepScan && !seed ? h('div.rg-seg', { role: 'tablist' },
           h('button.rg-seg-btn', { type: 'button', role: 'tab', 'aria-selected': deep ? 'false' : 'true', onclick: guard(function () { if (mode !== 'library') { mode = 'library'; partAt = 0; saveNetState(); render(); } }) }, 'Your library'),
           h('button.rg-seg-btn', { type: 'button', role: 'tab', 'aria-selected': deep ? 'true' : 'false', onclick: guard(function () { if (mode !== 'deep') { mode = 'deep'; partAt = 0; saveNetState(); render(); } }) }, 'Deep scan')) : null,
         // on the deep scan's graph: scan further from it (its most connected authors not scanned yet), adding to it, as
@@ -3643,6 +3655,7 @@
         A.read.forEach(function (p) { body.appendChild(row('person', displayName(p.name), plural(p.papers, 'paper') + where, function () { openAuthorFrom(p); })); });
       }
 
+      if (seed) return;   // (a person's network: the rest is about your library)
       body.appendChild(h('h2.section-title', 'Keywords you may be missing'));
       if (!K.missing.length) body.appendChild(h('p.sheet-note', 'None found: your keywords cover the papers\u2019 own.'));
       else body.appendChild(h('p.sheet-note', 'Words in your papers\u2019 keywords or titles that are not among your keywords.'));
@@ -4020,6 +4033,19 @@
     view.onShow = function () { if (seenGen !== S.generation()) { seenGen = S.generation(); render(); } };
     seenGen = S.generation();
     render();
+    // a person's network: who they are on OpenAlex (by their ORCID, else by name), then the scan from them
+    if (seed) {
+      var go = function (id) { runDeepScan(lastLib || { top: [], read: [] }, [], 1, 10, null, null, [{ name: seed.name, oaId: id }]); };
+      var byName = function () {
+        O.resolveAuthor(null, seed.name, guard(function (res) {
+          if (res && res.author && res.author.id) { go(res.author.id); return; }
+          D.toast(res && res.candidates && res.candidates.length ? 'Several people on OpenAlex have this name: an ORCID on the profile tells them apart.' : res && res.error ? res.error : 'This person was not found on OpenAlex.');
+        }));
+      };
+      if (seed.oaId) go(seed.oaId);
+      else if (seed.orcid) O.authorByOrcid(seed.orcid, guard(function (res) { if (res && res.author) go(res.author.id); else byName(); }));
+      else byName();
+    }
   }
 
   function openTools() {
@@ -10417,7 +10443,7 @@
     roots.feed = buildFeed();
     if (TESS.people) {
       var built = TESS.people.build({
-        openMenu: openMainMenu, push: push, pop: pop, frame: frame, guard: guard, keepBeforeSignOut: keepBeforeSignOut, helpButton: helpButton, tourItem: tourItem, afterTour: afterTour, top: top, syncTabs: syncTabs, openPickList: openPickList, openPerson: openPerson,
+        openMenu: openMainMenu, push: push, pop: pop, frame: frame, guard: guard, keepBeforeSignOut: keepBeforeSignOut, helpButton: helpButton, tourItem: tourItem, afterTour: afterTour, top: top, syncTabs: syncTabs, openPickList: openPickList, openPerson: openPerson, scanNetwork: function (seed) { openReadingNetwork(seed); },
         readSheet: readSheet, openDetail: openDetail, paperBox: paperBox, noteSheet: noteSheet, labelColour: labelColour, refreshLibrary: refreshLibrary, chooseOnline: chooseOnline, sourceNode: sourceNode,
         depth: function () { return stack.length; }, rootName: function () { return rootName; }, bridge: function () { return bridge; },
         displayName: displayName, readButton: readButton, openTagSetup: openTagSetup, manageFollow: function (f) { roots.feed.manageFollow(f); }, followJournal: function () { roots.feed.followJournal(); }, journalList: function () { roots.feed.journalList(); }, followSource: function (j) { roots.feed.followSource(j); }, shortJournal: shortJournal, feedChanged: function () { if (roots.feed && roots.feed.render) roots.feed.render(); }, feedNow: feedNow, askNotify: askNotifyNow, editJournalGroups: editJournalGroups, editAuthorGroups: editAuthorGroups, groupNode: groupNode, groupsLine: groupsLine, conceptTag: conceptTag, journalFollowing: function (j) { return S.follows().some(function (f) { return f.oa === O.journalFollow(j, []).oa; }); }
