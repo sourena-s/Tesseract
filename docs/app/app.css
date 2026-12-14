@@ -1916,6 +1916,9 @@ html[data-theme="day"] .tesseract-face .t-back, html[data-theme="day"] .tesserac
 .pcard-acts .pcard-read { box-sizing: border-box; height: 18px; line-height: 16px; padding: 0 6px; gap: 3px; }
 .pcard-acts .pcard-read .icon { width: 12px; height: 12px; }
 .pcard-acts .pcard-read.is-busy { opacity: .7; }
+/* in a Public library paper's citation: an author or journal you read, in bright yellow */
+.pcard-meta .cite-hit { color: #ffd400; }
+html[data-theme="day"] .pcard-meta .cite-hit { color: #a07800; font-weight: 600; }
 
 /* the paper's form: Concepts, a line, then the keywords in no Concept; a Concept tapped opens its keywords under it */
 .edit-concepts { margin: 8px 0 0; }

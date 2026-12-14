@@ -1,7 +1,8 @@
 /*
  * Paper boxes: the pen at the bottom right, as high as a keyword (the last row of keywords is no taller than the
  * others), with a link icon to the paper's page at its publisher (not PubMed or a DOI page) beside it. In the Public
- * library, a PDF button finds the free PDF and opens it to read, the paper staying where it is, and the same link.
+ * library, a PDF button finds the free PDF and opens it to read, the paper staying where it is, and the same link; an
+ * author you read is in yellow in the citation (after the first author when not first), a journal you read too.
  * Run: node web-tests/paper-links.test.js   (needs Playwright)
  */
 'use strict';
@@ -14,7 +15,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const TITLE = 'Divergent somatic mutation patterns among human cerebellar neuron types';
 const PDF = 'https://www.cell.com/action/showPdf?pii=S0896-6273(26)00512-3';
 const NEURON = { id: 'https://openalex.org/W4414671868', doi: 'https://doi.org/10.1016/j.neuron.2026.07.022', display_name: TITLE, type: 'article',
-  publication_year: 2026, publication_date: '2026-08-01', authorships: [{ author: { id: 'https://openalex.org/A1', display_name: 'Tyto Alba' }, author_position: 'first' }],
+  publication_year: 2026, publication_date: '2026-08-01', authorships: [{ author: { id: 'https://openalex.org/A9', display_name: 'Ann Keller' }, author_position: 'first' }, { author: { id: 'https://openalex.org/A1', display_name: 'Tyto Alba' }, author_position: 'middle' }, { author: { id: 'https://openalex.org/A3', display_name: 'Bo Ng' }, author_position: 'last' }],
   ids: { openalex: 'https://openalex.org/W4414671868', doi: 'https://doi.org/10.1016/j.neuron.2026.07.022', pmid: 'https://pubmed.ncbi.nlm.nih.gov/42575091' },
   open_access: { is_oa: true }, best_oa_location: { pdf_url: PDF },
   primary_location: { landing_page_url: 'https://www.cell.com/neuron/fulltext/S0896-6273(26)00512-3', version: 'publishedVersion',
@@ -60,6 +61,10 @@ const NEURON = { id: 'https://openalex.org/W4414671868', doi: 'https://doi.org/1
   await page.click('.tab[data-root=feed]'); await wait(2500);
   const pub = page.locator('.view-feed .pcard', { hasText: TITLE }).first();
   ok(await pub.locator('.pcard-acts .pcard-read').isVisible() && await pub.locator('.pcard-acts .pcard-link').isVisible(), 'a Public library paper: PDF and link at the bottom right');
+  // the citation: the author you read in yellow, after the first author; no line naming who brought it in
+  const cite = await pub.evaluate((c) => ({ meta: c.querySelector('.pcard-meta').textContent, hit: [...c.querySelectorAll('.pcard-meta .cite-hit')].map((x) => x.textContent + ':' + getComputedStyle(x).color).join('|'), src: c.querySelector('.pcard-tags').textContent }));
+  ok(/^Keller, Alba et al\. \(2026\) Neuron/.test(cite.meta) && cite.hit === 'Alba:rgb(255, 212, 0)', 'the citation: Keller, Alba (yellow) et al.: ' + JSON.stringify(cite));
+  ok(!/Tyto Alba|wrote this|published this/.test(cite.src), 'no line naming the author you read: ' + cite.src);
   const n0 = await page.evaluate(() => TESS.store.all({}).length);
   await pub.locator('.pcard-link').click(); await wait(200);
   ok((await calls()).pop() === 'openUrl https://www.cell.com/neuron/fulltext/S0896-6273(26)00512-3', 'its link: the page at Cell, not the DOI or PubMed');
