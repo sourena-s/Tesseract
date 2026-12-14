@@ -189,8 +189,15 @@
         }, openNote))),
       h('div.pcard-fold', h('div.pcard-fold-inner')));
     if (ctx.panel && !card.swipeOf) card.swipeOf = { x: x, ctx: ctx };   // its Share button opens the panel's box
-    if (x.copied) markCopied(card, true);
-    if (ctx.isLow && ctx.isLow(x)) markLow(card, true);
+    var lowHere = !!(ctx.isLow && ctx.isLow(x));
+    if (x.copied) {
+      // the Public library: saved during this visit, its green line has the pen and Share; from the next visit on (or
+      // out of scope) the line alone, the paper's tools being behind its three dots like any other's. Out of scope and
+      // no longer in your Personal library: no green line at all
+      var plain = !!ctx.copiedNow && (lowHere || !ctx.copiedNow(x));
+      if (!(lowHere && ctx.copiedNow && S.checkDuplicates([r])[0] == null)) markCopied(card, !plain, plain);
+    }
+    if (lowHere) markLow(card, true);
     var rk = TESS.records && TESS.records.known(r);
     if (retractedRef(r) || (rk && rk.retracted)) markRetracted(card, true);
     // a journal paper with a preprint beside it: the purple mark (a preprint itself shows its server as its journal)
@@ -421,7 +428,7 @@
     card.classList.remove('has-panel', 'has-pub-panel');
     if (panelCard === card) panelCard = null;
     // a saved Public library paper keeps its own pen on its green line
-    if (card.classList.contains('is-copied') && card.querySelector('.pcard-copied')) markCopied(card, true);
+    if (card.classList.contains('is-copied') && card.querySelector('.pcard-copied')) markCopied(card, !card.copiedPlain, card.copiedPlain);
   }
   // another paper tapped: closed when the tap ends (closing it as the finger comes down would move the papers under it,
   // and a hold there would not start); another paper swiped: closed as the swipe starts (swipeable)
@@ -677,21 +684,26 @@
   }
   root.document.addEventListener('visibilitychange', function () { if (root.document.visibilityState === 'hidden') guard(removeDoomed)(); });
 
-  /** A paper copied to the Personal library: a green border, and a line saying so (shareHint: and how to share it). */
-  function markCopied(card, shareHint) {
+  /**
+   * A paper copied to the Personal library: a green border, and a line saying so (shareHint: and how to share it).
+   * plain: the line alone, without its pen or Share (the paper's three dots have the tools).
+   */
+  function markCopied(card, shareHint, plain) {
     card.classList.add('is-copied');
+    card.copiedPlain = !!plain;
     var head = card.querySelector('.pcard-head'), old = card.querySelector('.pcard-copied');
     var pen = old ? old.querySelector('.panel-edit') : null;   // the panel open: its pen stays on the line
     if (old) old.parentNode.removeChild(old);
+    if (plain && !card.classList.contains('has-panel')) pen = null;
     // saved: the pen edits its copy in your Personal library (keywords, note and the rest), as there
-    if (!pen && card.swipeOf) pen = h('button.panel-edit', { type: 'button', 'aria-label': 'Edit this paper', title: 'Edit', onclick: guard(function (e) {
+    if (!pen && !plain && card.swipeOf) pen = h('button.panel-edit', { type: 'button', 'aria-label': 'Edit this paper', title: 'Edit', onclick: guard(function (e) {
       if (e) e.stopPropagation();   // the paper itself does not open
       var x = card.swipeOf.x, id = x.have;
       if (id === undefined || id === null) id = S.checkDuplicates([x.ref])[0];
       if (id === null || id === undefined) return;
       openEdit(id, null, function () { refreshLibrary(false); });
     }) }, icon('pencil', 15));
-    var shareBtn = shareHint && card.swipeOf ? h('button.copied-share', { type: 'button', 'aria-label': 'Share this paper', onclick: guard(function (e) {
+    var shareBtn = shareHint && !plain && card.swipeOf ? h('button.copied-share', { type: 'button', 'aria-label': 'Share this paper', onclick: guard(function (e) {
       if (e) e.stopPropagation();   // the paper itself does not open
       shareBox(card, card.swipeOf.x, card.swipeOf.ctx);
     }) }, icon('share', 13), 'Share') : null;
