@@ -134,7 +134,8 @@
   // right (once finished: from the three-stripe menus). Offered once, on the first start, with a box to not ask again.
   //
   // A step: tab; sel, what the arrow points at (n: the first n of them, as one); title (read out, not shown); text
-  // (the owner's words: not to be changed); note, said under it; tryIt, what to try there, and watch(), whose answer
+  // (the owner's words: not to be changed); simple: the step is in the Simple version's tour too, in these words (true:
+  // the same words); note, said under it; tryIt, what to try there, and watch(), whose answer
   // changes once it was tried; far: the card at the bottom, away from a part that grows when tried; prep(), the screen
   // made ready for the step.
   function tourLib(o) { if (roots.folders && roots.folders.arrange) roots.folders.arrange(o); }
@@ -143,10 +144,13 @@
   var TOUR = [
     { tab: 'folders', sel: '.tab[data-root=folders]', title: 'Personal library',
       text: 'Tab 1: the papers you have saved, with their abstracts and the keywords, notes and PDFs you have added to each.',
+      simple: 'Tab 1: the papers you have saved, with their abstracts and the notes and PDFs you have added to each.',
       note: 'The papers, keywords and authors in this tour are examples. Your own library is not changed, and it comes back when the tour ends.',
+      simpleNote: 'The papers and authors in this tour are examples. Your own library is not changed, and it comes back when the tour ends.',
       prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
     { tab: 'folders', sel: '.view-folders .ribbon-search', title: 'Search',
       text: 'Search your saved papers by title, author, journal, keyword or note.',
+      simple: 'Search your saved papers by title, author, journal or note.',
       tryIt: 'Try it: type Einstein.',
       watch: function () { return roots.folders.peek().q; },
       prep: function () { tourLib({ clear: true, boxes: false }); } },
@@ -173,24 +177,30 @@
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .view-body .pcard', title: 'A paper box', far: true,
       text: 'Tap to read a paper\u2019s abstract, and find/read the PDF if it could be found. Swipe right for its Share button: the share box has your note, Send privately, Share publicly and Other apps, and who can open your whole Personal library. The pen edits the paper. Swipe left to remove it from your library: it turns red, and a tap keeps it. Hold to choose several papers and remove them together.',
+      simple: 'Tap to read a paper\u2019s abstract, and find/read the PDF if it could be found. Swipe right for its Share button: the share box has your note, Send privately, Share publicly and Other apps. The pen edits the paper. Swipe left to remove it from your library: it turns red, and a tap keeps it. Hold to choose several papers and remove them together.',
       tryIt: 'Try it on this paper: tap it to open it, and again to close it. Swipe it right and tap Share, then close the share box. Swipe it left, then tap it to keep it.',
       watch: function () { return tourCount('.view-folders .pcard.is-open') + tourCount('.view-folders .pcard .pcard-share-chip') + tourCount('.sheet .pcard-panel') + tourCount('.view-folders .pcard.is-doomed'); },
       prep: function () { tourLib({ clear: true, open: false, boxes: false }); } },
     { tab: 'folders', sel: '.view-folders .lib-fab', title: 'Add papers',
       text: 'The + adds papers: a file (BibTeX, RIS, EndNote, PubMed or a PDF), links or DOIs, a folder of PDFs, a backup, a pasted citation, or a DOI or PubMed ID to look up.',
+      simple: true,
       prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
     { tab: 'folders', sel: '.view-folders .ribbon-menu', title: 'Menu',
       text: 'The same menu on every tab: Add papers, Libraries (yours and those shared with you), AI services, Export and settings (backups, the OpenAlex key, the theme), the reading network, your account and this tour.',
+      simple: 'The same menu on every tab: Add papers, Export and settings (backups, the OpenAlex key, the theme), your account, this tour, and the Advanced version, which has everything else.',
       prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
     { tab: 'feed', sel: '.tab[data-root=feed]', title: 'Public library',
       text: 'Tab 2: new papers appear here based on the keywords, authors and journals you read in your own search logic, checked twice a day. If you have joined the Tesseract network (off by default), papers shared by people you follow come here too. Each paper says what brought it: an author wrote it, a journal published it, and the keywords or Concepts it matched. At the bottom: papers you moved to your Personal library, then corrections and notices (a withdrawal in red), then papers out of scope.',
+      simple: 'Tab 2: papers from your network come here. If you have joined the Tesseract network (off by default), these are the papers shared by people you follow, and the papers sent to you. At the bottom: papers you moved to your Personal library, then corrections and notices (a withdrawal in red), then papers out of scope.',
       prep: function () { if (roots.feed.reload) roots.feed.reload(); } },
     { tab: 'feed', sel: '.view-feed .view-body .pcard', n: 2, title: 'A new paper', far: true,
       text: 'Swipe right to save the paper to your personal library (it turns green), then tap Share to share it. Swipe left to remove a paper that is out of scope (it turns red; a tap keeps it).',
+      simple: true,
       tryIt: 'Try it: swipe the first paper right, and the second one left.',
       watch: function () { return tourCount('.view-feed .pcard.is-copied') + tourCount('.view-feed .pcard.is-low') + tourCount('.view-feed .pcard.has-panel'); } },
     { tab: 'library', sel: '.tab[data-root=library]', title: 'Search',
       text: 'Tab 3: the search box finds papers, people on the network, authors and journals online (OpenAlex, which covers PubMed, Crossref, arXiv and more, with Europe PMC as a fallback). Below it, three subtabs set up your search logic: Keywords, Authors and Journals.',
+      simple: 'Tab 3: the search box finds papers, authors and people on the network online (OpenAlex, which covers PubMed, Crossref, arXiv and more, with Europe PMC as a fallback). Tap a paper to add it to your Personal library, with its PDF if a free copy is found.',
       prep: function () { tourSub('search'); } },
     { tab: 'library', sel: '.view-library .search-tabs [data-sub=concepts]', title: 'Keywords',
       text: 'Your keywords and Concepts. Hold one to choose it (then tap others): Delete, Merge and Rename appear beside the search box. UK / US respells chosen keywords, and Organise asks AI for proposals. The + chips add a new keyword or a new Concept in place. A Concept (dashed, with its number of keywords) groups several keywords under one name: tap it to see and change them. Changes wait below, grouped, until you Apply them.',
@@ -210,9 +220,10 @@
       text: 'Example: from the journal Annalen der Physik, only the papers that match the Concept Physics come to your Public library. Tap a Concept in a line like this to see its keywords right below it, take one out or add others.',
       prep: function () { tourSub('journals'); } },
     { tab: 'network', sel: '.view-network .net-toggle, .tab[data-root=network]', title: 'My network',
-      text: 'Joining the Tesseract network is fully optional and off by default; this switch turns it on/off. You can follow other researchers, send/receive papers and short private messages, or share papers with your "Followers". Above it, two more switches share your reading logic and your Personal library with your followers or with everyone. The ? after each switch says what it does.' },
-    { tab: 'network', sel: '.view-network .ribbon-menu', title: 'Account', text: 'Account settings and security.' },
+      text: 'Joining the Tesseract network is fully optional and off by default; this switch turns it on/off. You can follow other researchers, send/receive papers and short private messages, or share papers with your "Followers". Above it, two more switches share your reading logic and your Personal library with your followers or with everyone. The ? after each switch says what it does.', simple: 'Joining the Tesseract network is fully optional and off by default; this switch turns it on/off. You can follow other researchers, send/receive papers and short private messages, or share papers with your "Followers". The ? after each switch says what it does.' },
+    { tab: 'network', sel: '.view-network .ribbon-menu', title: 'Account', text: 'Account settings and security.', simple: true },
     { tab: 'folders', sel: '.view-folders .ribbon-menu', title: 'Help', text: 'Take this tour again at any time from the menu.',
+      simple: 'Take this tour again at any time from the menu. The menu also has the Advanced version: keywords and Concepts, a search logic that brings you new papers, AI and the reading network.',
       prep: function () { tourLib({ clear: true, open: true, boxes: false }); } }
   ];
 
@@ -366,21 +377,105 @@
     if (visiting) items.push({ icon: 'back', label: 'Back to my library', hint: 'Leave ' + visit.name + '\u2019s library', action: guard(function () { endVisit(); }) }, sep);
     if (!visiting) items.push(
       { icon: 'import', label: 'Add papers', hint: 'A file, links or DOIs, PDFs, a backup', action: guard(openAddSheet) });
-    // Libraries: yours, and those of people you follow that are open to you
-    items.push({ icon: 'person', label: 'Libraries', hint: 'Yours and those shared with you', action: guard(function () { openLibraries(); }) }, sep);
-    if (!visiting) items.push(
-      { icon: 'sparkle', label: 'AI services', hint: T.configured() ? T.picked().map(function (p) { return p.name; }).join(', ') : 'Not set up', action: guard(openTagSetup) },
-      { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
-    items.push({ icon: 'network', label: 'Reading network', hint: 'Authors to read, keywords you miss', action: guard(openReadingNetwork) }, sep);
+    // the Simple version: adding papers, the settings, your account, the tour and the way to Advanced; no other
+    // people's libraries, AI or reading network
+    if (simple()) items.push(sep, { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
+    else {
+      // Libraries: yours, and those of people you follow that are open to you
+      items.push({ icon: 'person', label: 'Libraries', hint: 'Yours and those shared with you', action: guard(function () { openLibraries(); }) }, sep);
+      if (!visiting) items.push(
+        { icon: 'sparkle', label: 'AI services', hint: T.configured() ? T.picked().map(function (p) { return p.name; }).join(', ') : 'Not set up', action: guard(openTagSetup) },
+        { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
+      items.push({ icon: 'network', label: 'Reading network', hint: 'Authors to read, keywords you miss', action: guard(openReadingNetwork) }, sep);
+    }
     if (P && P.menuItems) items = items.concat(P.menuItems(), [sep]);
+    if (!visiting) items.push(modeItem());
     items.push(tourItem());
     if (P && P.termsItem) items.push(P.termsItem());
     D.actionSheet('Menu', items);
+  }
+
+  // ---------------------------------------------------------------- Simple or Advanced
+  // Asked once, on the first start; switched at any time in the menu. See simple() in the navigation.
+  var MODE_TEXT = {
+    simple: ['Simple', 'Search papers, keep them in your Personal library, and send or share them on your network.'],
+    advanced: ['Advanced', 'Everything: keywords and Concepts, a search logic that brings you new papers, AI and the reading network.']
+  };
+  /** The version kept on this device, before anything is drawn. */
+  function loadMode() {
+    simpleMode = OWN.getMeta('app_mode', '') === 'simple';
+    doc.body.classList.toggle('is-simple', simpleMode);
+  }
+  /** Used before the two versions existed (or a version was chosen): it stays Advanced, as it was, and nothing is asked. */
+  function usedBefore() {
+    try {
+      return OWN.stats().count > 0 || OWN.follows().length > 0 || OWN.concepts().length > 0 ||
+        ['tour_asked', 'tour_done', 'people_member', 'terms_accepted', 'datafolder_asked', 'recent_searches'].some(function (k) { return !!OWN.getMeta(k, ''); });
+    } catch (e) { return true; }
+  }
+  /**
+   * The version changed (the menu, or the first start's question): the tabs and every screen drawn for it, on the tab
+   * you are on. Nothing is deleted either way. keepOpen: what is open over the tabs stays (the first start: a paper
+   * shared to the app may be on its way in).
+   */
+  function setMode(mode, quiet, keepOpen) {
+    var to = mode === 'simple';
+    if (tourOn || demo) { D.toast('Not during the tour'); return; }
+    OWN.setMeta('app_mode', to ? 'simple' : 'advanced');
+    if (to === simpleMode) return;
+    if (!keepOpen) { while (stack.length > 1) pop(); }   // (someone else's library open: back to yours)
+    if (panelCard) closePanel(panelCard);
+    endPick();
+    simpleMode = to;
+    doc.body.classList.toggle('is-simple', simpleMode);
+    buildTabbar();
+    if (roots.library && roots.library.modeChanged) roots.library.modeChanged();
+    if (roots.folders && roots.folders.arrange) roots.folders.arrange({ reload: true });
+    if (roots.feed && roots.feed.reload) roots.feed.reload();
+    // My network draws itself each time it is shown; shown now, it is drawn again (a member's: a join being typed stays)
+    if (rootName === 'network' && roots.network && roots.network.onShow && TESS.people && TESS.people.canShare && TESS.people.canShare()) roots.network.onShow();
+    refreshLibrary(true);
+    syncTabs();
+    if (!quiet) D.toast(to ? 'Simple version. Nothing was deleted.' : 'Advanced version', 'Undo', guard(function () { setMode(to ? 'advanced' : 'simple', true); }));
+  }
+  /** In the menu: the other version, one tap away. */
+  function modeItem() {
+    return simple()
+      ? { icon: 'mode', label: 'Advanced version', hint: 'Keywords, search logic, AI and more', action: guard(function () { setMode('advanced'); }) }
+      : { icon: 'mode', label: 'Simple version', hint: 'Only search, your library and sharing', action: guard(function () { setMode('simple'); }) };
+  }
+  /**
+   * The first start (nothing in the library, nothing chosen yet): Simple or Advanced? One of them must be tapped. An
+   * install from before the question stays Advanced. The tour's offer waits for the answer (see offerTour).
+   */
+  var modeAsking = false;
+  function askMode() {
+    // (tests: no question unless one asks for it; a test that only switches the tour's offer off gets neither)
+    var off = root.__noModeAsk !== undefined ? !!root.__noModeAsk : !!root.__noTourOffer;
+    if (OWN.getMeta('app_mode', '') || off || modeAsking) return;
+    if (usedBefore()) { OWN.setMeta('app_mode', 'advanced'); return; }
+    var entry = null;
+    modeAsking = true;
+    function choice(mode) {
+      return h('button.mode-choice', { type: 'button', 'data-mode': mode, onclick: guard(function () {
+        modeAsking = false;
+        entry.locked = false; entry.close();
+        setMode(mode, true, true);
+      }) }, h('span.mode-choice-name', MODE_TEXT[mode][0]), h('span.mode-choice-text', MODE_TEXT[mode][1]));
+    }
+    entry = D.dialog({ title: 'Simple or Advanced?', cancel: false,
+      body: [h('p', 'Which version of Tesseract would you like to use?'),
+        h('div.mode-choices', choice('simple'), choice('advanced')),
+        h('p.mode-note', 'You can switch at any time in the menu (the three stripes at the top right).')] });
+    entry.locked = true;   // one of the two is tapped: Back and a tap beside the box leave it open
+    entry.el.classList.add('mode-ask');
   }
   /** Offered once on the first start (not during another question): take the tour? A box: do not ask again. */
   function offerTour(tries) {
     if (root.__noTourOffer || OWN.getMeta('tour_asked', '') === '1' || tourOn) return;
     tries = tries || 0;
+    // (while Simple or Advanced is asked: after it, however long that takes)
+    if (modeAsking) { root.setTimeout(guard(function () { offerTour(tries); }), 1500); return; }
     if (D.overlayCount() || stack.length > 1) { if (tries < 20) root.setTimeout(guard(function () { offerTour(tries + 1); }), 3000); return; }
     var box = h('input', { type: 'checkbox', checked: 'checked' });
     box.checked = true;
@@ -407,7 +502,9 @@
     });
   }
   function runTour(live) {
-    var steps = TOUR.filter(function (st) { return roots[st.tab] && (live || !st.demoOnly); });
+    // the Simple version: only the steps about what it has, in its own words (st.simple: the words, or true: the same)
+    var plain = simple();
+    var steps = TOUR.filter(function (st) { return roots[st.tab] && (live || !st.demoOnly) && (!plain || st.simple); });
     var i = 0;
     var was = null, tried = false, tryLine = null, lastAt = '';
     // around the part the arrow points at: four panes that take every touch, and a fifth over the part itself unless
@@ -482,8 +579,8 @@
       fill.style.width = ((i + 1) / n * 100).toFixed(2) + '%';
       D.clear(content);
       card.setAttribute('aria-label', st.title);
-      var words = h('div.tour-body', st.text.split('\n\n').map(function (t) { return h('p.tour-text', t); }));
-      if (live && st.note) words.appendChild(h('p.tour-note', st.note));
+      var words = h('div.tour-body', (plain && typeof st.simple === 'string' ? st.simple : st.text).split('\n\n').map(function (t) { return h('p.tour-text', t); }));
+      if (live && st.note) words.appendChild(h('p.tour-note', (plain && st.simpleNote) || st.note));
       content.appendChild(words);
       tryLine = null;
       if (live && st.tryIt) {

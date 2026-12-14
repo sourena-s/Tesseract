@@ -516,6 +516,8 @@
     // rename: a name's box, the cursor in it
     rename: [['rect', { x: 3, y: 7, width: 13, height: 10, rx: 2 }], ['path', { d: 'M20 4v16M18 4h4M18 20h4' }]],
     move: [['path', { d: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3' }]],
+    // Simple or Advanced: a switch
+    mode: [['rect', { x: 2.5, y: 7, width: 19, height: 10, rx: 5 }], ['circle', { cx: 16.5, cy: 12, r: 2.4 }]],
     next: [['path', { d: 'M9.5 6l6 6-6 6' }]],
     // people linked to each other
     // My network (its tab too): three people (nodes) joined

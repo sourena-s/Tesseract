@@ -2811,3 +2811,28 @@ html[data-theme="day"] .tree-tool-level.is-concepts { color: var(--text); }
 html[data-theme="day"] .kw-tree .tree-drop { box-sizing: border-box; width: min(320px, calc(100vw - 96px)); margin: 2px 0 8px 2px; white-space: normal; }
 /* a profile: scan the person's network (a deep scan from them) */
 .profile-scan { margin: 10px auto 2px; display: inline-flex; align-items: center; gap: 6px; }
+/* ---- Simple or Advanced (body.is-simple: the Simple version). What Advanced adds is put away, never deleted:
+   the chips and timeline over both libraries, their view buttons, the search logic's subtabs, a paper's keywords */
+.is-simple .view-folders > .labels-top, .is-simple .view-folders > .fold-handle,
+.is-simple .view-feed > .labels-top, .is-simple .view-feed > .fold-handle,
+.is-simple .ribbon .feed-boxes, .is-simple .ribbon .feed-net-btn,
+.is-simple .view-library .search-tabs { display: none !important; }
+.is-simple .view-folders .pcard-tags > .ltag { display: none; }
+/* its link and pen on the citation's row (see placeCorner), as high as that row (the pen's box may stand out of it) */
+.pcard-meta.has-tools { overflow: visible; }
+.pcard-meta.has-corner > .pcard-acts { margin-left: auto; flex: none; display: inline-flex; align-items: center; height: 13px; }
+.pcard-meta.has-corner > .pcard-acts > * + * { margin-left: 6px; }
+.pcard-meta.has-corner > .pcard-corner + .pcard-acts { margin-left: 8px; }
+.pcard-meta.has-corner > .pcard-acts > button, .pcard-meta.has-corner > .pcard-acts .pcard-edit { margin-top: -5px; margin-bottom: -5px; }
+/* a Public library paper with no line under its citation: its PDF and link stand at the end of the citation's row */
+.pcard.acts-on-meta .pcard-meta { padding-right: 96px; box-sizing: border-box; }
+/* the question on the first start: two large choices, one under the other */
+.mode-choices { margin: 12px 0 10px; }
+.mode-choice { display: block; width: 100%; margin: 0 0 10px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--raised); color: var(--text); text-align: left; cursor: pointer; }
+.mode-choice:active, .mode-choice:focus-visible { border-color: var(--amber); }
+.mode-choice-name { display: block; font-family: var(--serif); font-size: var(--fs-l); font-weight: 600; color: var(--amber); }
+html[data-theme="day"] .mode-choice-name { color: var(--text); }
+.mode-choice-text { display: block; margin-top: 3px; font-size: var(--fs-s); line-height: 1.4; color: var(--text-2); }
+.mode-note { font-size: var(--fs-s); color: var(--text-3); }
+.mode-ask .dialog-buttons { display: none; }
+.mode-ask .dialog { padding-bottom: 20px; max-height: 100%; overflow-y: auto; box-sizing: border-box; }

@@ -113,12 +113,13 @@
       var joinedN = S.joinVersionPairs ? S.joinVersionPairs() : 0;
       if (joinedN) root.setTimeout(function () { D.toast(joinedN === 1 ? 'A preprint joined its journal version' : joinedN + ' preprints joined their journal versions'); }, 1600);
     } catch (e) { /* the library as it is */ }
+    loadMode();   // Simple or Advanced, as kept: before anything is drawn
     roots.library = buildLibrary();
     roots.folders = buildFolders();
     roots.feed = buildFeed();
     if (TESS.people) {
       var built = TESS.people.build({
-        openMenu: openMainMenu, push: push, pop: pop, frame: frame, guard: guard, keepBeforeSignOut: keepBeforeSignOut, helpButton: helpButton, tourItem: tourItem, afterTour: afterTour, top: top, syncTabs: syncTabs, openPickList: openPickList, openPerson: openPerson, scanNetwork: function (seed) { openReadingNetwork(seed); },
+        openMenu: openMainMenu, push: push, pop: pop, frame: frame, guard: guard, keepBeforeSignOut: keepBeforeSignOut, helpButton: helpButton, tourItem: tourItem, afterTour: afterTour, top: top, syncTabs: syncTabs, openPickList: openPickList, openPerson: openPerson, simple: simple, scanNetwork: function (seed) { openReadingNetwork(seed); },
         readSheet: readSheet, openDetail: openDetail, paperBox: paperBox, noteSheet: noteSheet, labelColour: labelColour, refreshLibrary: refreshLibrary, chooseOnline: chooseOnline, sourceNode: sourceNode,
         depth: function () { return stack.length; }, rootName: function () { return rootName; }, bridge: function () { return bridge; },
         displayName: displayName, readButton: readButton, openTagSetup: openTagSetup, manageFollow: function (f) { roots.feed.manageFollow(f); }, followJournal: function () { roots.feed.followJournal(); }, journalList: function () { roots.feed.journalList(); }, followSource: function (j) { roots.feed.followSource(j); }, shortJournal: shortJournal, feedChanged: function () { if (roots.feed && roots.feed.render) roots.feed.render(); }, feedNow: feedNow, askNotify: askNotifyNow, editJournalGroups: editJournalGroups, editAuthorGroups: editAuthorGroups, groupNode: groupNode, groupsLine: groupsLine, conceptTag: conceptTag, journalFollowing: function (j) { return S.follows().some(function (f) { return f.oa === O.journalFollow(j, []).oa; }); }
@@ -155,6 +156,8 @@
     if (WEB) initWeb();
     root.setTimeout(guard(askDataFolder), 2500);
     paintTourDone();
+    // the very first start: Simple or Advanced? Then the tour's offer (it waits for the answer)
+    root.setTimeout(guard(askMode), 700);
     root.setTimeout(guard(offerTour), 4500);
     root.setTimeout(guard(function () {
       N.sweep(function (id) {

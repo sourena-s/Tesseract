@@ -17,7 +17,7 @@
   }
 
   function autoSuggest(id) {
-    if (demo) return;   // the tour's examples are not sent to an AI service
+    if (demo || simple()) return;   // the tour's examples are not sent to an AI service; the Simple version has no AI
     if (T.configured() && T.settings().auto) suggestTags(id, true);
   }
 

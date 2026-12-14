@@ -318,7 +318,8 @@
         openShelves = {}; ixMemo = null; ixKey = ''; pagedOnce = false;
         o.clear = true; o.page = 0;
       }
-      if (o.clear) { path = []; hist = [[]]; hi = 0; headMemo = null; span = SPAN_ALL; slider.paint(span); folderQuery = ''; top.set(''); }
+      if (o.clear || simple()) { path = []; hist = [[]]; hi = 0; headMemo = null; span = SPAN_ALL; slider.paint(span); }   // (Simple: no chips, no timeline)
+      if (o.clear) { folderQuery = ''; top.set(''); }
       if (typeof o.open === 'boolean') filterOpen = o.open;
       if (typeof o.boxes === 'boolean') boxView = o.boxes;
       paintBoxBtn();
@@ -697,7 +698,8 @@
         labelsBox.hidden = true;
         fold.node.hidden = true;
         body.appendChild(h('div.empty.bookcase-empty', h('h2.empty-title', 'Your library is empty'),
-          h('p.empty-text', 'Add papers with Import (links, DOIs, PDFs or a file), or find them with the search in Search logic. Their keywords appear here; tap one to see only its papers.'),
+          h('p.empty-text', simple() ? 'Add papers with Import (links, DOIs, PDFs or a file), or find them in Search.'
+            : 'Add papers with Import (links, DOIs, PDFs or a file), or find them with the search in Search logic. Their keywords appear here; tap one to see only its papers.'),
           h('button.btn.btn-primary.empty-import', { type: 'button', onclick: guard(openImportPapers) }, 'Import papers'),
           h('div.keeper',
             h('p.empty-text', 'Reinstalled Tesseract? Bring back your papers, keywords, notes and what you read.'),
@@ -728,7 +730,7 @@
       }
       if (res.inAbstract) body.appendChild(h('p.case-status.search-note', 'Found in the abstracts'));
       // searching: one list, as found; one by one: newest published first
-      if (folderQuery || !boxView) {
+      if (folderQuery || !boxView || simple()) {   // (the Simple version: always one by one)
         flatIds = inside.map(function (p) { return p.id; });
         if (!folderQuery) {
           var at = {}, when = {};

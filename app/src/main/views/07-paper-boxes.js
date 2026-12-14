@@ -96,6 +96,7 @@
         });
       });
       words.sort(function (a, b) { return a.replace(/^@/, '').length - b.replace(/^@/, '').length; });
+      if (simple()) words = [];   // (the Simple version shows no keywords: only who shared or sent a paper, or the search that found it)
       function tags(l) { return l.map(function (src) { return h('span.ltag', { style: '--c:' + labelColour(src.name) }, src.name); }); }
       // names joined as in a sentence: A, B and C
       function joined(l) {
@@ -202,7 +203,12 @@
     if (repos && head) head.insertBefore(repos, tags);
     // at the bottom right: its free PDF to read (it stays in the Public library), and its page at the publisher
     var acts = [readPdfButton(r), publisherLink(r)].filter(Boolean);
-    if (acts.length && tags) { tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts)); }
+    if (acts.length && tags) {
+      tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts));
+      // no line under the citation (nothing to say about what brought it): they stand at the end of the citation's row,
+      // which keeps clear of them
+      if (!tags.querySelector('.pcard-src')) card.classList.add('acts-on-meta');
+    }
     card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }
       if (textChosen()) return;   // held to select text: the paper stays as it is
@@ -598,7 +604,7 @@
     var entry = null, r = x.ref || x;
     var built = buildPanel(card || h('div.pcard'), x, ctx || {}, function () { if (entry) entry.close(); }, true);
     built.panel.classList.add('is-boxed');
-    var lib = libraryShareChoices();
+    var lib = simple() ? null : libraryShareChoices();   // (the Simple version: who opens your whole library is on your profile only)
     entry = D.sheet({ title: 'Share', onClose: function () { built.panel.flush(); } },
       h('div.sheet-pad.share-sheet',
         h('p.sheet-note.flush.share-box-title', r.title || ''),
