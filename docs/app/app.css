@@ -2902,7 +2902,8 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
   padding: 0; border: 0; background: none; color: var(--text-3); cursor: pointer; z-index: 2; }
 .pcard-dots .icon { width: 18px; height: 18px; }
 .pcard.has-dots:not(.is-open) > .pcard-dots { display: flex; }
-.pcard.has-dots:not(.is-open) > .pcard-head { padding-right: 30px; }
+.pcard.has-dots:not(.is-open) .pcard-tags { padding-right: 26px; }
+.pcard.has-dots.dots-on-cite:not(.is-open) .pcard-cite::after { content: ''; display: inline-block; width: 24px; }
 .pcard.has-dots:not(.is-open) .pcard-head .pcard-acts { display: none !important; }
 .pcard.has-dots:not(.is-open) .pcard-tags.has-acts:empty { display: none; }
 .pcard.tools-open > .pcard-dots, .pcard.is-swiping > .pcard-dots { visibility: hidden; }
@@ -2910,4 +2911,16 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
   border: 1px solid var(--line); border-radius: 8px; cursor: default; }
 .pcard.tools-open:not(.is-open) > .pcard-toolwin { display: flex; }
 .pcard-toolwin > .pcard-acts { display: flex !important; position: static !important; align-items: center; gap: 2px; height: auto !important; margin: 0 !important; }
-.pcard-toolwin .pcard-acts > * { min-height: 30px; display: inline-flex; align-items: center; }
+.pcard-toolwin { padding: 3px; }
+.pcard-toolwin .pcard-acts, .pcard-toolwin .pick-tools, .pcard-toolwin .pcard-corner { gap: 3px !important; padding: 0 !important; margin: 0 !important; border: 0 !important; }
+.pcard-toolwin .pcard-acts > * { display: inline-flex; align-items: center; }
+/* each tool in a box of the same size: the pen, the PDF (its paper icon with a small PDF close by), the link */
+.pcard-toolwin .pcard-edit, .pcard-toolwin .pcard-pdf, .pcard-toolwin .pcard-link { display: inline-flex !important; align-items: center; justify-content: center;
+  box-sizing: border-box !important; width: 44px !important; min-width: 44px !important; max-width: 44px !important; height: 30px !important; min-height: 30px !important;
+  flex: none !important; margin: 0 !important; padding: 0 !important; gap: 1px !important;
+  border: 1px solid var(--line) !important; border-radius: 6px !important; background: var(--bg) !important; }
+.pcard-toolwin .pcard-pdf { font-size: var(--fs-xxs) !important; font-weight: 500; letter-spacing: 0; line-height: 1 !important; color: var(--text-2) !important; }
+.pcard-toolwin .pcard-pdf .pdf-read-text { font-size: var(--fs-xxs) !important; }
+.pcard-toolwin .pcard-pdf .pdf-pre { display: none; }
+.pcard-toolwin .pcard-pdf .icon { width: 14px; height: 14px; margin: 0 !important; }
+.pcard-toolwin .pcard-edit .icon, .pcard-toolwin .pcard-link .icon { width: 17px; height: 17px; }

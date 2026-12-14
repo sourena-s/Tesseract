@@ -96,7 +96,9 @@ const NEURON = { id: 'https://openalex.org/W4414671868', doi: 'https://doi.org/1
   const pt = await pub.evaluate((c) => { const x = (s) => c.querySelector('.pcard-acts ' + s).getBoundingClientRect().left;
     const pdf = getComputedStyle(c.querySelector('.pcard-read')), meta = getComputedStyle(c.querySelector('.pcard-meta'));
     return { order: x('.pcard-edit') < x('.pcard-read') && x('.pcard-read') < x('.pcard-link'), size: pdf.fontSize === meta.fontSize, sizes: pdf.fontSize + '/' + meta.fontSize + '/' + getComputedStyle(c.querySelector('.pcard-read .pdf-read-text')).fontSize, family: pdf.fontFamily === meta.fontFamily, border: c.querySelector('.pcard-edit') && getComputedStyle(c.querySelector('.pcard-edit')).borderTopWidth }; });
-  ok(pt.order && pt.size && pt.family && pt.border === '0px', 'Public library: pen, PDF, link; the PDF in the citation\u2019s type; the pen without a box: ' + JSON.stringify(pt));
+  ok(pt.order && !pt.size && pt.border === '1px', 'Public library: pen, PDF, link, each in a box; the PDF word smaller than the citation: ' + JSON.stringify(pt));
+  const boxes = await pub.evaluate((c) => [...c.querySelectorAll('.pcard-toolwin .pcard-edit, .pcard-toolwin .pcard-read, .pcard-toolwin .pcard-link')].map((x) => x.offsetWidth + 'x' + x.offsetHeight));
+  ok(boxes.length === 3 && new Set(boxes).size === 1, 'the three boxes the same size: ' + boxes);
   await pub.locator('.pcard-edit').click(); await wait(700);
   ok(/New reference/.test(await page.textContent('.view:not(.is-hidden) .bar')) && await page.inputValue('.view:not(.is-hidden) .form textarea') === await page.evaluate(() => document.querySelector('.view-feed .pcard .pcard-title').textContent), 'its pen: the paper\u2019s details, to add to your Personal library');
   await page.evaluate(() => TESS.views.back()); await wait(400);
