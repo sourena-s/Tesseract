@@ -15,8 +15,13 @@
   var join = { email: '', sent: false };
 
   // ---- the Terms of Use and Privacy Notice (docs/terms.html): accepted when joining, and again when they change
-  var TERMS_VERSION = '2026-12-09';
+  // TERMS_VERSION: the version this app was made with. The one in force is the server's (status: terms.version), which
+  // is what is shown and accepted once known, so a new version needs the server and the page only.
+  var TERMS_VERSION = '2026-12-14';
   var TERMS_URL = 'https://sourena-s.github.io/Tesseract/terms.html';
+  var termsServer = '';
+  function termsNow() { return termsServer || TERMS_VERSION; }
+  function termsFrom(s) { if (s && s.terms && s.terms.version) termsServer = String(s.terms.version); }
   function termsAcceptedHere() { return S.getMeta('terms_accepted', '') === TERMS_VERSION; }
   /** The tick to accept them, with a link to read them; onChange(on). */
   function termsTick(onChange) {
@@ -35,7 +40,7 @@
   }
   /** Records the acceptance on the account (once signed in): done(ok) */
   function recordTerms(done) {
-    C.fn('accept_terms', { version: TERMS_VERSION }, ui.guard(function (err) {
+    C.fn('accept_terms', { version: termsNow() }, ui.guard(function (err) {
       if (err && err.kind !== 'action') { fail(err); done(false); return; }
       S.setMeta('terms_accepted', TERMS_VERSION);
       done(true);
@@ -53,7 +58,7 @@
     }));
     view.main.appendChild(h('div.join',
       h('h2.join-title', 'Terms of Use and Privacy Notice'),
-      h('p.join-text', 'To use the Tesseract network, accept the Terms of Use and the Privacy Notice (version ' + TERMS_VERSION + '). ' +
+      h('p.join-text', 'To use the Tesseract network, accept the Terms of Use and the Privacy Notice (version ' + termsNow() + '). ' +
         'In short: Tesseract is free and provided as is, without warranty; you keep the rights to your content and share only what you may. ' +
         'Your library on this device works without an account.'),
       tick.node, go,
@@ -67,6 +72,7 @@
     termsAsked = true;
     C.fn('status', null, ui.guard(function (err, s) {
       if (err || !s || !s.terms) return;
+      termsFrom(s);
       if (s.terms.accepted) { S.setMeta('terms_accepted', TERMS_VERSION); return; }
       if (S.getMeta('terms_ticked', '') === TERMS_VERSION) { recordTerms(function () { /* recorded */ }); return; }
       if (isRoot()) renderTerms(function () { render(); });
@@ -1129,6 +1135,7 @@
     C.fn('status', null, ui.guard(function (err, s) {
       if (!isRoot()) return;
       if (err) { if (!signedOutBy(err)) problem(err.message); return; }
+      termsFrom(s);
       if (s.terms && !s.terms.accepted) {
         // ticked on this device before the code was sent: recorded now; otherwise asked here
         if (S.getMeta('terms_ticked', '') === TERMS_VERSION) recordTerms(function (ok) { if (ok) renderVerify(st); });
@@ -3361,7 +3368,7 @@
     }
     return items;
   }
-  function termsItem() { return { icon: 'file', label: 'Terms and privacy', hint: 'Version ' + TERMS_VERSION, action: ui.guard(function () { openUrl(TERMS_URL); }) }; }
+  function termsItem() { return { icon: 'file', label: 'Terms and privacy', hint: 'Version ' + termsNow(), action: ui.guard(function () { openUrl(TERMS_URL); }) }; }
   function openAccount() { if (ui.openMenu) ui.openMenu(); }
 
   // the developers (the server decides; this only shows the way in): as the server's DEVELOPERS setting by default

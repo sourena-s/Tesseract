@@ -93,8 +93,8 @@ const DEV = `window.__netFn = {
 
   // a member who has not accepted this version is asked once, and it is recorded
   const ASK = `window.__netFn = {
-    status: function (b, net) { return [200, { email: net.session.email, member: net.members[net.session.user], terms: { version: '2026-12-09', accepted: !!net.accepted } }]; },
-    accept_terms: function (b, net) { net.accepted = b.version; return [200, { accepted: true, version: b.version }]; }
+    status: function (b, net) { return [200, { email: net.session.email, member: net.members[net.session.user], terms: { version: '2027-01-05', accepted: !!net.accepted } }]; },
+    accept_terms: function (b, net) { net.accepted = b.version; window.__acceptedVersion = b.version; return [200, { accepted: true, version: b.version }]; }
   };`;
   app = await openApp({ cloud: { code: '123456', members: { 'u-ann': { name: 'Ann Muller', route: 'author', pmids: [111], domain: 'erasmusmc.nl', messages_on: true } },
     session: { email: 'a.muller@erasmusmc.nl', user: 'u-ann' } }, cloudScript: ASK });
@@ -102,9 +102,12 @@ const DEV = `window.__netFn = {
   await page.click('.tab[data-root=network]'); await wait(1200);
   while (await page.$('.overlay-dialog')) { await page.keyboard.press('Escape'); await wait(200); }
   ok(/Terms of Use and Privacy Notice/.test(await page.textContent('.view-network .join-title').catch(() => '')), 'the member is asked to accept');
+  // the version in force is the server's (here a later one than this app was made with): shown, and the one accepted
+  ok(/version 2027-01-05/.test(await page.textContent('.view-network .join')), 'the version in force, from the server, is the one shown');
   await page.click('.terms-tick'); await wait(100);
   await page.locator('button', { hasText: 'Accept and continue' }).click(); await wait(600);
-  ok(await page.evaluate(() => TESS.store.getMeta('terms_accepted', '')) === '2026-12-09', 'accepted and kept');
+  ok(await page.evaluate(() => window.__acceptedVersion) === '2027-01-05', 'and the one accepted');
+  ok(await page.evaluate(() => TESS.store.getMeta('terms_accepted', '')) === '2026-12-14', 'accepted and kept');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
 

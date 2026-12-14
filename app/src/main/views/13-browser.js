@@ -112,7 +112,7 @@
   }
 
   root.__openDetailForTest = function (id) { openDetail(id); };
-  TESS.views = { init: init, back: back, handleEvents: handleEvents, applyTheme: applyTheme, reportError: reportError, keepNow: function (f, flush) { keepNow(!!f, !!flush); }, editJournalGroups: editJournalGroups,
+  TESS.views = { openSuggestions: openSuggestions, init: init, back: back, handleEvents: handleEvents, applyTheme: applyTheme, reportError: reportError, keepNow: function (f, flush) { keepNow(!!f, !!flush); }, editJournalGroups: editJournalGroups,
     // Simple or Advanced: which it is, switching it, and the first start's question
     mode: function () { return simple() ? 'simple' : 'advanced'; }, setMode: function (m) { setMode(m, true); }, askMode: askMode };
 })(window);

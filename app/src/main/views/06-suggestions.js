@@ -1,11 +1,12 @@
   // =====================================================================
-  // Suggestions: what you do with papers, and what it says about your search logic
+  // Activity notes: what you do with papers (and, put away for now, what could be suggested from it)
   // =====================================================================
   // Every paper opened, read, saved (with its stars), swiped out of scope or removed is noted on this device (S.track),
-  // kept in the backup and in the copy on your account. From those notes this screen suggests: authors, journals and
-  // keywords that bring little, keywords to add, authors to read, papers kept but not read yet. It only suggests:
-  // nothing in the library or the search logic changes without a tap and, where something changes, a question first.
-  // No list is ordered by it.
+  // kept in this device's backup file and, encrypted, on your account (keepNotes). For now they are only kept: the
+  // owner decides later what to do with them. Nothing in the app shows them, hints at them, changes or orders anything
+  // from them. The screen below (what brings little, keywords to add, authors to read ...) is put away: no menu, no
+  // button and no screen leads to it (TESS.views.openSuggestions is there for the tests only). Were it brought back,
+  // it only suggests: nothing changes without a tap and, where something changes, a question first.
 
   var trackedAt = {};
   /** Notes something done with a paper (never while the tour's examples or another member's library are shown). */
@@ -32,7 +33,7 @@
   }
 
   // suggestions about the search logic wait for this many papers kept or put away; a rule is judged from FEW papers on
-  var SUG = { min: 30, few: 6, little: 0.2, well: 0.6, quiet: 90 * 86400000, late: 14 * 86400000 };
+  var SUG = { min: 200, few: 6, little: 0.2, well: 0.6, quiet: 90 * 86400000, late: 14 * 86400000 };
   var SUG_STOP = {};
   ('a an and are as at be between by can do does for from has have how in into is it its of on or our than that the their these this those to ' +
     'using use via vs was we were what when which while who why with without study studies analysis new novel based role roles effect effects ' +
@@ -204,7 +205,7 @@
         h('p.summary-big', plural(I.sum.papers, 'paper') + ' noted'),
         h('p.summary-sub', I.sum.papers ? I.sum.kept + ' kept, ' + I.sum.out + ' put away, ' + I.sum.pdfs + ' with the PDF read' + (I.sum.since ? ', since ' + day(I.sum.since) : '') + '.'
           : 'Nothing yet.')));
-      body.appendChild(h('p.sheet-note.sug-lead', (on ? 'From the papers you open, read, save, star and swipe away.' : 'Noting what you do with papers is off (Export and settings).') +
+      body.appendChild(h('p.sheet-note.sug-lead', (on ? 'From the papers you open, read, save, star and swipe away.' : 'Activity notes are off (Export and settings).') +
         ' These are only suggestions: nothing changes unless you tap one and confirm.'));
       if (!I.enough) body.appendChild(h('p.sheet-note.sug-wait', 'Suggestions about your search logic come after about ' + SUG.min + ' papers kept or put away. So far: ' + I.decided + '.'));
       section('Bring little', 'Most of what these brought, you put away.', I.little.map(function (x) { return ruleRow(x, keptOf(x)); }));

@@ -91,7 +91,7 @@ Needs Android 7.0 or newer.
 - **Preprints and their journal versions**: one paper, though their DOIs differ (the same title, years close, the same first author): the journal version's details first, the gaps filled from the preprint, keywords and notes of both, the preprint's DOI kept as its preprint. Joined when either arrives, and once at start for pairs already in the library.
 - **Your network in the Public library**: in the reading network, *Use this network in the Public library* chooses one of its networks (kept on this device only). The Public library then has a network button beside its search: the network in place of the chips and the topic slider (the timeline stays), the authors with papers there in red; tapping one shows only their papers, tapping again all of them.
 - **Saved papers at the next visit**: a paper saved in the Public library has the pen and *Share* on its green line during that visit; from the next visit on the line alone (a paper swiped left after saving, and so out of your Personal library, has no green line), with the three dots like any other paper. Swiping it right still opens its note, send and share.
-- **Suggestions** (the three-stripe menu; Advanced): what you do with papers is noted on the device, one row a paper: opened, PDF read, link followed, saved (with its stars), swiped out of scope, edited, removed, and which author, journal or keyword brought it. From those notes: what *brings little* (most of it put away) or has been *quiet for three months*, *keywords to add* (common in the titles you keep, not among your keywords), words common in what you put away, *authors to read*, and papers *kept, not read yet*. It only suggests: a tap opens the thing's own menu or asks before adding, and no library is ordered by it. The notes are in the backup and so in the copy on your account (never in a library shared with others); *Export and settings* switches the noting off or clears it.
+- **Activity notes**: what you do with papers is noted on the device, one row a paper: opened, PDF read, link followed, saved (with its stars), swiped out of scope, edited, removed, and which author, journal or keyword brought it. They are only kept for now, to decide later what to do with them: nothing in the app shows them, hints at them, or changes or orders anything from them. They are in this device's backup file and, apart from the library copy, on your account: encrypted there with the server's key (`KEYS_SECRET`, as the AI keys are), sent by themselves at most once a day and kept small (about the latest 900,000 characters of them; the rest stays on the device), joined with the account's first so two devices add up. *Export and settings* switches them off or clears them (on the account too). A screen that suggests from them (what brings little, keywords to add, authors to read, papers kept but not read; from 200 papers kept or put away on; a tap and a question before anything changes) is written and put away: no menu leads to it.
 - **A paper's tools**: on a closed paper, three dots in its bottom right corner; tapped, a small window there with the pen, the PDF and the link (the next tap elsewhere folds it, and does nothing else). An open paper shows them as before.
 - **Stars**: a paper's priority (one to three), set by that swipe or in its form (small stars beside the Title); the stars button on the Personal library's split bar shows All, then only one, two or three stars. The papers themselves show no stars.
 - **Notes on Public library papers**: after a right swipe, *Write a note*; a paper with a note keeps a yellow quill.
@@ -229,11 +229,13 @@ New with the Tesseract version (8 December 2026):
 - [x] **Deploy the functions again** so their emails say Tesseract (codes for addresses, invites, endorsements;
       deployed 11 December 2026, with the new invite text). The sign-in code email itself is sent by Supabase: see
       *Sender name* above.
-- [ ] **Terms of Use and Privacy Notice** (`docs/terms.html`, version `2026-12-09`, published at
+- [ ] **Terms of Use and Privacy Notice** (`docs/terms.html`, version `2026-12-14`, published at
       `sourena-s.github.io/Tesseract/terms.html`): accepted with a tick before the sign-up code is sent, recorded on the
       account (`terms_acceptances`, migration `20261209200000_terms.sql`); the server makes nobody a member without it,
       and members are asked once. To change them: edit the page, raise `TERMS_VERSION` in `supabase/functions/_shared/core.mjs`
-      and `js/people.js` together, deploy. Not legal advice: have a lawyer check them.
+      (and in `js/people.js`, the app's fallback) and deploy the functions: apps from v1.0.282 on show and accept the
+      version the server names, so every member is then asked once. An older app cannot accept a newer version and is
+      told to update. Not legal advice: have a lawyer check them.
 - [ ] **Developer invites**: the developer (server setting `DEVELOPERS`, comma-separated; by default
       `sourena.soheili@gmail.com`) sends invites to any address, without a limit, from My network's menu, *Send invites
       (developer)*. Every invite email now carries an activation link (`/app/#invite=address`) that opens Tesseract at
@@ -354,6 +356,12 @@ In this order (the functions need the migration):
       domain, then those); `invite_coauthors` takes `domain` (one of them; a co-author's paper must have the member as
       corresponding author at that domain). The app shows the name field at once and the domain as a choice when there
       are several. Deploy the three functions.
+- [ ] **Activity notes and the terms of 14 December 2026**: migration `20261214100000_kept_notes.sql` (the table
+      `kept_notes`: one encrypted row a member, readable by the function alone), then the three functions (`save_notes`,
+      `get_notes`; `TERMS_VERSION` `2026-12-14`, which asks every member to accept the new terms once: release the app
+      first, v1.0.282, since older apps cannot accept the new version). `KEYS_SECRET` must be set (it is, for the AI
+      keys): do not change it, or the kept notes and keys stop opening. Until then the notes stay on the devices.
+
 ### Later
 
 - [ ] **Two-way sync** between phones and the web: the copy on your account is now saved only over the copy a device
