@@ -158,6 +158,43 @@ The app works without it; these steps switch on accounts, following, sharing and
 Who can join: anyone whose sign-in address is the corresponding-author email on a PubMed journal paper, and coauthors at the
 same institution whom that corresponding author approves.
 
+### To do on the server now (waiting since 14 December 2026)
+
+One migration, then the three functions. Nothing else on the server changes; the app (v1.0.283) works before and after.
+
+- [ ] **1. The app first**: install v1.0.283 (or later) on your own devices before deploying. Older apps cannot accept the
+      new terms and are told to update; from v1.0.282 on the app shows and accepts the version the server names.
+- [ ] **2. Database**: `supabase migration list --remote` should show one pending migration,
+      `20261214100000_kept_notes.sql`; then `supabase db push --remote --include-all`. It only adds the table
+      `kept_notes` (one row a member: `id`, `iv`, `data`, `papers`, `updated`), with row level security on and no access
+      for `anon` or `authenticated`: the function alone reads and writes it. Rows go with a deleted account.
+- [ ] **3. Functions**: `supabase functions deploy tesseract --remote`, `supabase functions deploy nightowl --remote`,
+      `supabase functions deploy endorse --no-verify-jwt --remote`. They bring three things:
+  - **Activity notes** (`save_notes`, `get_notes`): the app sends its notes apart from the library copy, at most once a
+    day and at most 600,000 characters packed; the function encrypts them with `KEYS_SECRET` (AES-256-GCM, the member's
+    id bound in) into `kept_notes`, gives them back to their owner only, and deletes them on `save_notes { clear: true }`.
+    The server never reads inside them. Until this deploy the notes stay on the devices.
+  - **Terms 2026-12-14** (`TERMS_VERSION`): every member is asked once to accept the new Terms of Use and Privacy Notice
+    (`docs/terms.html`, already published) before going on with the network. An app older than v1.0.282 gets
+    *The terms have changed: update Tesseract to read and accept them*.
+  - **Invites at your other institutions**: `my_papers` also finds the member's papers by their full name with another
+    institutional address as corresponding author's, and returns `domains` (the account's domain, then those);
+    `invite_coauthors` takes `domain` (one of them; a co-author's paper must have the member as corresponding author at
+    that domain). The app then offers the domain as a choice.
+- [ ] **4. Secrets**: none to add. `KEYS_SECRET` must be set (`supabase secrets list`; it is, for the AI keys) and must
+      not be changed: the kept AI keys and the activity notes would stop opening. Without it `save_notes` answers
+      *Keeping notes is not set up on the server* and the notes stay on the devices.
+- [ ] **5. Check after the deploy**:
+  - open My network on a phone: the terms are asked once, and accepted (`terms_acceptances` has a row with version
+    `2026-12-14`);
+  - close and open the app (a try that failed before the deploy is repeated only after an hour, or at the next start),
+    open a paper or two and wait a minute: `select id, papers, updated, char_length(data) from kept_notes;` shows your
+    row, and `data` is not readable text; from then on it is updated at most once a day;
+  - the menu, Account, *Clear the notes*: the row is gone within a minute; the *Activity notes* switch off: no new row;
+  - Invite researchers: with a paper of yours at another institution, the domain is a choice;
+  - a library opened by a follower (*Share my personal library*) holds no notes (the library copy no longer carries them).
+- [ ] **6. Tick** these, and in `CLAUDE.md` set *Deployed by hand on ...* and empty *Waiting to be deployed*.
+
 ### To do on the server (backend)
 
 **Deployed by hand on 14 December 2026** (all migrations through `20261213100000`, functions `tesseract`, `nightowl` and `endorse`). The *Deploy the network* workflow has still never deployed: without the secrets
@@ -350,17 +387,6 @@ In this order (the functions need the migration):
       its other sessions, once for an account), but only apps from this version on ask for it.
 - [ ] **After the deploy, check on a phone**: sign in with a code on a new account, choose a password, sign out, sign
       in with the password. Then 11 wrong passwords for a personal address: *Too many tries*.
-
-- [ ] **Invites at your other institutions** (14 December 2026): `my_papers` also finds the member's papers by their
-      full name with another institutional address as corresponding author's, and returns `domains` (the account's
-      domain, then those); `invite_coauthors` takes `domain` (one of them; a co-author's paper must have the member as
-      corresponding author at that domain). The app shows the name field at once and the domain as a choice when there
-      are several. Deploy the three functions.
-- [ ] **Activity notes and the terms of 14 December 2026**: migration `20261214100000_kept_notes.sql` (the table
-      `kept_notes`: one encrypted row a member, readable by the function alone), then the three functions (`save_notes`,
-      `get_notes`; `TERMS_VERSION` `2026-12-14`, which asks every member to accept the new terms once: release the app
-      first, v1.0.282, since older apps cannot accept the new version). `KEYS_SECRET` must be set (it is, for the AI
-      keys): do not change it, or the kept notes and keys stop opening. Until then the notes stay on the devices.
 
 ### Later
 
