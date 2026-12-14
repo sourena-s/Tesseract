@@ -9,7 +9,8 @@ server to-do list. Owner: Sourena Soheili-Nezhad (GitHub `sourena-s`).
 Deployed by hand on 14 December 2026 (every migration through `20261213100000`, functions `tesseract`, `nightowl` and `endorse`).
 Waiting to be deployed: migration `20261214100000_kept_notes.sql`, then the three functions again: invites at any
 institutional domain on a member's papers (`my_papers`, `invite_coauthors`), the activity notes (`save_notes`,
-`get_notes`) and `TERMS_VERSION` `2026-12-14` (every member is asked to accept once); see the README's *To do on the server*.
+`get_notes`) and `TERMS_VERSION` `2026-12-14` (every member is asked to accept once); the steps are in the README's
+*To do on the server now*.
 *Deploy the network* (`.github/workflows/network.yml`) still skips every step and shows success: the repository lacks
 `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` (secrets) and `SUPABASE_PROJECT_REF` (variable). Until the owner adds
 them, deploy by hand (this computer is signed in and linked to the project):
