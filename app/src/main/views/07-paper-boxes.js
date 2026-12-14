@@ -205,9 +205,9 @@
     var acts = [readPdfButton(r), publisherLink(r)].filter(Boolean);
     if (acts.length && tags) {
       tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts));
-      // no line under the citation (nothing to say about what brought it): they stand at the end of the citation's row,
-      // which keeps clear of them
-      if (!tags.querySelector('.pcard-src')) card.classList.add('acts-on-meta');
+      // no line under the citation (nothing to say about what brought it): on a row of their own at the right, under the
+      // citation (which keeps the whole width), as in the Personal library
+      if (!tags.querySelector('.pcard-src')) tags.classList.add('acts-row');
     }
     card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }
