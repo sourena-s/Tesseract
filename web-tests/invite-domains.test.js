@@ -79,6 +79,32 @@ async function openInvite(page) {
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
 
+  // the developer: whole addresses at any domain, sent through developer_invite, no limit of seven
+  app = await openApp({ cloud: { code: '1', members: { 'u-dev': { name: 'Sourena Soheili-Nezhad', route: 'author', pmids: [], domain: 'gmail.com', messages_on: true } },
+    session: { email: 'sourena.soheili@gmail.com', user: 'u-dev' } },
+    cloudScript: `window.__dev = [];
+window.__netFn = {
+  status: function (b, net) { return [200, { email: net.session.email, developer: true, member: net.members[net.session.user], endorsement: null }]; },
+  my_papers: function () { return [200, { domain: null, domains: [], invites_left: 7, papers: [] }]; },
+  developer_invite: function (b) { window.__dev.push(b); return [200, { sent: b.invites.length, results: b.invites.map(function (x) { return { email: x.email, ok: true }; }) }]; }
+};` });
+  page = app.page;
+  await openInvite(page); await wait(300);
+  ok(await page.$('.invite-others .picker-new input'), 'the developer can add names (no institutional address needed)');
+  for (let i = 0; i < 8; i++) {
+    await page.fill('.invite-others .picker-new input', 'Person ' + i);
+    await page.click('.invite-others .tag-plus'); await wait(60);
+    await page.locator('.invite-others .invite-email').nth(i).fill('p' + i + (i % 2 ? '@harvard.edu' : '@gmail.com'));
+  }
+  ok(!(await page.$('.invite-others .input-suffix')), 'no locked domain');
+  ok((await page.$$('.invite-others .invite-row.is-on')).length === 8, 'more than seven');
+  await page.locator('button', { hasText: 'Send 8 invites' }).click(); await wait(500);
+  const dv = await page.evaluate(() => window.__dev);
+  ok(dv.length === 1 && dv[0].invites.length === 8 && dv[0].invites[1].email === 'p1@harvard.edu' && dv[0].invites[0].name === 'Person 0', 'sent as whole addresses');
+  ok(/8 invites sent/.test(await page.textContent('#toasts')), 'confirmed');
+  ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
+  await app.browser.close();
+
   console.log('invite-domains: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

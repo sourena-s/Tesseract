@@ -1232,16 +1232,26 @@
     var home = email.indexOf('@') > 0 ? email.slice(email.indexOf('@') + 1).toLowerCase() : '';
     var domains = home ? [home] : [];
     var paper = null, rows = [], colleagues = [], maxLeft = 7, known = false;
+    // the developer (the server's DEVELOPERS, by address): full addresses at any domain, no limit (developer_invite)
+    var dev = isDeveloper(email);
+    if (dev) maxLeft = 100;
+    function addressOf(x) { return dev ? x.local.value.trim().toLowerCase() : x.local.value.trim(); }
     function ticked() { return rows.filter(function (x) { return x.on; }).concat(colleagues.filter(function (x) { return x.on; })); }
     function sync() {
       var on = ticked();
-      var ready = on.length && on.every(function (x) { return /^[a-z0-9][a-z0-9._%+'-]{0,63}$/i.test(x.local.value.trim()); });
+      var ready = on.length && on.every(function (x) { return dev ? C.validEmail(addressOf(x)) : /^[a-z0-9][a-z0-9._%+'-]{0,63}$/i.test(x.local.value.trim()); });
       send.disabled = !ready;
       send.textContent = on.length ? 'Send ' + (on.length === 1 ? 'an invite' : on.length + ' invites') : 'Choose who to invite';
-      left.textContent = known ? 'You can invite ' + (maxLeft - on.length) + ' more ' + (maxLeft - on.length === 1 ? 'researcher' : 'researchers') + '.' : '';
+      left.textContent = dev ? 'Developer: any address, no limit.' : known ? 'You can invite ' + (maxLeft - on.length) + ' more ' + (maxLeft - on.length === 1 ? 'researcher' : 'researchers') + '.' : '';
     }
     function full() { D.toast(maxLeft ? 'You can invite ' + maxLeft + ' researchers in all' : 'You have used your invites'); }
     function mailField(label) {
+      if (dev) {
+        var full = h('input.input.invite-email', { type: 'email', inputmode: 'email', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false',
+          placeholder: 'name@institution.edu', 'aria-label': label + '\u2019s email address' });
+        full.addEventListener('input', sync);
+        return full;
+      }
       var local = h('input.input.input-local', { type: 'text', inputmode: 'email', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false',
         placeholder: 'their.name', 'aria-label': label + '\u2019s address before the @' });
       local.addEventListener('input', sync);
@@ -1260,7 +1270,7 @@
     }
     function personRow(x, sub) {
       x.local = x.local || mailField(x.name);
-      x.mail = h('div.invite-mail', { hidden: !x.on }, h('span.input-split', x.local, suffix(x)));
+      x.mail = h('div.invite-mail', { hidden: !x.on }, dev ? x.local : h('span.input-split', x.local, suffix(x)));
       x.node = h('div.invite-row', { 'class': x.on ? 'is-on' : '' },
         h('button.invite-pick', { type: 'button', role: 'checkbox', 'aria-checked': x.on ? 'true' : 'false', onclick: ui.guard(function () {
           if (!x.on && ticked().length >= maxLeft) { full(); return; }
@@ -1316,8 +1326,9 @@
     }
     add.addEventListener('click', ui.guard(addName));
     name.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ui.guard(addName)(); } });
-    var foot = h('p.help-note.note-line.invite-foot', 'Addresses end in your institution\u2019s domain, so invites reach institutional accounts only.');
-    others.appendChild(h('h3.section-title', 'Someone at your institution'));
+    var foot = h('p.help-note.note-line.invite-foot', dev ? 'As the developer you type the whole address, at any domain.'
+      : 'Addresses end in your institution\u2019s domain, so invites reach institutional accounts only.');
+    others.appendChild(h('h3.section-title', dev ? 'Someone to invite' : 'Someone at your institution'));
     others.appendChild(list);
     others.appendChild(h('div.picker-new', name, add));
     others.appendChild(foot);
@@ -1326,6 +1337,10 @@
     C.fn('my_papers', null, ui.guard(function (err, r) {
       D.clear(status);
       if (err) { status.appendChild(h('p', err.message)); return; }
+      if (dev) {
+        // the developer's addresses are not locked: only the papers matter here
+        if (!r.papers.length) return;
+      } else {
       maxLeft = typeof r.invites_left === 'number' ? r.invites_left : 7;
       known = true;
       // older servers send only the account's domain
@@ -1344,6 +1359,7 @@
       sync();
       if (!maxLeft) { left.textContent = 'You have used your 7 invites.'; D.clear(others); colleagues = []; return; }
       if (!r.papers.length) { status.appendChild(h('p.note-line', 'No PubMed journal paper was found with you as the corresponding author.')); return; }
+      }
       choose = function () {
         D.clear(papersBox);
         rows = []; sync();
@@ -1361,6 +1377,16 @@
       var on = ticked();
       if (!on.length) return;
       send.disabled = true;
+      if (dev) {
+        C.fn('developer_invite', { invites: on.map(function (x) { return { name: x.name, email: addressOf(x) }; }) }, ui.guard(function (err, res) {
+          if (err) { sync(); fail(err); return; }
+          var bad = (res.results || []).filter(function (y) { return !y.ok; });
+          if (bad.length) { sync(); D.toast(res.sent + ' sent; not sent: ' + bad.map(function (y) { return y.email + ' (' + y.reason + ')'; }).join(', ')); return; }
+          ui.pop();
+          D.toast(res.sent === 1 ? 'Invite sent to ' + res.results[0].email : res.sent + ' invites sent');
+        }));
+        return;
+      }
       // one call per domain: the co-authors (with their paper) and the colleagues at each
       var groups = [];
       on.forEach(function (x) {
