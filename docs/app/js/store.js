@@ -1130,6 +1130,19 @@
     else if (which === 'all') setReadsAll(id, on);
   }
 
+  /**
+   * The Simple version's search logic: an author read with all their papers (no keywords of its own), a journal with no
+   * keywords of its own that takes the keywords for all journals, and those keywords one by one (each a group of one
+   * plain keyword: any of them will do). The rest was made in the Advanced version: shown in Simple, not changed there.
+   */
+  function plainGroup(g) { g = String(g || '').trim(); return !!g && !/[,|@]/.test(g) && !/^[-!~]/.test(g); }
+  function simpleShaped(f) {
+    if (!f) return false;
+    if (f.kind === 'author') return readsAll(f.id) && !(f.keywords || []).length;
+    if (f.kind === 'journal') return !(f.keywords || []).length && followOptions(f.id).global;
+    return false;
+  }
+
   /** Concepts: named sets of keywords ([{ name, words }]), used in the reading logic as @name. */
   function concepts() {
     try { var c = JSON.parse(getMeta('concepts', '[]')); return Array.isArray(c) ? c.filter(function (x) { return x && x.name; }) : []; } catch (e) { return []; }
@@ -1635,7 +1648,7 @@
     init: init, insert: insert, update: update, get: get, remove: remove, setStar: setStar, setPriority: setPriority, joinVersions: joinVersions, followOptions: followOptions, setFollowOption: setFollowOption, concepts: concepts, setConcepts: setConcepts, priorityOf: priorityOf, setPdf: setPdf,
     list: list, all: all, stats: stats, wipeLibrary: wipeLibrary, parseQuery: parseQuery, tagCounts: tagCounts, addTag: addTag, retag: retag, browse: browse, UNTAGGED: UNTAGGED,
     setNotices: setNotices, dueForCheck: dueForCheck, withPdfs: withPdfs,
-    shelf: shelf, follows: follows, findFollow: findFollow, addFollow: addFollow, removeFollow: removeFollow, setFollowKeywords: setFollowKeywords, forgetIndex: forgetIndex, generation: generation, fullBackup: fullBackup, profileExport: profileExport, restoreFull: restoreFull, lastChange: lastChange, journalGroups: journalGroups, setJournalGroups: setJournalGroups, authorGroups: authorGroups, setAuthorGroups: setAuthorGroups, readsAll: readsAll, setReadsAll: setReadsAll, setFollow: setFollow,
+    shelf: shelf, follows: follows, plainGroup: plainGroup, simpleShaped: simpleShaped, findFollow: findFollow, addFollow: addFollow, removeFollow: removeFollow, setFollowKeywords: setFollowKeywords, forgetIndex: forgetIndex, generation: generation, fullBackup: fullBackup, profileExport: profileExport, restoreFull: restoreFull, lastChange: lastChange, journalGroups: journalGroups, setJournalGroups: setJournalGroups, authorGroups: authorGroups, setAuthorGroups: setAuthorGroups, readsAll: readsAll, setReadsAll: setReadsAll, setFollow: setFollow,
     feedSig: feedSig, feedItems: feedItems, feedUnseen: feedUnseen, setFeedState: setFeedState,
     checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, dropOldMeta: dropOldMeta, isPreprint: isPre, backupStats: function () { return backupStats; },
     getMeta: getMeta, setMeta: setMeta, wordsSnapshot: wordsSnapshot, restoreWords: restoreWords, buildBackup: buildBackup, restoreBackup: restoreBackup,

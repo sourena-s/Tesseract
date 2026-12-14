@@ -63,7 +63,7 @@ async function firstStart() {
     S.setMeta('private_flat', '');   // (boxes were the view in Advanced)
   });
   await page.click('.tab[data-root=feed]'); await wait(500);
-  ok(/Follow people on the Tesseract network/.test(await page.textContent('.view-feed .empty-text')) && !/Search logic/.test(await page.textContent('.view-feed .empty-text')), 'an empty Public library: papers come from your network');
+  ok(/Read authors and journals in Search/.test(await page.textContent('.view-feed .empty-text')) && !/Search logic/.test(await page.textContent('.view-feed .empty-text')), 'an empty Public library: papers come from your network');
   ok(await shown(page, '.view-feed .labels-top, .view-feed .fold-handle, .view-feed .feed-boxes, .view-feed .feed-net-btn') === 0, 'the Public library: no filters, no view buttons');
   await page.click('.tab[data-root=folders]'); await wait(900);
   ok(await shown(page, '.view-folders .labels-top, .view-folders .fold-handle, .view-folders .feed-boxes') === 0, 'the Personal library: no chips, no timeline, no boxes button');
@@ -89,15 +89,15 @@ async function firstStart() {
   ok(m === 'Add papers|Export and settings|Advanced version|Tour|Terms and privacy', 'the menu: ' + m);
   await page.keyboard.press('Escape'); await wait(300);
 
-  // ---- Search: papers and authors online; no subtabs, no journals, no Read, no Follow this search
+  // ---- Search: papers, authors and journals online, with Read; two subtabs (Authors, Journals); no Follow this search
   await page.click('.tab[data-root=library]'); await wait(600);
-  ok(await shown(page, '.view-library .search-tabs button') === 0 && await page.isVisible('.view-library .search-hint'), 'Search: the search alone, no subtabs');
+  ok(await page.$$eval('.view-library .search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Authors|Journals' && await page.isVisible('.view-library .search-hint'), 'Search: the search, with Authors and Journals');
   ok(/Tap a paper to add it to your Personal library/.test(await page.textContent('.view-library .search-hint-text')), 'it says what a tap does');
   await page.fill('.view-library .search-input', 'tau'); await page.waitForSelector('.view-library .online-list .row', { timeout: 8000 }); await wait(600);
   const found = await page.textContent('.view-library .search-online');
-  ok(/Published authors/.test(found) && /Open one to see their papers/.test(found) && !/Read one/.test(found), 'authors found, to open');
-  ok(!/Journals/.test(found) && !(await page.evaluate(() => window.Android.__calls.some((c) => c[0] === 'httpGet' && /openalex\.org\/sources/.test(c[2])))), 'no journals looked for');
-  ok(await shown(page, '.view-library .read-btn, .view-library .follow-btn') === 0, 'no Read, no Follow this search');
+  ok(/Published authors/.test(found) && /Read one to get all their new papers/.test(found), 'authors found, to read or open');
+  ok(/Journals/.test(found), 'journals found');
+  ok(await shown(page, '.view-library .read-btn') === 2 && await shown(page, '.view-library .follow-btn') === 0, 'Read for each, no Follow this search');
   await page.locator('.view-library .online-list .row').first().click(); await wait(400);
   ok(/Add and download the PDF/.test(await page.textContent('.sheet')) && /Add without PDF/.test(await page.textContent('.sheet')), 'a paper tapped: add it');
   await page.locator('.sheet .action', { hasText: 'Add without PDF' }).click(); await wait(800);
@@ -133,10 +133,10 @@ async function firstStart() {
   ok(await page.$eval('.view-library .search-tabs .is-on', (b) => b.textContent) === 'Keywords' && await page.isVisible('.view-library .reading-body'), 'Search logic opens on Keywords');
   await menu(page, 'library');
   await page.locator('.sheet .action', { hasText: 'Simple version' }).click(); await wait(900);
-  ok(await page.isVisible('.view-library') && await shown(page, '.view-library .search-tabs button') === 0 && !(await page.isVisible('.view-library .reading-body')),
-    'switched on the Search tab: still there, the search alone');
+  ok(await page.isVisible('.view-library') && await shown(page, '.view-library .search-tabs button') === 2 && !(await page.isVisible('.view-library .reading-body')),
+    'switched on the Search tab: still there, the search with Authors and Journals');
   await page.waitForSelector('.view-library .online-list .row', { timeout: 8000 });
-  ok(await page.inputValue('.view-library .search-input') === 'tau' && await shown(page, '.view-library .read-btn, .view-library .follow-btn') === 0, 'what was searched for is found again, the Simple way');
+  ok(await page.inputValue('.view-library .search-input') === 'tau' && await shown(page, '.view-library .follow-btn') === 0, 'what was searched for is found again, the Simple way');
   ok(await page.$eval('.tab.is-on .tab-label', (l) => l.textContent) === 'Search', 'its tab is on');
   await menu(page, 'library');
   await page.locator('.sheet .action', { hasText: 'Advanced version' }).click(); await wait(900);
@@ -251,7 +251,7 @@ async function tour() {
   }
   ok(steps.join('|') === 'Personal library|Search|A paper box|Add papers|Menu|Public library|A new paper|Search|My network|Account|Help', 'its steps: ' + steps.join('|'));
   ok(targets === steps.length, 'each points at something that is there');
-  ok(!/keyword|Concept|search logic|AI services|reading network|Libraries/i.test(texts.slice(0, -1).join(' ')), 'no word of what Simple does not have');
+  ok(!/Concept|search logic|AI services|reading network|Libraries/i.test(texts.slice(0, -1).join(' ')), 'no word of what Simple does not have');
   ok(/Advanced version/.test(texts[4]) && /Advanced version/.test(texts[texts.length - 1]), 'the menu\u2019s step and the last one say where Advanced is');
   ok(!(await page.$('.tour-card')) && await page.evaluate(() => TESS.views.mode()) === 'simple', 'ended: still Simple');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));

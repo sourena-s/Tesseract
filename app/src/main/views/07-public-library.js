@@ -7,7 +7,9 @@
     var feedQuery = '';
     // beside the menu: Filter (shows or hides the filters), check for new papers, and switch every filter off
     var filterOpen = false;
-    var fold = foldHandle(function () { filterOpen = !filterOpen; drawLabels(lastItems); }, ['Concepts', 'Keywords', 'Journals', 'Authors'], guard(function (i) {
+    // (an author tapped in the network filters only while the network shows: folded away, every paper again; it once
+    // stayed, unseen, and the Public library showed one author's papers whatever was refreshed)
+    var fold = foldHandle(function () { filterOpen = !filterOpen; if (!filterOpen && netPick) { netPick = null; draw(lastItems, lastWaiting); return; } drawLabels(lastItems); }, ['Concepts', 'Keywords', 'Journals', 'Authors'], guard(function (i) {
       // the topic slider: that page's chips, and the boxes by it
       if (i === feedPage) return;
       var pg = feedPagesNow;
@@ -20,6 +22,7 @@
     function refreshAll() {
       if (refreshing || demo) return;
       copiedNow = {};   // a refresh, like the next visit, moves the papers copied to the Personal library down
+      netPick = null;   // (and shows every paper again)
       refreshing = true; render(); feedNow('when you asked');
     }
     var PULL_AT = 64, PULL_MAX = 96, PULL_REST = 50;
@@ -120,9 +123,31 @@
     var lastShownAll = true;
 
 
+    function simpleJournal(j, have) {
+      if (have && !S.simpleShaped(have)) { D.toast('Made in the Advanced version: change it there'); return; }
+      function add() {
+        S.addFollow(O.journalFollow(j, []));
+        scheduleFeed(true);
+        refreshing = true; render(); syncTabs();
+        feedNow('from ' + j.name + ', which you started reading');
+      }
+      if (have) {
+        S.removeFollow(have.id);
+        if (!S.follows().length) scheduleFeed(false);
+        render(); syncTabs();
+        D.toast('No longer reading ' + j.name, 'Undo', guard(function () { add(); refreshReading(); }));
+      } else {
+        add();
+        D.toast(S.journalGroups().groups.length ? 'Reading ' + j.name + ': its new papers with your keywords will come here' : 'Reading ' + j.name + ': add keywords under Journals, or nothing comes');
+      }
+      refreshReading();
+    }
+
     /** Follow one journal: optional keywords (any one in the title or abstract), then its new papers come here. */
     function followSource(j) {
       var have = S.follows().filter(function (f) { return f.oa === O.journalFollow(j, []).oa; })[0];
+      // the Simple version: read at once, with the keywords for all journals; Reading tapped: no longer (with Undo)
+      if (simple()) { simpleJournal(j, have); return; }
       if (have) { manageFollow(have); return; }
       var hasGlobal = S.journalGroups().groups.length > 0;
       groupSheet({ title: 'Read ' + j.name, groups: [], confirm: 'Read',
@@ -853,7 +878,7 @@
         if (!waiting && !refreshing) {
           body.appendChild(h('div.empty.bookcase-empty',
             h('h2.empty-title', 'Nothing here yet'),
-            h('p.empty-text', simple() ? 'Follow people on the Tesseract network and the papers they share arrive here. Papers sent to you come here too.'
+            h('p.empty-text', simple() ? 'Read authors and journals in Search and their new papers arrive here. Papers shared by people you follow on the network, and papers sent to you, come too.'
               : 'Read authors and journals in Search logic (privately) and their new papers arrive here. Follow people on the Tesseract network and the papers they share arrive too.'),
             roots.network ? h('button.btn.btn-primary.empty-import', { type: 'button', onclick: guard(function () { showRoot('network'); }) }, simple() ? 'My network' : 'Find authors to read') : null));
         }
@@ -988,19 +1013,20 @@
       if (sig !== shownSig || markedThisVisit) { shownSig = sig; markedThisVisit = false; render(); }
       if (S.follows().length) checkFeed(false);
     });
-    view.foldFilters = function () { if (filterOpen) { filterOpen = false; drawLabels(lastItems); } };
+    view.foldFilters = function () { if (filterOpen) { filterOpen = false; if (netPick) { netPick = null; draw(lastItems, lastWaiting); } else drawLabels(lastItems); } };
     view.onHide = function () {
       removeDoomed();   // saved papers swiped left leave your Personal library now
       S.setFeedState(null, 1, 0);
       S.setMeta('feed_updates', '[]');
       if (Object.keys(lowNow).length || Object.keys(copiedNow).length) markedThisVisit = true;
       lowNow = {}; lowOpen = false; copiedNow = {};   // what was marked low, or copied, goes down at the next visit
+      if (netPick) { netPick = null; markedThisVisit = true; }   // the author tapped in the network: every paper at the next visit
       syncTabs();
     };
     view.refresh = function (done) { refreshing = !done ? refreshing : false; render(); };
     // S is another library now (the tour's examples, or yours again): nothing chosen, nothing marked, drawn from it
     view.reload = function () {
-      picked = []; activeAt = -1; headMemo = null; feedPage = -1; within = 0; feedSpan.paint(SPAN_ALL);
+      picked = []; activeAt = -1; headMemo = null; feedPage = -1; within = 0; feedSpan.paint(SPAN_ALL); netPick = null;
       filterOpen = false; boxView = S.getMeta('public_boxes', '') === '1';
       low = lowMap(); lowNow = {}; lowOpen = false; copiedNow = {}; openBoxes = {};
       shown = PAGE; noMore = false; loadingMore = false; refreshing = false;

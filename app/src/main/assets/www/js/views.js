@@ -399,7 +399,7 @@
       watch: function () { return tourCount('.view-feed .pcard.is-copied') + tourCount('.view-feed .pcard.is-low') + tourCount('.view-feed .pcard.has-panel'); } },
     { tab: 'library', sel: '.tab[data-root=library]', title: 'Search',
       text: 'Tab 3: the search box finds papers, people on the network, authors and journals online (OpenAlex, which covers PubMed, Crossref, arXiv and more, with Europe PMC as a fallback). Below it, three subtabs set up your search logic: Keywords, Authors and Journals.',
-      simple: 'Tab 3: the search box finds papers, authors and people on the network online (OpenAlex, which covers PubMed, Crossref, arXiv and more, with Europe PMC as a fallback). Tap a paper to add it to your Personal library, with its PDF if a free copy is found.',
+      simple: 'Tab 3: the search box finds papers, authors, journals and people on the network online (OpenAlex, which covers PubMed, Crossref, arXiv and more, with Europe PMC as a fallback). Tap a paper to add it to your Personal library, with its PDF if a free copy is found. Tap Read beside an author for all their new papers, or beside a journal for its new papers with your keywords: they come to your Public library. Authors and Journals, under the search, list them.',
       prep: function () { tourSub('search'); } },
     { tab: 'library', sel: '.view-library .search-tabs [data-sub=concepts]', title: 'Keywords',
       text: 'Your keywords and Concepts. Hold one to choose it (then tap others): Delete, Merge and Rename appear beside the search box. UK / US respells chosen keywords, and Organise asks AI for proposals. The + chips add a new keyword or a new Concept in place. A Concept (dashed, with its number of keywords) groups several keywords under one name: tap it to see and change them. Changes wait below, grouped, until you Apply them.',
@@ -1389,14 +1389,12 @@
     var seg = h('div.segment.search-tabs', { role: 'tablist' });
     function drawSeg() {
       D.clear(seg);
-      // the Simple version: the search alone (its logic and its subtabs are in Advanced)
-      seg.hidden = simple();
-      lib.hintText.textContent = simple() ? 'Papers, authors and people on the network. Tap a paper to add it to your Personal library.'
+      lib.hintText.textContent = simple() ? 'Papers, authors, journals and people on the network. Tap a paper to add it to your Personal library; tap Read beside an author or a journal for their new papers.'
         : 'Papers, authors, journals and people on the network. Your own papers are in the Personal library.';
-      if (simple()) return;
       // the search box above is for searching; the subtabs are the Search logic: the keywords and Concepts it is written
-      // with, the authors and the journals you read (tapped again: back to the search)
-      [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']].forEach(function (t) {
+      // with, the authors and the journals you read (tapped again: back to the search). The Simple version: only the
+      // authors and the journals (no keywords, Concepts or Tree)
+      (simple() ? [['authors', 'Authors'], ['journals', 'Journals']] : [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']]).forEach(function (t) {
         seg.appendChild(h('button', { type: 'button', role: 'tab', 'data-sub': t[0], 'class': sub === t[0] ? 'is-on' : '', 'aria-selected': sub === t[0] ? 'true' : 'false',
           onclick: guard(function () { showSub(sub === t[0] ? 'search' : t[0]); }) }, t[1]));
       });
@@ -1409,7 +1407,7 @@
     lib.fab = h('button.fab', { type: 'button', 'aria-label': 'Add references', onclick: guard(openAddSheet) }, icon('plus', 28));
     function showSub(name) {
       if (name === 'reading') name = 'authors';
-      if (simple()) name = 'search';
+      if (simple() && name !== 'authors' && name !== 'journals') name = 'search';
       if (name !== 'concepts') Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
       sub = name;
       drawSeg();
@@ -1440,7 +1438,10 @@
         // Tree (an experiment): Concepts, their keywords and their aliases as a tree, each level added to in place
         if (sub === 'tree') { readView.hidden = true; orgHost.hidden = false; openKeywordTree(orgHost); return; }
         Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
-        readLead.textContent = sub === 'journals'
+        readLead.textContent = simple() ? (sub === 'journals'
+          ? 'Journals whose new papers come to your Public library when they mention one of your keywords. Find more with the search above and tap Read.'
+          : 'Authors whose new papers all come to your Public library (nobody is told). Find more with the search above and tap Read.')
+          : sub === 'journals'
           ? 'The journals whose new papers come to your Public library, and the keywords they must have. Find more with the search above.'
           : 'The authors whose new papers come to your Public library (nobody is told), and the keywords they must have. Find more with the search above.';
         TESS.people.readingPane(readHost, sub === 'journals' ? 'journal' : 'author', demo ? S : null);
@@ -1505,8 +1506,7 @@
   function whoToFind(q) {
     if (O.oneId(q) || /(^|\s)-\S|"|\b(?:year|title|author|keyword|tag):|\b(?:AND|OR|NOT)\b|[()]/.test(q)) return { authors: false, journals: false };
     var words = q.split(/\s+/).filter(Boolean);
-    // (the Simple version reads no journals: none are looked for)
-    return { authors: words.length <= 4 && !/\d/.test(q), journals: words.length <= 8 && !simple() };
+    return { authors: words.length <= 4 && !/\d/.test(q), journals: words.length <= 8 };
   }
 
   function setQuery(q) {
@@ -2132,6 +2132,7 @@
     btn.addEventListener('click', guard(function () {
       var id = S.findFollow(f.kind, f.label, f.oa);
       var who = f.kind === 'author' ? f.label : '\u201c' + f.label + '\u201d';
+      if (f.kind === 'author' && simple()) { simpleRead(f, id, make, sync); return; }
       if (f.kind === 'author') {
         var cur = id === null ? null : S.follows().filter(function (x) { return x.id === id; })[0];
         readSheet({ title: (cur ? 'Reading ' : 'Read ') + who, papers: cur && cur.senior ? 'senior' : 'all', private: true,
@@ -2189,6 +2190,34 @@
     sync();
     btn.sync = sync;
     return btn;
+  }
+
+  /**
+   * The Simple version's Read for an author: all their new papers, at once (no sheet); Reading tapped: no longer (with
+   * Undo). One read in the Advanced version with keywords of its own is changed there.
+   */
+  function simpleRead(f, id, make, sync) {
+    var name = displayName(f.label);
+    var cur = id === null ? null : S.follows().filter(function (x) { return x.id === id; })[0];
+    if (cur && !S.simpleShaped(cur)) { D.toast('Made in the Advanced version: change it there'); return; }
+    if (cur) {
+      var senior = cur.senior;
+      S.removeFollow(cur.id);
+      if (!S.follows().length) scheduleFeed(false);
+      D.toast('No longer reading ' + name, 'Undo', guard(function () { simpleAddAuthor(make, senior, name); sync(); syncTabs(); }));
+    } else {
+      simpleAddAuthor(make, false, name);
+      D.toast('All new papers by ' + name + ' will come to your Public library');
+    }
+    sync(); syncTabs();
+    if (lib.view && lib.view.isReading) lib.view.refresh();
+  }
+  function simpleAddAuthor(make, senior, name) {
+    var fid = S.addFollow(make([], senior));
+    S.setReadsAll(fid, true);
+    scheduleFeed(true);
+    feedNow('from ' + name + ', whom you started reading');
+    return fid;
   }
 
   /** The yellow Read button for a published author in Search: Reading once on; tags as for any author you read. */
@@ -5724,7 +5753,9 @@
     var feedQuery = '';
     // beside the menu: Filter (shows or hides the filters), check for new papers, and switch every filter off
     var filterOpen = false;
-    var fold = foldHandle(function () { filterOpen = !filterOpen; drawLabels(lastItems); }, ['Concepts', 'Keywords', 'Journals', 'Authors'], guard(function (i) {
+    // (an author tapped in the network filters only while the network shows: folded away, every paper again; it once
+    // stayed, unseen, and the Public library showed one author's papers whatever was refreshed)
+    var fold = foldHandle(function () { filterOpen = !filterOpen; if (!filterOpen && netPick) { netPick = null; draw(lastItems, lastWaiting); return; } drawLabels(lastItems); }, ['Concepts', 'Keywords', 'Journals', 'Authors'], guard(function (i) {
       // the topic slider: that page's chips, and the boxes by it
       if (i === feedPage) return;
       var pg = feedPagesNow;
@@ -5737,6 +5768,7 @@
     function refreshAll() {
       if (refreshing || demo) return;
       copiedNow = {};   // a refresh, like the next visit, moves the papers copied to the Personal library down
+      netPick = null;   // (and shows every paper again)
       refreshing = true; render(); feedNow('when you asked');
     }
     var PULL_AT = 64, PULL_MAX = 96, PULL_REST = 50;
@@ -5837,9 +5869,31 @@
     var lastShownAll = true;
 
 
+    function simpleJournal(j, have) {
+      if (have && !S.simpleShaped(have)) { D.toast('Made in the Advanced version: change it there'); return; }
+      function add() {
+        S.addFollow(O.journalFollow(j, []));
+        scheduleFeed(true);
+        refreshing = true; render(); syncTabs();
+        feedNow('from ' + j.name + ', which you started reading');
+      }
+      if (have) {
+        S.removeFollow(have.id);
+        if (!S.follows().length) scheduleFeed(false);
+        render(); syncTabs();
+        D.toast('No longer reading ' + j.name, 'Undo', guard(function () { add(); refreshReading(); }));
+      } else {
+        add();
+        D.toast(S.journalGroups().groups.length ? 'Reading ' + j.name + ': its new papers with your keywords will come here' : 'Reading ' + j.name + ': add keywords under Journals, or nothing comes');
+      }
+      refreshReading();
+    }
+
     /** Follow one journal: optional keywords (any one in the title or abstract), then its new papers come here. */
     function followSource(j) {
       var have = S.follows().filter(function (f) { return f.oa === O.journalFollow(j, []).oa; })[0];
+      // the Simple version: read at once, with the keywords for all journals; Reading tapped: no longer (with Undo)
+      if (simple()) { simpleJournal(j, have); return; }
       if (have) { manageFollow(have); return; }
       var hasGlobal = S.journalGroups().groups.length > 0;
       groupSheet({ title: 'Read ' + j.name, groups: [], confirm: 'Read',
@@ -6570,7 +6624,7 @@
         if (!waiting && !refreshing) {
           body.appendChild(h('div.empty.bookcase-empty',
             h('h2.empty-title', 'Nothing here yet'),
-            h('p.empty-text', simple() ? 'Follow people on the Tesseract network and the papers they share arrive here. Papers sent to you come here too.'
+            h('p.empty-text', simple() ? 'Read authors and journals in Search and their new papers arrive here. Papers shared by people you follow on the network, and papers sent to you, come too.'
               : 'Read authors and journals in Search logic (privately) and their new papers arrive here. Follow people on the Tesseract network and the papers they share arrive too.'),
             roots.network ? h('button.btn.btn-primary.empty-import', { type: 'button', onclick: guard(function () { showRoot('network'); }) }, simple() ? 'My network' : 'Find authors to read') : null));
         }
@@ -6705,19 +6759,20 @@
       if (sig !== shownSig || markedThisVisit) { shownSig = sig; markedThisVisit = false; render(); }
       if (S.follows().length) checkFeed(false);
     });
-    view.foldFilters = function () { if (filterOpen) { filterOpen = false; drawLabels(lastItems); } };
+    view.foldFilters = function () { if (filterOpen) { filterOpen = false; if (netPick) { netPick = null; draw(lastItems, lastWaiting); } else drawLabels(lastItems); } };
     view.onHide = function () {
       removeDoomed();   // saved papers swiped left leave your Personal library now
       S.setFeedState(null, 1, 0);
       S.setMeta('feed_updates', '[]');
       if (Object.keys(lowNow).length || Object.keys(copiedNow).length) markedThisVisit = true;
       lowNow = {}; lowOpen = false; copiedNow = {};   // what was marked low, or copied, goes down at the next visit
+      if (netPick) { netPick = null; markedThisVisit = true; }   // the author tapped in the network: every paper at the next visit
       syncTabs();
     };
     view.refresh = function (done) { refreshing = !done ? refreshing : false; render(); };
     // S is another library now (the tour's examples, or yours again): nothing chosen, nothing marked, drawn from it
     view.reload = function () {
-      picked = []; activeAt = -1; headMemo = null; feedPage = -1; within = 0; feedSpan.paint(SPAN_ALL);
+      picked = []; activeAt = -1; headMemo = null; feedPage = -1; within = 0; feedSpan.paint(SPAN_ALL); netPick = null;
       filterOpen = false; boxView = S.getMeta('public_boxes', '') === '1';
       low = lowMap(); lowNow = {}; lowOpen = false; copiedNow = {}; openBoxes = {};
       shown = PAGE; noMore = false; loadingMore = false; refreshing = false;
