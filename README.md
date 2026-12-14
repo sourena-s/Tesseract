@@ -320,6 +320,11 @@ Done before:
 
 ### To do on the server: security review (13 December 2026)
 
+- [ ] **Invites for every member** (14 December 2026): any member, not only corresponding authors, may invite up to
+      seven co-authors or colleagues at their own institution's domain (`my_papers`, `invite_coauthors` in
+      `_shared/core.mjs`; a non-member gets `not_member`). Needs the three functions deployed again (with the rest
+      of this list); until then the server still refuses members who are not corresponding authors.
+
 In this order (the functions need the migration):
 
 - [ ] **Database**: `20261213100000_security_review.sql` (`supabase db push --remote --include-all`; it also brings

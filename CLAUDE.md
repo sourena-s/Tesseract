@@ -9,6 +9,7 @@ server to-do list. Owner: Sourena Soheili-Nezhad (GitHub `sourena-s`).
 Deployed by hand on 11 December 2026 (every migration through `20261211300000`, functions `tesseract`, `nightowl` and `endorse`).
 Waiting to be deployed: `20261212100000_logic_share.sql` and `20261213100000_security_review.sql`, then the three functions
 (they need `take_hit` and `proved_accounts` from the second; see the README's *To do on the server: security review*).
+The functions now also let any member invite up to seven (`my_papers`, `invite_coauthors`).
 *Deploy the network* (`.github/workflows/network.yml`) still skips every step and shows success: the repository lacks
 `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` (secrets) and `SUPABASE_PROJECT_REF` (variable). Until the owner adds
 them, deploy by hand (this computer is signed in and linked to the project):

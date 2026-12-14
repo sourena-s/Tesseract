@@ -3251,7 +3251,8 @@
     var m = member();
     var items = [];
     if (st.signedIn && m && isDeveloper(st.email)) items.push({ icon: 'envelope', label: 'Send invites (developer)', hint: 'Any address, as many as you like', action: ui.guard(openDeveloperInvite) });
-    if (st.signedIn && m && m.route === 'author') items.push({ icon: 'envelope', label: 'Invite researchers', hint: 'Up to 7 co-authors or colleagues', action: ui.guard(openInvite) });
+    // any member: up to seven co-authors (their papers as corresponding author) or colleagues at their institution
+    if (st.signedIn && m) items.push({ icon: 'envelope', label: 'Invite researchers', hint: 'Up to 7 co-authors or colleagues', action: ui.guard(openInvite) });
     // (your profile is the network tab's own Profile subtab, not in the menu)
     // a member: Account security holds the addresses, the password, blocked people, signing out and deleting
     if (st.signedIn && m) items.push({ icon: 'person', label: 'Account', hint: 'Emails, password, blocked, sign out', action: ui.guard(openSecurityFromMenu) });
