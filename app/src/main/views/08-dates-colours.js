@@ -417,6 +417,11 @@
     if (acts && acts.parentNode === meta) tags.appendChild(acts);   // (the Simple version put it on the citation's row: back first)
     if (corner.parentNode !== tags) tags.insertBefore(corner, tags.querySelector('.pcard-acts'));
     meta.classList.remove('has-corner', 'has-tools');
+    // the citation as one piece (authors, year, journal, marks), so the PDF button beside it adds no gaps inside it
+    var cite = meta.querySelector(':scope > .pcard-cite');
+    if (!cite) { cite = root.document.createElement('span'); cite.className = 'pcard-cite'; }
+    Array.prototype.slice.call(meta.childNodes).forEach(function (n) { if (n !== cite) cite.appendChild(n); });
+    if (cite.parentNode !== meta) meta.appendChild(cite);
     if (card.classList.contains('is-open')) return;
     var shown = !corner.classList.contains('is-quiet') && corner.offsetWidth > 0;
     if (!shown && !simple()) return;

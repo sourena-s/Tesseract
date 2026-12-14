@@ -385,7 +385,7 @@
       simple: true,
       prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
     { tab: 'folders', sel: '.view-folders .ribbon-menu', title: 'Menu',
-      text: 'The same menu on every tab: Add papers, Libraries (yours and those shared with you), AI services, Export and settings (backups, the OpenAlex key, the theme), the reading network, your account and this tour.',
+      text: 'The same menu on every tab: Add papers, Libraries (yours and those shared with you), AI services, Export and settings (backups, the OpenAlex key, the theme), your account and this tour.',
       simple: 'The same menu on every tab: Add papers, Export and settings (backups, the OpenAlex key, the theme), your account, this tour, and the Advanced version, which has everything else.',
       prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
     { tab: 'feed', sel: '.tab[data-root=feed]', title: 'Public library',
@@ -585,7 +585,6 @@
       if (!visiting) items.push(
         { icon: 'sparkle', label: 'AI services', hint: T.configured() ? T.picked().map(function (p) { return p.name; }).join(', ') : 'Not set up', action: guard(openTagSetup) },
         { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
-      items.push({ icon: 'network', label: 'Reading network', hint: 'Authors to read, keywords you miss', action: guard(openReadingNetwork) }, sep);
     }
     if (P && P.menuItems) items = items.concat(P.menuItems(), [sep]);
     if (!visiting) items.push(modeItem());
@@ -1397,7 +1396,8 @@
       // with, the authors and the journals you read (tapped again: back to the search). Two searches, both bringing
       // papers: Advanced's (Keywords, Tree, Authors, Journals) and Simple's (its subtab; a switch turns it off). In the
       // Simple version Advanced's subtabs are frozen; in Advanced, Simple's subtab comes last and can be changed
-      var adv = [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']];
+      // (Graph: the reading network, the graph of the authors you read and those to read, with its deep scans)
+      var adv = [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals'], ['graph', 'Graph']];
       (simple() ? [['simple', 'Simple']].concat(adv.map(function (t) { return [t[0], t[1], true]; })) : adv.concat([['simple', 'Simple']])).forEach(function (t) {
         seg.appendChild(h('button', { type: 'button', role: 'tab', 'data-sub': t[0], 'class': (sub === t[0] ? 'is-on' : '') + (t[2] ? ' is-frozen' : ''), 'aria-selected': sub === t[0] ? 'true' : 'false',
           onclick: guard(function () { showSub(sub === t[0] ? 'search' : t[0]); }) }, t[1]));
@@ -1449,6 +1449,8 @@
         readView.hidden = concepts; orgHost.hidden = !concepts;
         if (concepts) { openOrganise(orgHost); return; }
         D.clear(orgHost);
+        // Graph: the reading network in place
+        if (sub === 'graph') { readView.hidden = true; orgHost.hidden = false; openReadingNetwork(null, orgHost); return; }
         // Tree (an experiment): Concepts, their keywords and their aliases as a tree, each level added to in place
         if (sub === 'tree') { readView.hidden = true; orgHost.hidden = false; openKeywordTree(orgHost); return; }
         Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
@@ -3404,7 +3406,7 @@
     function text(key, label, opts) {
       opts = opts || {};
       var input = opts.rows
-        ? h('textarea.input', { rows: String(opts.rows), 'class': opts.serif ? 'is-serif' : '', oninput: touch, autocapitalize: opts.caps || 'sentences', spellcheck: opts.spell ? 'true' : 'false' })
+        ? h('textarea.input', { rows: String(opts.rows), 'class': opts.cls || (opts.serif ? 'is-serif' : ''), oninput: touch, autocapitalize: opts.caps || 'sentences', spellcheck: opts.spell ? 'true' : 'false' })
         : h('input.input', { type: 'text', inputmode: opts.mode || 'text', oninput: touch, autocapitalize: opts.caps || 'sentences', autocomplete: 'off', spellcheck: 'false' });
       var v = r[key];
       input.value = Array.isArray(v) ? v.join(opts.join || '\n') : (v === null || v === undefined ? '' : String(v));
@@ -3530,7 +3532,7 @@
     var error = h('p.form-error', { hidden: true });
 
     var form = h('div.form',
-      text('title', 'Title', { rows: 3, serif: true }),
+      text('title', 'Title', { rows: 3, cls: 'edit-title' }),
       // (the Simple version: no AI, Concepts or keywords here; the paper keeps the keywords it has)
       simple() ? null : aiBox,
       conceptList.length && !simple() ? h('div.field', h('span.field-label', 'Concepts'), conceptCloud) : null,
@@ -3549,8 +3551,8 @@
       text('editors', 'Editors', { rows: 2, caps: 'words', hint: 'One per line, family name first' }),
       h('div.field-row', text('isbn', 'ISBN', { caps: 'none' }), text('issn', 'ISSN', { caps: 'none' })),
       h('h2.form-section', 'Content'),
-      text('abstract', 'Abstract', { rows: 6, serif: true, spell: true }),
-      text('notes', 'Your note', { rows: 3, serif: true, spell: true }),
+      text('abstract', 'Abstract', { rows: 6, spell: true }),
+      text('notes', 'Your note', { rows: 3, spell: true }),
       error);
 
     drawTagCloud();
@@ -3742,8 +3744,10 @@
    * from them (their papers of the last ten years and everyone they wrote them with, from OpenAlex), to scan further
    * from as often as you like. It is not kept, and your own deep scan stays as it was.
    */
-  function openReadingNetwork(seed) {
+  function openReadingNetwork(seed, host) {
+    // host: drawn in place there (the Search tab's Graph subtab), not as a screen of its own
     seed = seed && seed.name ? seed : null;
+    if (seed) host = null;
     var R = TESS.reading;
     var kept = seed ? null : loadNetState();
     if (!seed && !deepScan && kept && kept.scan) deepScan = unpackScan(kept.scan);
@@ -3755,10 +3759,10 @@
       try { S.setMeta(NET_STATE, JSON.stringify({ scan: deepScan ? packScan(deepScan) : null, mode: mode, part: partAt })); } catch (e) { /* too large to keep: the next visit starts afresh */ }
     }
     var body = h('div.reading');
-    var view = frame(seed ? 'Network of ' + seed.name : 'Reading network', null, body);
+    var view = host ? {} : frame(seed ? 'Network of ' + seed.name : 'Reading network', null, body);
     // (a person's network shown: your own deep scan back when it closes)
     if (seed) view.onClose = function () { deepScan = ownScan; };
-    push(view);
+    if (host) host.appendChild(body); else push(view);
     function mine() {
       var ks = S.tagCounts().map(function (t) { return t.tag; });
       return ks;
@@ -7235,6 +7239,11 @@
     if (acts && acts.parentNode === meta) tags.appendChild(acts);   // (the Simple version put it on the citation's row: back first)
     if (corner.parentNode !== tags) tags.insertBefore(corner, tags.querySelector('.pcard-acts'));
     meta.classList.remove('has-corner', 'has-tools');
+    // the citation as one piece (authors, year, journal, marks), so the PDF button beside it adds no gaps inside it
+    var cite = meta.querySelector(':scope > .pcard-cite');
+    if (!cite) { cite = root.document.createElement('span'); cite.className = 'pcard-cite'; }
+    Array.prototype.slice.call(meta.childNodes).forEach(function (n) { if (n !== cite) cite.appendChild(n); });
+    if (cite.parentNode !== meta) meta.appendChild(cite);
     if (card.classList.contains('is-open')) return;
     var shown = !corner.classList.contains('is-quiet') && corner.offsetWidth > 0;
     if (!shown && !simple()) return;

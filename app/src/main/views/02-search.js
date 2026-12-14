@@ -63,7 +63,8 @@
       // with, the authors and the journals you read (tapped again: back to the search). Two searches, both bringing
       // papers: Advanced's (Keywords, Tree, Authors, Journals) and Simple's (its subtab; a switch turns it off). In the
       // Simple version Advanced's subtabs are frozen; in Advanced, Simple's subtab comes last and can be changed
-      var adv = [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']];
+      // (Graph: the reading network, the graph of the authors you read and those to read, with its deep scans)
+      var adv = [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals'], ['graph', 'Graph']];
       (simple() ? [['simple', 'Simple']].concat(adv.map(function (t) { return [t[0], t[1], true]; })) : adv.concat([['simple', 'Simple']])).forEach(function (t) {
         seg.appendChild(h('button', { type: 'button', role: 'tab', 'data-sub': t[0], 'class': (sub === t[0] ? 'is-on' : '') + (t[2] ? ' is-frozen' : ''), 'aria-selected': sub === t[0] ? 'true' : 'false',
           onclick: guard(function () { showSub(sub === t[0] ? 'search' : t[0]); }) }, t[1]));
@@ -115,6 +116,8 @@
         readView.hidden = concepts; orgHost.hidden = !concepts;
         if (concepts) { openOrganise(orgHost); return; }
         D.clear(orgHost);
+        // Graph: the reading network in place
+        if (sub === 'graph') { readView.hidden = true; orgHost.hidden = false; openReadingNetwork(null, orgHost); return; }
         // Tree (an experiment): Concepts, their keywords and their aliases as a tree, each level added to in place
         if (sub === 'tree') { readView.hidden = true; orgHost.hidden = false; openKeywordTree(orgHost); return; }
         Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });

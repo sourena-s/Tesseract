@@ -115,7 +115,7 @@ async function phone() {
   for (let k = 0; k < 3; k++) { await page.evaluate(() => TESS.views.back()); await page.waitForTimeout(200); }
   await page.click('.tab[data-root=library]'); await page.waitForTimeout(400);
   const subs = await page.$$eval('.search-tabs button', (n) => n.map((x) => x.textContent));
-  ok(subs.join('|') === 'Keywords|Tree|Authors|Journals|Simple', 'Search logic has four subtabs, and Simple\u2019s: ' + subs);
+  ok(subs.join('|') === 'Keywords|Tree|Authors|Journals|Graph|Simple', 'Search logic has four subtabs, and Simple\u2019s: ' + subs);
   await page.evaluate(() => { const b = document.querySelector('.search-tabs [data-sub=concepts]'); if (!b.classList.contains('is-on')) b.click(); }); await page.waitForTimeout(500);
   ok(await page.isVisible('.view-library .org-inline .org-cloud'), 'Keywords and Concepts open in the subtab');
   ok(await page.evaluate(() => { const b = document.querySelector('.view-library .org-inline-apply'); const n = document.querySelectorAll('.view-library .org-list .org-chip.is-on').length; return n ? !b.hidden : b.hidden; }), 'Apply only when there is something to apply (no Nothing chosen)');
@@ -357,8 +357,7 @@ async function networkInPublic() {
     add(2, 'A paper by nobody here', ['Someone Else']);
   });
   // the reading network: this network for the Public library
-  await page.click('.view-folders .ribbon-menu'); await page.waitForTimeout(300);
-  await page.locator('.action', { hasText: 'Reading network' }).click(); await page.waitForTimeout(900);
+  await page.click('.tab[data-root=library]'); await page.waitForTimeout(300); await page.click('.view-library .search-tabs [data-sub=graph]'); await page.waitForTimeout(900);
   await page.click('.rg-use'); await page.waitForTimeout(300);
   ok(/Public library/.test(await page.textContent('.rg-use')) && await page.evaluate(() => !!TESS.store.getMeta('public_network', '')), 'Use this network in the Public library: chosen, kept on this device');
   await page.evaluate(() => TESS.views.back()); await page.waitForTimeout(300);

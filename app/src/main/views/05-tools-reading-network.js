@@ -75,8 +75,10 @@
    * from them (their papers of the last ten years and everyone they wrote them with, from OpenAlex), to scan further
    * from as often as you like. It is not kept, and your own deep scan stays as it was.
    */
-  function openReadingNetwork(seed) {
+  function openReadingNetwork(seed, host) {
+    // host: drawn in place there (the Search tab's Graph subtab), not as a screen of its own
     seed = seed && seed.name ? seed : null;
+    if (seed) host = null;
     var R = TESS.reading;
     var kept = seed ? null : loadNetState();
     if (!seed && !deepScan && kept && kept.scan) deepScan = unpackScan(kept.scan);
@@ -88,10 +90,10 @@
       try { S.setMeta(NET_STATE, JSON.stringify({ scan: deepScan ? packScan(deepScan) : null, mode: mode, part: partAt })); } catch (e) { /* too large to keep: the next visit starts afresh */ }
     }
     var body = h('div.reading');
-    var view = frame(seed ? 'Network of ' + seed.name : 'Reading network', null, body);
+    var view = host ? {} : frame(seed ? 'Network of ' + seed.name : 'Reading network', null, body);
     // (a person's network shown: your own deep scan back when it closes)
     if (seed) view.onClose = function () { deepScan = ownScan; };
-    push(view);
+    if (host) host.appendChild(body); else push(view);
     function mine() {
       var ks = S.tagCounts().map(function (t) { return t.tag; });
       return ks;

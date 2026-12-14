@@ -38,8 +38,7 @@ const http = {
     S.insert({ type: 'article', title: 'More owls', doi: '10.1/b', journal: 'Brain', year: 2024, authors: ['Strix, Bubo', 'Otus, Scops'], tags: [] });
     S.addFollow({ kind: 'author', label: 'Tyto Alba', oa: 'filter=author.id:A2', keywords: [] });
   });
-  await page.click('.view-folders .ribbon-menu'); await wait();
-  await page.locator('.action', { hasText: 'Reading network' }).click(); await wait(800);
+  await page.click('.tab[data-root=library]'); await page.waitForTimeout(300); await page.click('.view-library .search-tabs [data-sub=graph]'); await wait(800);
   await page.click('.rg-deep'); await wait();
   ok(/most connected authors in your library and the 1 author you read/.test(await page.textContent('.sheet')), 'the deep scan explained');
   await page.locator('.sheet .chip', { hasText: /^10$/ }).click();

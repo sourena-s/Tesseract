@@ -190,7 +190,7 @@
     function text(key, label, opts) {
       opts = opts || {};
       var input = opts.rows
-        ? h('textarea.input', { rows: String(opts.rows), 'class': opts.serif ? 'is-serif' : '', oninput: touch, autocapitalize: opts.caps || 'sentences', spellcheck: opts.spell ? 'true' : 'false' })
+        ? h('textarea.input', { rows: String(opts.rows), 'class': opts.cls || (opts.serif ? 'is-serif' : ''), oninput: touch, autocapitalize: opts.caps || 'sentences', spellcheck: opts.spell ? 'true' : 'false' })
         : h('input.input', { type: 'text', inputmode: opts.mode || 'text', oninput: touch, autocapitalize: opts.caps || 'sentences', autocomplete: 'off', spellcheck: 'false' });
       var v = r[key];
       input.value = Array.isArray(v) ? v.join(opts.join || '\n') : (v === null || v === undefined ? '' : String(v));
@@ -316,7 +316,7 @@
     var error = h('p.form-error', { hidden: true });
 
     var form = h('div.form',
-      text('title', 'Title', { rows: 3, serif: true }),
+      text('title', 'Title', { rows: 3, cls: 'edit-title' }),
       // (the Simple version: no AI, Concepts or keywords here; the paper keeps the keywords it has)
       simple() ? null : aiBox,
       conceptList.length && !simple() ? h('div.field', h('span.field-label', 'Concepts'), conceptCloud) : null,
@@ -335,8 +335,8 @@
       text('editors', 'Editors', { rows: 2, caps: 'words', hint: 'One per line, family name first' }),
       h('div.field-row', text('isbn', 'ISBN', { caps: 'none' }), text('issn', 'ISSN', { caps: 'none' })),
       h('h2.form-section', 'Content'),
-      text('abstract', 'Abstract', { rows: 6, serif: true, spell: true }),
-      text('notes', 'Your note', { rows: 3, serif: true, spell: true }),
+      text('abstract', 'Abstract', { rows: 6, spell: true }),
+      text('notes', 'Your note', { rows: 3, spell: true }),
       error);
 
     drawTagCloud();
