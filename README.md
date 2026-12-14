@@ -289,7 +289,7 @@ Done before:
       kept, limits and a cache for lookups before sign-up). Applied by *Deploy the network*.
 - [x] **Functions**: deploy `nightowl` and `endorse` again (sign-up needs a session from an emailed code; same
       institution for co-author requests; single-use codes; invites; lookup limits; plain error messages).
-- [ ] **Supabase dashboard, Authentication, Providers, Email: turn "Confirm email" on.** With it off, anyone can sign up
+- [x] **Supabase dashboard, Authentication, Providers, Email: turn "Confirm email" on** (done 14 December 2026)**.** With it off, anyone can sign up
       with a password for another person's address and the account counts as confirmed. The function now refuses to
       make such a session a member, but the account itself would still exist (and its password would still work once
       the owner joins: see the security review of 13 December below). Sign-in codes keep working with it on.
@@ -336,7 +336,7 @@ In this order (the functions need the migration):
 - [x] **Functions** (deployed 14 December 2026): deploy `tesseract`, `nightowl` and `endorse` again. New: `first_proof` (below), the limits
       through `take_hit`, at most 60 PubMed lookups an hour for an account, and a shared library that carries only
       the fields named for it.
-- [ ] **Supabase dashboard, Authentication, Providers, Email: turn "Confirm email" on** (still open from 9 December,
+- [x] **Supabase dashboard, Authentication, Providers, Email: turn "Confirm email" on** (done 14 December 2026; was open from 9 December,
       and more serious than written there). With it off, anyone can sign up with a password for a researcher's
       address before they join; when the researcher later joins with a code, it is the same account, and the
       stranger's password still opens it: their library copy, messages and kept keys. The app now closes this itself
