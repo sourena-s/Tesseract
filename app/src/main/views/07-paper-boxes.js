@@ -765,6 +765,7 @@
         if (!wrap.firstChild.firstChild) wrap.firstChild.appendChild(feedPreview(x, ctx));
       }
       card.classList.toggle('is-open', open);
+      placeCorner(card);
     });
   }
 

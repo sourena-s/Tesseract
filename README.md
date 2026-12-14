@@ -90,6 +90,7 @@ Needs Android 7.0 or newer.
   swiping right adds one to yours.
 - **Preprints and their journal versions**: one paper, though their DOIs differ (the same title, years close, the same first author): the journal version's details first, the gaps filled from the preprint, keywords and notes of both, the preprint's DOI kept as its preprint. Joined when either arrives, and once at start for pairs already in the library.
 - **Your network in the Public library**: in the reading network, *Use this network in the Public library* chooses one of its networks (kept on this device only). The Public library then has a network button beside its search: the network in place of the chips and the topic slider (the timeline stays), the authors with papers there in red; tapping one shows only their papers, tapping again all of them.
+- **A paper's tools**: on a closed paper, three dots in its bottom right corner; tapped, a small window there with the pen, the PDF and the link (the next tap elsewhere folds it, and does nothing else). An open paper shows them as before.
 - **Stars**: a paper's priority (one to three), set by that swipe or in its form (small stars beside the Title); the stars button on the Personal library's split bar shows All, then only one, two or three stars. The papers themselves show no stars.
 - **Notes on Public library papers**: after a right swipe, *Write a note*; a paper with a note keeps a yellow quill.
 - **Profile**: a short bio, keyword chips and an institute taken from one of your papers.

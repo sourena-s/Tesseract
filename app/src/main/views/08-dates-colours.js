@@ -425,12 +425,62 @@
     if (!cite) { cite = root.document.createElement('span'); cite.className = 'pcard-cite'; }
     Array.prototype.slice.call(meta.childNodes).forEach(function (n) { if (n !== cite) cite.appendChild(n); });
     if (cite.parentNode !== meta) meta.appendChild(cite);
-    if (!acts || (card.classList.contains('is-open') && !acts.classList.contains('is-public'))) return;
+    if (acts) cornerDots(card);
+    // closed: the tools are in the dots' window; open: in the keywords' row (the Public library: on the citation's last
+    // line when they fit)
+    if (!acts || !card.classList.contains('is-open') || !acts.classList.contains('is-public')) return;
     var lines = cite.getClientRects(), w = acts.getBoundingClientRect().width;
     if (!lines.length || !w) return;
     var room = meta.getBoundingClientRect().right - lines[lines.length - 1].right;
     if (w + 14 <= room) { meta.appendChild(acts); meta.classList.add('has-acts-up'); tags.classList.add('acts-up'); }
   }
+
+  // ---- a closed paper's tools: three dots in its bottom right corner; tapped, a small window there with the PDF, the pen
+  // and the link. The next tap anywhere but on one of them folds it away (and does nothing else).
+  var toolsOpen = null, swallowUntil = null;
+  function cornerDots(card) {
+    if (card.querySelector(':scope > .pcard-dots')) return;
+    var dots = h('button.pcard-dots', { type: 'button', 'aria-label': 'PDF, edit and link', 'aria-expanded': 'false' }, icon('more', 18));
+    dots.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    dots.addEventListener('click', guard(function (e) { e.stopPropagation(); e.preventDefault(); openCornerTools(card); }));
+    var win = h('div.pcard-toolwin', { role: 'group', 'aria-label': 'Paper tools' });
+    // a tool used: its window folds away (after the tool has heard the tap)
+    win.addEventListener('click', function () { root.setTimeout(closeCornerTools, 0); }, true);   // (the tools stop the tap's way up)
+    win.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    card.appendChild(dots);
+    card.appendChild(win);
+    card.classList.add('has-dots');
+  }
+  function openCornerTools(card) {
+    closeCornerTools();
+    var acts = card.querySelector('.pcard-acts'), win = card.querySelector(':scope > .pcard-toolwin');
+    if (!acts || !win) return;
+    toolsOpen = { card: card, acts: acts, parent: acts.parentNode, next: acts.nextSibling };
+    win.appendChild(acts);
+    card.classList.add('tools-open');
+    card.querySelector(':scope > .pcard-dots').setAttribute('aria-expanded', 'true');
+  }
+  function closeCornerTools() {
+    var t = toolsOpen;
+    if (!t) return;
+    toolsOpen = null;
+    if (t.acts.parentNode && t.parent) t.parent.insertBefore(t.acts, t.next && t.next.parentNode === t.parent ? t.next : null);
+    t.card.classList.remove('tools-open');
+    var d = t.card.querySelector(':scope > .pcard-dots');
+    if (d) d.setAttribute('aria-expanded', 'false');
+  }
+  root.document.addEventListener('pointerdown', function (e) {
+    swallowUntil = null;
+    if (!toolsOpen || (e.target.closest && e.target.closest('.pcard-toolwin'))) return;
+    closeCornerTools();
+    swallowUntil = { t: Date.now() + 700, x: e.clientX, y: e.clientY };   // that tap only folds the window
+  }, true);
+  root.document.addEventListener('click', function (e) {
+    var w = swallowUntil;
+    swallowUntil = null;
+    if (!w || Date.now() > w.t || Math.abs(e.clientX - w.x) > 12 || Math.abs(e.clientY - w.y) > 12) return;
+    e.stopPropagation(); e.preventDefault();
+  }, true);
 
   /** The note inside an open paper, under its header: shown as faint yellow text, or written in a box right there. */
   function noteInline(from, id, mode) {
