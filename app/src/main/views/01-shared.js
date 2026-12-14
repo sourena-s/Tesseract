@@ -2,6 +2,10 @@
   // Shared pieces
   // =====================================================================
 
+  // a paper's priority: one to three stars (0 none). Set by a swipe in the Public library or in a paper's form; filtered
+  // by the stars button on the Personal library's split bar; not drawn on the papers themselves
+  var PRIORITY = ['No priority', 'Low priority', 'Medium priority', 'High priority'];
+
   function displayName(name) {
     var p = M.nameParts(name);
     if (p.literal) return p.family;

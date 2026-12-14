@@ -201,6 +201,10 @@
   // Shared pieces
   // =====================================================================
 
+  // a paper's priority: one to three stars (0 none). Set by a swipe in the Public library or in a paper's form; filtered
+  // by the stars button on the Personal library's split bar; not drawn on the papers themselves
+  var PRIORITY = ['No priority', 'Low priority', 'Medium priority', 'High priority'];
+
   function displayName(name) {
     var p = M.nameParts(name);
     if (p.literal) return p.family;
@@ -3530,9 +3534,26 @@
     M.TYPES.forEach(function (t) { typeSelect.appendChild(h('option', { value: t.id }, t.label)); });
     typeSelect.value = r.type;
     var error = h('p.form-error', { hidden: true });
+    // its stars (priority), small, beside the Title's label: tap one to set it, the same again to take one off
+    var stars = existing ? Number(existing.priority) || 0 : 0;
+    var starRow = h('span.edit-stars', { role: 'group', 'aria-label': 'Stars' });
+    function drawStars() {
+      D.clear(starRow);
+      [1, 2, 3].forEach(function (i) {
+        starRow.appendChild(h('button.edit-star', { type: 'button', 'class': i <= stars ? 'is-on' : '', 'aria-pressed': i <= stars ? 'true' : 'false',
+          'aria-label': PRIORITY[i], title: PRIORITY[i], onclick: function () { stars = i === stars ? i - 1 : i; touch(); drawStars(); } },
+          icon(i <= stars ? 'star-fill' : 'star', 16)));
+      });
+    }
+    drawStars();
+    var titleField = text('title', 'Title', { rows: 3, cls: 'edit-title' });
+    titleField.firstChild.appendChild(starRow);
+    // (the label names its field, not the first star in it)
+    inputs.title.id = 'edit-title-' + Date.now();
+    titleField.setAttribute('for', inputs.title.id);
 
     var form = h('div.form',
-      text('title', 'Title', { rows: 3, cls: 'edit-title' }),
+      titleField,
       // (the Simple version: no AI, Concepts or keywords here; the paper keeps the keywords it has)
       simple() ? null : aiBox,
       conceptList.length && !simple() ? h('div.field', h('span.field-label', 'Concepts'), conceptCloud) : null,
@@ -3598,8 +3619,8 @@
           return { name: c.name, words: (c.words || []).concat([w]) };
         }));
       }
-      if (existing) S.update(id, ref);
-      else savedId = S.insert(ref, {});
+      if (existing) { S.update(id, ref); if (stars !== (Number(existing.priority) || 0)) S.setPriority(id, stars); }
+      else savedId = S.insert(ref, { priority: stars });
       dirty = false;
       pop();
       refreshLibrary(false);
@@ -5062,8 +5083,8 @@
    * kept as it is typed, Send privately, Share publicly); while it is open, nothing swipes (its tick, or a tap
    * elsewhere, closes it). To the left: in the Public library out of scope (or that taken back), in the Personal library
    * marked to be removed (faint, removed when you leave the library; swiped right, it is kept).
-   * With ctx.saveBySwipe too (the Public library): the first swipe to the right saves it to your Personal library (green);
-   * the next opens its panel.
+   * With ctx.saveBySwipe too (the Public library): the first swipe to the right saves it to your Personal library (green)
+   * with one, two or three stars by how far it went (lit as each mark is passed); the next opens its panel.
    * Without ctx.panel (another member's library): to the right, letting go adds it to your library.
    */
   function swipeable(card, x, ctx) {
@@ -5077,19 +5098,21 @@
     }
     function slide(v) { moving().forEach(function (n) { n.style.transform = v; }); }
     var under = h('div.swipe-under', { 'aria-hidden': 'true' },
-      h('span.swipe-add', h('span.swipe-word')), h('span.swipe-low', h('span.swipe-low-word')));
+      h('span.swipe-add', h('span.swipe-stars'), h('span.swipe-word')), h('span.swipe-low', h('span.swipe-low-word')));
     card.insertBefore(under, card.firstChild);
     card.classList.add('is-swipeable');
     card.swipeOf = { x: x, ctx: ctx };   // to open its panel again (after the pen's form)
     var st = null;
     function step() { return Math.max(48, card.clientWidth * 0.16); }
+    function levelOf(dx) { var t = step(); return dx >= 3 * t ? 3 : dx >= 2 * t ? 2 : dx >= t ? 1 : 0; }
     function show(dx) {
       var low = ctx.isLow(x), doomed = ctx.isDoomed ? ctx.isDoomed(x) : false;
       slide('translateX(' + dx + 'px)');
       var right = dx > 0;
       under.classList.toggle('to-right', right);
       under.classList.toggle('to-left', !right);
-      var word = under.querySelector('.swipe-word');
+      var word = under.querySelector('.swipe-word'), stars = under.querySelector('.swipe-stars');
+      D.clear(stars);
       var bySave = ctx.saveBySwipe && !low && !card.querySelector('.pcard-panel') && !card.classList.contains('is-copied');
       if (right && (ctx.panel || low || doomed) && !bySave) {
         var armed = dx >= step();
@@ -5100,10 +5123,12 @@
         card.classList.toggle('arm-ok', armed);
         card.classList.remove('arm-low');
       } else if (right) {
-        var n = dx >= step() ? 1 : 0;
-        if (st.level !== n && n && bridge && bridge.vibrate) { try { bridge.vibrate(12); } catch (e) { /* no vibration */ } }
+        var n = bySave ? levelOf(dx) : dx >= step() ? 1 : 0;
+        if (st.level !== n && n > (st.level || 0) && bridge && bridge.vibrate) { try { bridge.vibrate(12); } catch (e) { /* no vibration */ } }
         st.level = n;
-        word.textContent = n ? (ctx.saveWords ? 'Save to your Personal library' : 'Add to your library') : ctx.rightHint || 'Keep going to add';
+        // the Public library: three stars, one above the other, lit as each mark is passed
+        if (bySave) for (var i = 3; i >= 1; i--) stars.appendChild(h('span.swipe-star', { 'class': i <= n ? 'is-on' : '' }, i <= n ? '\u2605' : '\u2606'));
+        word.textContent = n ? (bySave ? 'Save with ' + PRIORITY[n].toLowerCase() : ctx.saveWords ? 'Save to your Personal library' : 'Add to your library') : ctx.rightHint || 'Keep going to add';
         under.classList.toggle('is-armed', n > 0);
         // the outline says, as it goes, what letting go now does: green, it is added
         card.classList.toggle('arm-ok', n > 0);
@@ -5133,6 +5158,7 @@
       var moved = moving();
       moved.forEach(function (n) { n.classList.add('is-returning'); n.style.transform = ''; });
       card.classList.remove('arm-ok', 'arm-low');
+      D.clear(under.querySelector('.swipe-stars'));
       root.setTimeout(function () { moved.forEach(function (n) { n.classList.remove('is-returning'); }); card.classList.remove('is-swiping'); under.className = 'swipe-under'; }, 220);
       if (!commit || !s0.on) return;
       card.swipedAt = Date.now();
@@ -5156,7 +5182,7 @@
       // the abstract closes: its title where the finger left the screen
       if (s0.dx > 0 && s0.level > 0 && card.classList.contains('is-open')) { card.classList.remove('is-open'); titleToFinger(card, ctx.scroller); }
       // Public library: the first swipe saves it (green, in your Personal library), the next opens its panel
-      if (s0.dx > 0 && ctx.saveBySwipe && !card.querySelector('.pcard-panel') && !card.classList.contains('is-copied') && s0.level > 0) { ctx.add(x, card); return; }
+      if (s0.dx > 0 && ctx.saveBySwipe && !card.querySelector('.pcard-panel') && !card.classList.contains('is-copied') && s0.level > 0) { ctx.add(x, card, s0.level); return; }
       // swiped right again (Public library), or once (Personal library): the share box, with your note on the paper
       if (s0.dx > 0 && ctx.panel && s0.level > 0) { if (ctx.saveBySwipe) togglePanel(card, x, ctx); else toggleShareButton(card, x, ctx); return; }
       if (s0.dx > 0 && !ctx.panel && s0.level > 0) ctx.add(x, card);
@@ -5528,7 +5554,8 @@
     if (changed) S.setConcepts(cs);
     return out;
   }
-  function addFromPublic(x) {
+  /** level: the stars it was saved with (1 to 3, a swipe in the Public library), or none. */
+  function addFromPublic(x, level) {
     var r = x.ref, share = x.share;
     var have = x.have;
     if (have === undefined) have = S.checkDuplicates([r])[0];
@@ -5550,6 +5577,7 @@
     }
     if (x.feed && r._item) { S.setFeedState(r._item.key, 4); r._item.copied = true; }
     if (x.feed) (x.pairKeys || []).forEach(function (k) { S.setFeedState(k, 2); });
+    if (level && id !== null && id !== undefined) S.setPriority(id, level);
     x.have = id;
     x.copied = true;
     refreshLibrary(false);
@@ -6534,8 +6562,8 @@
     }
     var boxCtx = { scroller: body, onChange: function () { render(); }, remove: function (x) { removeItem(x); },
       swipe: true, saveWords: true, isLow: isLow, setLow: setLow, panel: true, saveBySwipe: true,
-      add: function (x, card) {
-        addFromPublic(x);
+      add: function (x, card, level) {
+        addFromPublic(x, level);
         copiedNow[keyOf(x)] = 1;
         markCopied(card, true);
       } };
@@ -7605,6 +7633,22 @@
       if (kwPages.clientWidth) { kwPages.slideTo(i); return; }   // the scroll does the rest
       libPage = i; paintPager(); kwPages.scrollLeft = to; render(true);   // the filters folded away: the papers alone
     }));
+    // on the split bar, at its left: one button; tapped, it goes all papers, then only one star, only two, only three,
+    // and back (another member's library: their stars are not shared, so it hides)
+    var starsOnly = 0;   // all papers at first
+    var starPick = h('button.star-pick', { type: 'button', onclick: guard(function () {
+      starsOnly = (starsOnly + 1) % 4; paintStars(); paintFilter(); render(); body.scrollTop = 0;
+    }) });
+    function paintStars() {
+      D.clear(starPick);
+      for (var i = 1; i <= 3; i++) starPick.appendChild(h('span.star-dot', { 'class': starsOnly && i <= starsOnly ? 'is-on' : '' }, starsOnly && i <= starsOnly ? '\u2605' : '\u2606'));
+      if (!starsOnly) { starPick.classList.add('is-all'); starPick.appendChild(h('span.star-all', 'All')); }
+      else starPick.classList.remove('is-all');
+      starPick.classList.toggle('is-on', starsOnly > 0);
+      starPick.setAttribute('aria-label', starsOnly ? 'Only papers with ' + plural(starsOnly, 'star') + '; tap for ' + (starsOnly === 3 ? 'all papers' : plural(starsOnly + 1, 'star')) : 'All papers; tap for papers with one star');
+    }
+    paintStars();
+    fold.node.appendChild(starPick);   // on the thick line, at its left (the grip in its middle)
     // whose library this is (yours, or someone's shared with you) is chosen in the three-stripe menu: My library.
     // Someone else's: the search box names them
     var mineHere = !(visit && S === visit.store);
@@ -7711,7 +7755,7 @@
     };
     // swiping the shelves sideways goes to the next (or previous) topic page, and the shelves follow
     function paintFilter() {
-      var on = path.length > 0 || SPANS[span][0] > 0;
+      var on = path.length > 0 || SPANS[span][0] > 0 || starsOnly > 0;
       fold.paint(filterOpen, on);
       labelsBox.classList.toggle('is-open', filterOpen);
       el.classList.toggle('has-filter-open', filterOpen);
@@ -7869,7 +7913,7 @@
           var jk = 'j:' + U.fold(j); keys[jk] = 1; if (!names[jk]) names[jk] = shortJournal(j);
         }
         if (who.length) (p.authors || []).forEach(function (n) { readersIn(n).forEach(function (k) { keys[k] = 1; }); });
-        return { id: p.id, keys: keys, date: p.date };
+        return { id: p.id, keys: keys, date: p.date, priority: p.priority || 0 };
       });
       return { list: out, names: names, concepts: cs, authors: who };
     }
@@ -8102,7 +8146,7 @@
       ix.concepts.forEach(function (c) { exist[c.key] = 1; });
       path = path.filter(function (k) { return exist[k] || /^[ja]:/.test(k); });
       var from = since();
-      var inTime = ix.list.filter(function (p) { return !from || (p.date && p.date >= from); });
+      var inTime = ix.list.filter(function (p) { return (!from || (p.date && p.date >= from)) && (!starsOnly || p.priority === starsOnly); });
       // a paper stays if it has one of the chips switched on
       var inside = inTime.filter(keeps);
       if (!shelvesOnly) drawLabels(ix, inside);

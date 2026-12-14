@@ -135,7 +135,7 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   const fv = '.view-feed';
   await swipe('Microglia drive', 160, fv);
   let mine = await ref('10.1234/w1');
-  ok(mine && !mine.priority, 'Public library, swiped right: saved (no stars)');
+  ok(mine && mine.priority >= 1, 'Public library, swiped right: saved, with stars by how far it went');
   ok(await card('Microglia drive', fv).evaluate((c) => c.classList.contains('is-copied')) && await card('Microglia drive', fv).locator('.pcard-panel').count() === 0, 'green, no panel yet');
   ok(/Copied to your Personal library/.test(await card('Microglia drive', fv).textContent()) && !/Swipe right again/.test(await card('Microglia drive', fv).textContent()), 'the green line, without the swipe hint');
   const shareBtn = card('Microglia drive', fv).locator('.copied-share');

@@ -314,9 +314,26 @@
     M.TYPES.forEach(function (t) { typeSelect.appendChild(h('option', { value: t.id }, t.label)); });
     typeSelect.value = r.type;
     var error = h('p.form-error', { hidden: true });
+    // its stars (priority), small, beside the Title's label: tap one to set it, the same again to take one off
+    var stars = existing ? Number(existing.priority) || 0 : 0;
+    var starRow = h('span.edit-stars', { role: 'group', 'aria-label': 'Stars' });
+    function drawStars() {
+      D.clear(starRow);
+      [1, 2, 3].forEach(function (i) {
+        starRow.appendChild(h('button.edit-star', { type: 'button', 'class': i <= stars ? 'is-on' : '', 'aria-pressed': i <= stars ? 'true' : 'false',
+          'aria-label': PRIORITY[i], title: PRIORITY[i], onclick: function () { stars = i === stars ? i - 1 : i; touch(); drawStars(); } },
+          icon(i <= stars ? 'star-fill' : 'star', 16)));
+      });
+    }
+    drawStars();
+    var titleField = text('title', 'Title', { rows: 3, cls: 'edit-title' });
+    titleField.firstChild.appendChild(starRow);
+    // (the label names its field, not the first star in it)
+    inputs.title.id = 'edit-title-' + Date.now();
+    titleField.setAttribute('for', inputs.title.id);
 
     var form = h('div.form',
-      text('title', 'Title', { rows: 3, cls: 'edit-title' }),
+      titleField,
       // (the Simple version: no AI, Concepts or keywords here; the paper keeps the keywords it has)
       simple() ? null : aiBox,
       conceptList.length && !simple() ? h('div.field', h('span.field-label', 'Concepts'), conceptCloud) : null,
@@ -382,8 +399,8 @@
           return { name: c.name, words: (c.words || []).concat([w]) };
         }));
       }
-      if (existing) S.update(id, ref);
-      else savedId = S.insert(ref, {});
+      if (existing) { S.update(id, ref); if (stars !== (Number(existing.priority) || 0)) S.setPriority(id, stars); }
+      else savedId = S.insert(ref, { priority: stars });
       dirty = false;
       pop();
       refreshLibrary(false);

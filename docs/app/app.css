@@ -1656,6 +1656,24 @@ html[data-theme="day"] .pcard { border-color: #c4c7d2; }
 .fold-handle { position: relative; }
 .star-pick { position: absolute; left: 12px; top: 0; height: 20px; padding: 0 7px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
   color: var(--text-3); font-size: var(--fs-xs); line-height: 18px; letter-spacing: -1px; cursor: pointer; z-index: 1; }
+/* the stars button on the Personal library's split bar (All, then one, two or three stars), at the grip's left */
+/* (on the thick line, as the grip: its middle on the line; see the grip's rule at the end) */
+.star-pick .star-dot.is-on { color: var(--amber); }
+.star-pick.is-on { border-color: color-mix(in srgb, var(--amber) 60%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--bg)); }
+.star-pick .star-all { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-xs); font-weight: 500; letter-spacing: .02em; }
+.star-pick.is-all .star-dot { visibility: hidden; }   /* at All, as wide as with three stars */
+.is-visit .star-pick { display: none; }   /* their stars are not shared: nothing to filter by */
+/* a Public library paper swiped right: three stars, lit as each mark is passed */
+.swipe-stars { display: inline-flex; flex-direction: column; align-items: center; gap: 0; font-size: var(--fs-xl); line-height: 20px; color: var(--amber); }
+.swipe-stars:empty { display: none; }
+.swipe-star:not(.is-on) { opacity: .35; }
+.swipe-star.is-on { animation: star-pop .18s ease; }
+@keyframes star-pop { from { transform: scale(1.5); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .swipe-star.is-on { animation: none; } }
+/* a paper's form: its stars, small, beside the Title's label */
+.edit-stars { display: inline-flex; gap: 0; margin-left: 10px; vertical-align: middle; }
+.edit-star { display: inline-flex; padding: 2px; border: 0; background: none; color: var(--text-3); cursor: pointer; }
+.edit-star.is-on { color: var(--amber); }
 
 /* Public library: the papers already in the Personal library, after a green line (and before the orange out-of-scope line) */
 
@@ -2597,6 +2615,7 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .fold-handle.has-topics .fold-btn { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); width: 44px; min-width: 0; height: 20px; padding: 0;
   border: 1px solid var(--line); border-radius: 10px; background: var(--bg); z-index: 3; }
 .fold-handle.has-topics:not(.is-open) { padding-top: 6px; }
+.fold-handle.has-topics > .star-pick { top: auto; bottom: -12px; left: 12px; height: 20px; line-height: 18px; z-index: 3; }
 .fold-grip { flex-direction: row; gap: 0; }
 
 /* ------------------------------------------------------------------ review, December 2026: settings in groups, the

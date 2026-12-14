@@ -517,6 +517,8 @@
     rename: [['rect', { x: 3, y: 7, width: 13, height: 10, rx: 2 }], ['path', { d: 'M20 4v16M18 4h4M18 20h4' }]],
     move: [['path', { d: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3' }]],
     // the pen on a paper: a slim pencil over a line
+    star: [['path', { d: 'M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.1 5.8-.8z' }]],
+    'star-fill': [['path', { d: 'M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.1 5.8-.8z', fill: 'currentColor' }]],
     edit: [['path', { d: 'M12 20h8' }], ['path', { d: 'M16.4 3.6a2 2 0 0 1 2.9 2.9L7.5 18.3 4 19.2l.9-3.5L16.4 3.6z' }]],
     // made in the Advanced version: frozen in Simple
     lock: [['rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }], ['path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' }]],

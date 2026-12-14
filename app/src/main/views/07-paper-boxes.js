@@ -253,8 +253,8 @@
    * kept as it is typed, Send privately, Share publicly); while it is open, nothing swipes (its tick, or a tap
    * elsewhere, closes it). To the left: in the Public library out of scope (or that taken back), in the Personal library
    * marked to be removed (faint, removed when you leave the library; swiped right, it is kept).
-   * With ctx.saveBySwipe too (the Public library): the first swipe to the right saves it to your Personal library (green);
-   * the next opens its panel.
+   * With ctx.saveBySwipe too (the Public library): the first swipe to the right saves it to your Personal library (green)
+   * with one, two or three stars by how far it went (lit as each mark is passed); the next opens its panel.
    * Without ctx.panel (another member's library): to the right, letting go adds it to your library.
    */
   function swipeable(card, x, ctx) {
@@ -268,19 +268,21 @@
     }
     function slide(v) { moving().forEach(function (n) { n.style.transform = v; }); }
     var under = h('div.swipe-under', { 'aria-hidden': 'true' },
-      h('span.swipe-add', h('span.swipe-word')), h('span.swipe-low', h('span.swipe-low-word')));
+      h('span.swipe-add', h('span.swipe-stars'), h('span.swipe-word')), h('span.swipe-low', h('span.swipe-low-word')));
     card.insertBefore(under, card.firstChild);
     card.classList.add('is-swipeable');
     card.swipeOf = { x: x, ctx: ctx };   // to open its panel again (after the pen's form)
     var st = null;
     function step() { return Math.max(48, card.clientWidth * 0.16); }
+    function levelOf(dx) { var t = step(); return dx >= 3 * t ? 3 : dx >= 2 * t ? 2 : dx >= t ? 1 : 0; }
     function show(dx) {
       var low = ctx.isLow(x), doomed = ctx.isDoomed ? ctx.isDoomed(x) : false;
       slide('translateX(' + dx + 'px)');
       var right = dx > 0;
       under.classList.toggle('to-right', right);
       under.classList.toggle('to-left', !right);
-      var word = under.querySelector('.swipe-word');
+      var word = under.querySelector('.swipe-word'), stars = under.querySelector('.swipe-stars');
+      D.clear(stars);
       var bySave = ctx.saveBySwipe && !low && !card.querySelector('.pcard-panel') && !card.classList.contains('is-copied');
       if (right && (ctx.panel || low || doomed) && !bySave) {
         var armed = dx >= step();
@@ -291,10 +293,12 @@
         card.classList.toggle('arm-ok', armed);
         card.classList.remove('arm-low');
       } else if (right) {
-        var n = dx >= step() ? 1 : 0;
-        if (st.level !== n && n && bridge && bridge.vibrate) { try { bridge.vibrate(12); } catch (e) { /* no vibration */ } }
+        var n = bySave ? levelOf(dx) : dx >= step() ? 1 : 0;
+        if (st.level !== n && n > (st.level || 0) && bridge && bridge.vibrate) { try { bridge.vibrate(12); } catch (e) { /* no vibration */ } }
         st.level = n;
-        word.textContent = n ? (ctx.saveWords ? 'Save to your Personal library' : 'Add to your library') : ctx.rightHint || 'Keep going to add';
+        // the Public library: three stars, one above the other, lit as each mark is passed
+        if (bySave) for (var i = 3; i >= 1; i--) stars.appendChild(h('span.swipe-star', { 'class': i <= n ? 'is-on' : '' }, i <= n ? '\u2605' : '\u2606'));
+        word.textContent = n ? (bySave ? 'Save with ' + PRIORITY[n].toLowerCase() : ctx.saveWords ? 'Save to your Personal library' : 'Add to your library') : ctx.rightHint || 'Keep going to add';
         under.classList.toggle('is-armed', n > 0);
         // the outline says, as it goes, what letting go now does: green, it is added
         card.classList.toggle('arm-ok', n > 0);
@@ -324,6 +328,7 @@
       var moved = moving();
       moved.forEach(function (n) { n.classList.add('is-returning'); n.style.transform = ''; });
       card.classList.remove('arm-ok', 'arm-low');
+      D.clear(under.querySelector('.swipe-stars'));
       root.setTimeout(function () { moved.forEach(function (n) { n.classList.remove('is-returning'); }); card.classList.remove('is-swiping'); under.className = 'swipe-under'; }, 220);
       if (!commit || !s0.on) return;
       card.swipedAt = Date.now();
@@ -347,7 +352,7 @@
       // the abstract closes: its title where the finger left the screen
       if (s0.dx > 0 && s0.level > 0 && card.classList.contains('is-open')) { card.classList.remove('is-open'); titleToFinger(card, ctx.scroller); }
       // Public library: the first swipe saves it (green, in your Personal library), the next opens its panel
-      if (s0.dx > 0 && ctx.saveBySwipe && !card.querySelector('.pcard-panel') && !card.classList.contains('is-copied') && s0.level > 0) { ctx.add(x, card); return; }
+      if (s0.dx > 0 && ctx.saveBySwipe && !card.querySelector('.pcard-panel') && !card.classList.contains('is-copied') && s0.level > 0) { ctx.add(x, card, s0.level); return; }
       // swiped right again (Public library), or once (Personal library): the share box, with your note on the paper
       if (s0.dx > 0 && ctx.panel && s0.level > 0) { if (ctx.saveBySwipe) togglePanel(card, x, ctx); else toggleShareButton(card, x, ctx); return; }
       if (s0.dx > 0 && !ctx.panel && s0.level > 0) ctx.add(x, card);
@@ -719,7 +724,8 @@
     if (changed) S.setConcepts(cs);
     return out;
   }
-  function addFromPublic(x) {
+  /** level: the stars it was saved with (1 to 3, a swipe in the Public library), or none. */
+  function addFromPublic(x, level) {
     var r = x.ref, share = x.share;
     var have = x.have;
     if (have === undefined) have = S.checkDuplicates([r])[0];
@@ -741,6 +747,7 @@
     }
     if (x.feed && r._item) { S.setFeedState(r._item.key, 4); r._item.copied = true; }
     if (x.feed) (x.pairKeys || []).forEach(function (k) { S.setFeedState(k, 2); });
+    if (level && id !== null && id !== undefined) S.setPriority(id, level);
     x.have = id;
     x.copied = true;
     refreshLibrary(false);
