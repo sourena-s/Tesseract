@@ -95,10 +95,11 @@ async function phone() {
   // ---- navigation of 12 December: + on the Personal library, Add papers, settings with Lookups and the theme, help
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.click('.tab[data-root=folders]'); await page.waitForTimeout(400);
-  ok(await page.isVisible('.view-folders .lib-fab'), 'a + on the Personal library');
-  await page.click('.view-folders .lib-fab'); await page.waitForTimeout(400);
+  ok(!(await page.$('.fab')), 'no round + on the screens (14 December)');
+  await page.click('.view-folders .ribbon-menu'); await page.waitForTimeout(300);
+  await page.locator('.sheet .action', { hasText: /^Add papers/ }).click(); await page.waitForTimeout(400);
   const addItems = await page.$$eval('.sheet .action-label', (n) => n.map((x) => x.textContent));
-  ok(/Add papers/.test(await page.textContent('.sheet')) && addItems[0] === 'Import a file' && addItems[1] === 'Links, a folder of PDFs, or a backup', 'the + opens Add papers, every way in one place: ' + addItems);
+  ok(/Add papers/.test(await page.textContent('.sheet')) && addItems[0] === 'Import a file' && addItems[1] === 'Links, a folder of PDFs, or a backup', 'the menu\u2019s Add papers, every way in one place: ' + addItems);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   ok(!(await page.$('.ribbon-help')), 'no ? in the top bars');
   await page.click('.view-folders .ribbon-menu'); await page.waitForTimeout(300);

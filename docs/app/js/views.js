@@ -384,13 +384,9 @@
       tryIt: 'Try it on this paper: tap it to open it, and again to close it. Swipe it right and tap Share, then close the share box. Swipe it left, then tap it to keep it.',
       watch: function () { return tourCount('.view-folders .pcard.is-open') + tourCount('.view-folders .pcard .pcard-share-chip') + tourCount('.sheet .pcard-panel') + tourCount('.view-folders .pcard.is-doomed'); },
       prep: function () { tourLib({ clear: true, open: false, boxes: false }); } },
-    { tab: 'folders', sel: '.view-folders .lib-fab', title: 'Add papers',
-      text: 'The + adds papers: a file (BibTeX, RIS, EndNote, PubMed or a PDF), links or DOIs, a folder of PDFs, a backup, a pasted citation, or a DOI or PubMed ID to look up.',
-      simple: true,
-      prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
     { tab: 'folders', sel: '.view-folders .ribbon-menu', title: 'Menu',
-      text: 'The same menu on every tab: Add papers, Libraries (yours and those shared with you), AI services, Export and settings (backups, the OpenAlex key, the theme), your account and this tour.',
-      simple: 'The same menu on every tab: Add papers, Export and settings (backups, the OpenAlex key, the theme), your account, this tour, and the Advanced version, which has everything else.',
+      text: 'The same menu on every tab: Add papers (a file, links or DOIs, a folder of PDFs, a backup, a pasted citation), Libraries (yours and those shared with you), AI services, Export and settings (backups, the OpenAlex key, the theme), your account and this tour.',
+      simple: 'The same menu on every tab: Add papers (a file, links or DOIs, a folder of PDFs, a backup, a pasted citation), Export and settings (backups, the OpenAlex key, the theme), your account, this tour, and the Advanced version, which has everything else.',
       prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
     { tab: 'feed', sel: '.tab[data-root=feed]', title: 'Public library',
       text: 'Tab 2: new papers appear here based on the keywords, authors and journals you read in your own search logic, checked twice a day. If you have joined the Tesseract network (off by default), papers shared by people you follow come here too. Each paper says what brought it: an author wrote it, a journal published it, and the keywords or Concepts it matched. At the bottom: papers you moved to your Personal library, then corrections and notices (a withdrawal in red), then papers out of scope.',
@@ -1412,7 +1408,6 @@
         openMainMenu();
       }), 'ribbon-menu'));
     // the + that adds papers: away while results are shown (it would lie over them)
-    lib.fab = h('button.fab', { type: 'button', 'aria-label': 'Add references', onclick: guard(openAddSheet) }, icon('plus', 28));
     function showSub(name) {
       if (name === 'reading') name = 'authors';
       if (name !== 'concepts') Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
@@ -1422,12 +1417,11 @@
       lib.body.hidden = reading;
       readBody.hidden = !reading;
       lib.view.isReading = reading;
-      lib.fab.hidden = reading || !!onlineQuery();
       if (reading) lib.view.refresh(); else drawRecent();
     }
     var el = h('section.view.view-library',
       h('header.lib-head', bar, seg),
-      lib.body, readBody, lib.fab);
+      lib.body, readBody);
     drawSeg();
     lib.view = {
       el: el, body: lib.body,
@@ -1502,7 +1496,6 @@
     var q = onlineQuery();
     lib.online.hidden = !q;
     lib.hint.hidden = !!q;
-    if (lib.fab) lib.fab.hidden = !!q || !!(lib.view && lib.view.isReading);
     if (!q) { lib.findSeq = (lib.findSeq || 0) + 1; D.clear(lib.found); D.clear(lib.papers); lib.lastFind = ''; drawRecent(); return; }
     if (q === lib.lastFind) return;
     lib.findTimer = root.setTimeout(guard(function () {
@@ -8077,11 +8070,8 @@
     fold.below(slider.node);
     var body = h('div.view-body.paper-list', { role: 'list' });
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
-    var addFab = h('button.fab.lib-fab', { type: 'button', 'aria-label': 'Add papers', onclick: guard(function () {
-      if (demo) { D.toast('Adding papers is off during the tour'); return; }   // shown in the tour, not used there
-      openAddSheet();
-    }) }, icon('plus', 28));
-    var el = h('section.view.view-folders', top.node, labelsBox, fold.node, body, addFab);
+    // (papers are added from the three-stripe menu: Add papers)
+    var el = h('section.view.view-folders', top.node, labelsBox, fold.node, body);
     // held papers are chosen to be deleted together (not dragged onto a label); leaving, papers swiped left are removed
     var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed) };
     // a note being written: the chips fold away (for now; the setting stays)
