@@ -60,14 +60,13 @@
       lib.hintText.textContent = simple() ? 'Papers, authors, journals and people on the network. Tap a paper to add it to your Personal library; tap Read beside an author or a journal for their new papers.'
         : 'Papers, authors, journals and people on the network. Your own papers are in the Personal library.';
       // the search box above is for searching; the subtabs are the Search logic: the keywords and Concepts it is written
-      // with, the authors and the journals you read (tapped again: back to the search). Two logics, both bringing
-      // papers: Advanced's (Keywords, Tree, Authors, Journals) and Simple's (one subtab, its authors and journals). Each
-      // is changed in its own version, and shown frozen in the other, marked (Advanced) or (Simple)
+      // with, the authors and the journals you read (tapped again: back to the search). Two searches, both bringing
+      // papers: Advanced's (Keywords, Tree, Authors, Journals) and Simple's (its subtab; a switch turns it off). In the
+      // Simple version Advanced's subtabs are frozen; in Advanced, Simple's subtab comes last and can be changed
       var adv = [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']];
-      (simple() ? [['simple', 'Simple']].concat(adv.map(function (t) { return [t[0], t[1], 'Advanced']; })) : adv.concat([['simple', 'Simple', 'Simple']])).forEach(function (t) {
+      (simple() ? [['simple', 'Simple']].concat(adv.map(function (t) { return [t[0], t[1], true]; })) : adv.concat([['simple', 'Simple']])).forEach(function (t) {
         seg.appendChild(h('button', { type: 'button', role: 'tab', 'data-sub': t[0], 'class': (sub === t[0] ? 'is-on' : '') + (t[2] ? ' is-frozen' : ''), 'aria-selected': sub === t[0] ? 'true' : 'false',
-          'aria-label': t[2] ? t[1] + ' (' + t[2] + ', frozen)' : t[1],
-          onclick: guard(function () { showSub(sub === t[0] ? 'search' : t[0]); }) }, t[1], t[2] && t[2] !== t[1] ? h('span.sub-of', '(' + t[2] + ')') : null));
+          onclick: guard(function () { showSub(sub === t[0] ? 'search' : t[0]); }) }, t[1]));
       });
     }
     var bar = h('div.bar.ribbon', h('div.search.ribbon-search', icon('search', 20), lib.input, lib.clear), helpButton(),
@@ -101,11 +100,10 @@
       refresh: function () {
         D.clear(readHost);
         // the other version's logic: frozen (nothing in it can be tapped), with a note
-        var frozen = simple() ? sub !== 'simple' : sub === 'simple';
+        var frozen = simple() && sub !== 'simple';
         readBody.classList.toggle('is-frozen-pane', frozen);
         frozenNote.hidden = !frozen;
-        frozenNote.textContent = simple() ? 'The Advanced logic: it still brings papers. Frozen here; change it in the Advanced version (menu).'
-          : 'The Simple logic: it still brings papers. Frozen here; change it in the Simple version (menu).';
+        frozenNote.textContent = 'Only available in advanced mode';
         if (sub === 'simple') {
           readView.hidden = false; orgHost.hidden = true; D.clear(orgHost);
           readLead.textContent = 'Authors whose new papers all come to your Public library, and journals whose new papers come when they mention one of the keywords below. Find more with the search above and tap Read.';
@@ -812,7 +810,7 @@
       var id = S.findFollow(f.kind, f.label, f.oa);
       var who = f.kind === 'author' ? f.label : '\u201c' + f.label + '\u201d';
       if (f.kind === 'author' && simple()) { simpleRead(f, id, make, sync); return; }
-      if (id !== null && S.isSimple(id)) { D.toast('In your Simple logic: change it in the Simple version'); return; }
+      if (id !== null && S.isSimple(id)) { D.toast('In your Simple search: change it under Simple'); return; }
       if (f.kind === 'author') {
         var cur = id === null ? null : S.follows().filter(function (x) { return x.id === id; })[0];
         readSheet({ title: (cur ? 'Reading ' : 'Read ') + who, papers: cur && cur.senior ? 'senior' : 'all', private: true,
@@ -879,7 +877,8 @@
   function simpleRead(f, id, make, sync) {
     var name = displayName(f.label);
     var cur = id === null ? null : S.follows().filter(function (x) { return x.id === id; })[0];
-    if (cur && !S.isSimple(cur.id)) { D.toast('In your Advanced logic: change it in the Advanced version'); return; }
+    if (cur && !S.isSimple(cur.id)) { D.toast('In your Advanced search: only available in advanced mode'); return; }
+    if (!cur && !S.simpleOn()) { D.toast('Simple search is off: switch it on under Simple'); return; }
     if (cur) {
       var senior = cur.senior;
       S.removeFollow(cur.id);

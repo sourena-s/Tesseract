@@ -51,15 +51,17 @@ Needs Android 7.0 or newer.
   and the pen; no chips, timeline, boxes or keywords shown), the Public library as the place where new papers arrive
   (from the authors and journals you read, shared by people you follow, or sent to you; no filters), My network
   (profile, following, messages, sending a paper privately, sharing it publicly), and a search logic of its own.
-  **Two search logics**, both bringing papers to the Public library: Advanced's (the subtabs Keywords, Tree, Authors,
-  Journals) and Simple's (one subtab, *Simple*). Each is changed only in its own version and shown in the other greyed
-  out and frozen, with a note, its subtabs marked *(Advanced)* in Simple and *Simple* last in Advanced. The Simple
-  logic: authors, each with all their new papers (one switch: only as first, last or corresponding author), and
-  journals, whose new papers come when they mention any one of the keywords listed under them (each keyword an OR).
-  *Read* in the search results adds to the logic of the version in use, at once in Simple; *Reading*, or the x,
-  stops (with Undo). An author or journal already in the other logic says where to change it. Kept as follows marked
-  `simple_follows` (authors with *Read all papers*, journals with the keywords as their own groups and without the
-  global ones) and the keywords in `simple_keywords`; both travel in backups.
+  **Two searches**, both bringing papers to the Public library: the Advanced search (the subtabs Keywords, Tree,
+  Authors, Journals) and the Simple search (its own subtab, *Simple*). In Simple, the Advanced subtabs are greyed and
+  frozen, each starting with *Only available in advanced mode*. In Advanced, *Simple* is the last subtab and can be
+  changed there too. Its master switch turns the Simple search off (then only the Advanced search is used): its
+  authors and journals are put aside (`simple_parked`, shown greyed) and read again when it is switched on. The
+  Simple search: authors, each with all their new papers (one switch: only as first, last or corresponding author),
+  and journals, whose new papers come when they mention any one of the keywords listed under them (each an OR).
+  *Read* in the search results adds to the Simple search in Simple (at once) and to the Advanced search in Advanced;
+  *Reading*, or the x, stops (with Undo). Kept as follows marked `simple_follows` (authors with *Read all papers*,
+  journals with the keywords as their own groups, without the global ones), the keywords in `simple_keywords` and the
+  switch in `simple_off`; all travel in backups.
   Put away in Simple: keywords and Concepts (Keywords, Tree), *Follow this search*, combined keyword groups, AI
   (summaries, keyword suggestions, Organise; none runs on its own either), *References* and
   *Cited by*, the reading network and its scans, other people's libraries, sharing or importing a reading logic.

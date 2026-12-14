@@ -2840,9 +2840,10 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 /* five subtabs (two logics): each a fifth of the width, the words smaller */
 .segment.search-tabs button { flex: 1 1 0; min-width: 0; padding: 4px 2px 3px; font-size: var(--fs-s); }
 .segment.search-tabs { margin-left: 10px; margin-right: 10px; }
-.search-tabs button .sub-of { display: block; font-size: var(--fs-xs); line-height: 1.1; color: var(--text-3); font-weight: 400; }
+.simple-master { padding: 10px 16px 6px 20px; }
+.simple-inner.is-off { pointer-events: none; opacity: 0.5; user-select: none; }
 .reading-body.is-frozen-pane .reading-view, .reading-body.is-frozen-pane .org-inline { pointer-events: none; opacity: 0.5; user-select: none; }
-.frozen-note { color: var(--text-3); }
+.frozen-note { color: var(--text-2); font-weight: 500; }
 .simple-sec { margin-top: 10px; }
 /* the Simple logic: an x to stop reading */
 .simple-row .logic-head { display: flex; align-items: center; padding-top: 6px; padding-bottom: 0; }

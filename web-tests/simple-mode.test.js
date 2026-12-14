@@ -91,7 +91,7 @@ async function firstStart() {
 
   // ---- Search: papers, authors and journals online, with Read; two subtabs (Authors, Journals); no Follow this search
   await page.click('.tab[data-root=library]'); await wait(600);
-  ok(await page.$$eval('.view-library .search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Simple|Keywords(Advanced)|Tree(Advanced)|Authors(Advanced)|Journals(Advanced)' && await page.isVisible('.view-library .search-hint'), 'Search: the search, with Simple and the Advanced subtabs');
+  ok(await page.$$eval('.view-library .search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Simple|Keywords|Tree|Authors|Journals' && await page.isVisible('.view-library .search-hint'), 'Search: the search, with Simple and the Advanced subtabs');
   ok(/Tap a paper to add it to your Personal library/.test(await page.textContent('.view-library .search-hint-text')), 'it says what a tap does');
   await page.fill('.view-library .search-input', 'tau'); await page.waitForSelector('.view-library .online-list .row', { timeout: 8000 }); await wait(600);
   const found = await page.textContent('.view-library .search-online');
