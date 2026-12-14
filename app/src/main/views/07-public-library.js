@@ -765,6 +765,7 @@
     }
     var boxCtx = { scroller: body, onChange: function () { render(); }, remove: function (x) { removeItem(x); },
       swipe: true, saveWords: true, isLow: isLow, setLow: setLow, panel: true, saveBySwipe: true,
+      copiedNow: function (x) { return !!copiedNow[keyOf(x)]; },   // saved during this visit (its green line: pen and Share)
       add: function (x, card, level) {
         addFromPublic(x, level);
         copiedNow[keyOf(x)] = 1;

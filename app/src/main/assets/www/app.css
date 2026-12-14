@@ -2924,3 +2924,7 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .pcard-toolwin .pcard-pdf .pdf-pre { display: none; }
 .pcard-toolwin .pcard-pdf .icon { width: 14px; height: 14px; margin: 0 !important; }
 .pcard-toolwin .pcard-edit .icon, .pcard-toolwin .pcard-link .icon { width: 17px; height: 17px; }
+/* the dots' own row: a paper's green, out-of-scope or leaving line keeps room for them; a paper with its panel open
+   has no dots (the panel's own buttons are there) */
+.pcard.has-dots:not(.is-open) .pcard-copied, .pcard.has-dots:not(.is-open) .pcard-lowline, .pcard.has-dots:not(.is-open) .pcard-doomline { padding-right: 26px; }
+.pcard.has-panel > .pcard-dots { display: none !important; }
