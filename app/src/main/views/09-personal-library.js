@@ -222,6 +222,22 @@
       if (kwPages.clientWidth) { kwPages.slideTo(i); return; }   // the scroll does the rest
       libPage = i; paintPager(); kwPages.scrollLeft = to; render(true);   // the filters folded away: the papers alone
     }));
+    // on the split bar, at its left: one button; tapped, it goes all papers, then only one star, only two, only three,
+    // and back (another member's library: their stars are not shared, so it hides)
+    var starsOnly = 0;   // all papers at first
+    var starPick = h('button.star-pick', { type: 'button', onclick: guard(function () {
+      starsOnly = (starsOnly + 1) % 4; paintStars(); paintFilter(); render(); body.scrollTop = 0;
+    }) });
+    function paintStars() {
+      D.clear(starPick);
+      for (var i = 1; i <= 3; i++) starPick.appendChild(h('span.star-dot', { 'class': starsOnly && i <= starsOnly ? 'is-on' : '' }, starsOnly && i <= starsOnly ? '\u2605' : '\u2606'));
+      if (!starsOnly) { starPick.classList.add('is-all'); starPick.appendChild(h('span.star-all', 'All')); }
+      else starPick.classList.remove('is-all');
+      starPick.classList.toggle('is-on', starsOnly > 0);
+      starPick.setAttribute('aria-label', starsOnly ? 'Only papers with ' + plural(starsOnly, 'star') + '; tap for ' + (starsOnly === 3 ? 'all papers' : plural(starsOnly + 1, 'star')) : 'All papers; tap for papers with one star');
+    }
+    paintStars();
+    fold.node.appendChild(starPick);   // on the thick line, at its left (the grip in its middle)
     // whose library this is (yours, or someone's shared with you) is chosen in the three-stripe menu: My library.
     // Someone else's: the search box names them
     var mineHere = !(visit && S === visit.store);
@@ -328,7 +344,7 @@
     };
     // swiping the shelves sideways goes to the next (or previous) topic page, and the shelves follow
     function paintFilter() {
-      var on = path.length > 0 || SPANS[span][0] > 0;
+      var on = path.length > 0 || SPANS[span][0] > 0 || starsOnly > 0;
       fold.paint(filterOpen, on);
       labelsBox.classList.toggle('is-open', filterOpen);
       el.classList.toggle('has-filter-open', filterOpen);
@@ -486,7 +502,7 @@
           var jk = 'j:' + U.fold(j); keys[jk] = 1; if (!names[jk]) names[jk] = shortJournal(j);
         }
         if (who.length) (p.authors || []).forEach(function (n) { readersIn(n).forEach(function (k) { keys[k] = 1; }); });
-        return { id: p.id, keys: keys, date: p.date };
+        return { id: p.id, keys: keys, date: p.date, priority: p.priority || 0 };
       });
       return { list: out, names: names, concepts: cs, authors: who };
     }
@@ -719,7 +735,7 @@
       ix.concepts.forEach(function (c) { exist[c.key] = 1; });
       path = path.filter(function (k) { return exist[k] || /^[ja]:/.test(k); });
       var from = since();
-      var inTime = ix.list.filter(function (p) { return !from || (p.date && p.date >= from); });
+      var inTime = ix.list.filter(function (p) { return (!from || (p.date && p.date >= from)) && (!starsOnly || p.priority === starsOnly); });
       // a paper stays if it has one of the chips switched on
       var inside = inTime.filter(keeps);
       if (!shelvesOnly) drawLabels(ix, inside);
