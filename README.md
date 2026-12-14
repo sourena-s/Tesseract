@@ -156,7 +156,7 @@ same institution whom that corresponding author approves.
 
 ### To do on the server (backend)
 
-**Deployed by hand on 11 December 2026** (all migrations through `20261211300000`, functions `tesseract`, `nightowl` and `endorse`). The *Deploy the network* workflow has still never deployed: without the secrets
+**Deployed by hand on 14 December 2026** (all migrations through `20261213100000`, functions `tesseract`, `nightowl` and `endorse`). The *Deploy the network* workflow has still never deployed: without the secrets
 `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` and the variable `SUPABASE_PROJECT_REF` it skips every step but
 still shows success. Until they are added, each server change must be deployed by hand from a computer with the Supabase CLI,
 signed in (`supabase login`) and linked (`supabase link --project-ref <reference>`):
@@ -296,7 +296,7 @@ Done before:
 
 ### To do on the server: reading logic for followers (12 December 2026)
 
-- [ ] **Database**: `20261212100000_logic_share.sql` (`supabase db push --remote --include-all`). The reading logic can be
+- [x] **Database** (deployed 14 December 2026): `20261212100000_logic_share.sql` (`supabase db push --remote --include-all`). The reading logic can be
       shared with your followers only, or with everyone (`logic_share`: off, followers, everyone); `logic_open` stays for
       older apps. Until it is deployed, choosing *Your followers* says the server does not have the setting yet and
       changes nothing; *Everyone* works as before. No function to deploy.
@@ -320,20 +320,20 @@ Done before:
 
 ### To do on the server: security review (13 December 2026)
 
-- [ ] **Invites for every member** (14 December 2026): any member, not only corresponding authors, may invite up to
+- [x] **Invites for every member** (14 December 2026, deployed): any member, not only corresponding authors, may invite up to
       seven co-authors or colleagues at their own institution's domain (`my_papers`, `invite_coauthors` in
       `_shared/core.mjs`; a non-member gets `not_member`). Needs the three functions deployed again (with the rest
       of this list); until then the server still refuses members who are not corresponding authors.
 
 In this order (the functions need the migration):
 
-- [ ] **Database**: `20261213100000_security_review.sql` (`supabase db push --remote --include-all`; it also brings
+- [x] **Database** (deployed 14 December 2026): `20261213100000_security_review.sql` (`supabase db push --remote --include-all`; it also brings
       `20261212100000_logic_share.sql`, above). Who follows whom is no longer told to others (`follow_accepted`
       answered for any two members, to anyone signed in); limits are counted and added in one step (`take_hit`);
       accounts whose address was proved by a code are noted (`proved_accounts`; today's members are entered as
       proved); at most 20 reports a day; a declined follow request can be sent again after a week; the name
       functions are closed to people not signed in.
-- [ ] **Functions**: deploy `tesseract`, `nightowl` and `endorse` again. New: `first_proof` (below), the limits
+- [x] **Functions** (deployed 14 December 2026): deploy `tesseract`, `nightowl` and `endorse` again. New: `first_proof` (below), the limits
       through `take_hit`, at most 60 PubMed lookups an hour for an account, and a shared library that carries only
       the fields named for it.
 - [ ] **Supabase dashboard, Authentication, Providers, Email: turn "Confirm email" on** (still open from 9 December,
