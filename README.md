@@ -43,8 +43,11 @@ Needs Android 7.0 or newer.
 - **Scanning**: photograph a poster, slide or printed reference, or share a screenshot; the text is read on the phone (ML Kit) and the paper is looked up.
 - **AI** (optional, your own keys; online only): Anthropic Claude (Opus 5.5 by default, or Sonnet 5.5, Haiku 5.5, Fable 5.2 or any model your key offers; a paid key from the Claude Console), Google Gemini, Groq, OpenRouter, Mistral, Cerebras, GitHub Models (free keys) or any OpenAI-compatible service. Each time you start an AI job (keywords for a paper, Organise, a summary) a sheet asks which services and which model each; ask one, or several at once, and a reviser you choose merges their answers into the final one. Keywords made on their own when a paper is added use the last choice. Used for keyword suggestions, Organise keywords and *Summarize*, which is saved to the note only if you tap *Save to note*. The request for keywords can be edited (by default 10 per paper, at least 5 new, covering the disease and the methods, in British English). Only Gemini reads the PDF itself; the others get its first pages' text or the abstract.
 - **Paper cards** show the authors, year and journal in full, on more lines when needed (never cut with ...), over the
-  whole width. In both libraries the PDF button, the publisher's link and (Personal library) the pen sit together at
-  the bottom right, at the end of the keywords' or sources' row, or on a row of their own when there is none. The
+  whole width. In both libraries a paper's tools are the same, left to right: the pen, the PDF (Find PDF) and the
+  publisher's link. They sit at the right of the citation's last line when they fit there, else at the end of the
+  keywords' or sources' row (or a row of their own). The PDF's word is in the citation's type, so it sits on that line.
+  In the Public library the pen opens the paper's details to change and add to your Personal library (the copy there,
+  if it is in it already). The
   reference's edit form uses the app's own type: every field in the field size (16px, sans), the title in weight 500.
 - **Simple or Advanced**: two versions of the same app. The very first start asks which one (one of the two is
   tapped: the phone's Back leaves the app and it is asked again; the tour's offer waits for the answer); an install

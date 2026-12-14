@@ -41,15 +41,15 @@ const NEURON = { id: 'https://openalex.org/W4414671868', doi: 'https://doi.org/1
   await page.locator('.view-folders .shelf-head', { hasText: 'Tau' }).first().click(); await wait(800);
   const card = (t) => page.locator('.view-folders .pcard', { hasText: t }).first();
   const rows = await card('Plaques and tangles').evaluate((c) => {
-    const tags = c.querySelector('.pcard-tags'), kws = [...tags.querySelectorAll(':scope > .ltag')].filter((k) => k.getBoundingClientRect().height > 0), acts = tags.querySelector('.pcard-acts');
-    const tops = [...new Set(kws.map((k) => Math.round(k.getBoundingClientRect().top)))].sort((a, b) => a - b);
-    const lastKw = kws[kws.length - 1].getBoundingClientRect(), a = acts.getBoundingClientRect(), pen = acts.querySelector('.pcard-edit').getBoundingClientRect(), box = c.querySelector('.pcard-head').getBoundingClientRect();
-    return { gaps: tops.slice(1).map((t, i) => t - tops[i]), rowsH: Math.round(tags.getBoundingClientRect().height), kwH: Math.round(lastKw.height), actsH: Math.round(a.height),
-      sameRow: Math.abs(a.top - lastKw.top) < 1, right: Math.round(box.right - pen.right) };
+    const acts = c.querySelector('.pcard-acts'), meta = c.querySelector('.pcard-meta'), box = c.querySelector('.pcard-head').getBoundingClientRect();
+    const pen = acts.querySelector('.pcard-edit').getBoundingClientRect(), link = acts.querySelector('.pcard-link').getBoundingClientRect();
+    const lines = meta.querySelector('.pcard-cite').getClientRects(), last = lines[lines.length - 1];
+    return { up: acts.parentNode === meta, onLast: Math.abs((pen.top + pen.bottom) / 2 - (last.top + last.bottom) / 2) < 4, clear: pen.left > last.right,
+      order: pen.left < link.left, right: Math.round(box.right - link.right), metaLines: lines.length };
   });
-  ok(rows.actsH === rows.kwH && rows.sameRow, 'the pen and link on the last row, as high as a keyword: ' + JSON.stringify(rows));
-  ok(rows.gaps.length === 1 && rows.rowsH === rows.gaps[0] + rows.kwH, 'the last row no taller than the one above: ' + JSON.stringify(rows));
-  ok(rows.right <= 16, 'the pen at the bottom right: ' + rows.right);
+  ok(rows.up && rows.onLast && rows.clear, 'pen and link on the citation\u2019s last line, at its right, when they fit: ' + JSON.stringify(rows));
+  ok(rows.order, 'the pen first, then the link');
+  ok(rows.right <= 16, 'at the right: ' + rows.right);
   const calls = () => page.evaluate(() => window.Android.__calls.filter((c) => c[0] === 'openUrl' || c[0] === 'downloadPdf' || c[0] === 'openPdf').map((c) => c[0] + ' ' + (Array.isArray(c[2]) ? c[2].join(',') : c[1])));
   await card('Plaques and tangles').locator('.pcard-link').click(); await wait(200);
   ok((await calls()).pop() === 'openUrl https://academic.oup.com/brain/article/1', 'the link: the publisher\u2019s page');
@@ -73,6 +73,14 @@ const NEURON = { id: 'https://openalex.org/W4414671868', doi: 'https://doi.org/1
   ok(c.some((x) => x === 'downloadPdf ' + PDF) && /^openPdf dl/.test(c[c.length - 1]), 'PDF: found, fetched and opened: ' + c.slice(-2).join(' | '));
   ok(await page.evaluate(() => TESS.store.all({}).length) === n0 && !(await pub.evaluate((x) => x.classList.contains('is-copied'))), 'and the paper is not in your Personal library');
   ok(await pub.locator('.pcard-read').textContent() === 'PDF', 'the button as it was');
+  // the same three tools as in the Personal library, left to right: pen, PDF, link; the PDF's word in the citation's type
+  const pt = await pub.evaluate((c) => { const x = (s) => c.querySelector('.pcard-acts ' + s).getBoundingClientRect().left;
+    const pdf = getComputedStyle(c.querySelector('.pcard-read')), meta = getComputedStyle(c.querySelector('.pcard-meta'));
+    return { order: x('.pcard-edit') < x('.pcard-read') && x('.pcard-read') < x('.pcard-link'), size: pdf.fontSize === meta.fontSize, sizes: pdf.fontSize + '/' + meta.fontSize + '/' + getComputedStyle(c.querySelector('.pcard-read .pdf-read-text')).fontSize, family: pdf.fontFamily === meta.fontFamily, border: c.querySelector('.pcard-edit') && getComputedStyle(c.querySelector('.pcard-edit')).borderTopWidth }; });
+  ok(pt.order && pt.size && pt.family && pt.border === '0px', 'Public library: pen, PDF, link; the PDF in the citation\u2019s type; the pen without a box: ' + JSON.stringify(pt));
+  await pub.locator('.pcard-edit').click(); await wait(700);
+  ok(/New reference/.test(await page.textContent('.view:not(.is-hidden) .bar')) && await page.inputValue('.view:not(.is-hidden) .form textarea') === await page.evaluate(() => document.querySelector('.view-feed .pcard .pcard-title').textContent), 'its pen: the paper\u2019s details, to add to your Personal library');
+  await page.evaluate(() => TESS.views.back()); await wait(400);
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('paper-links: ' + passed + ' passed, ' + failed + ' failed');

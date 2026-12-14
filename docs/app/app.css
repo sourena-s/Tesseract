@@ -1909,14 +1909,16 @@ html[data-theme="day"] .tesseract-face .t-back, html[data-theme="day"] .tesserac
 /* (the buttons stand out of the row above and below: big enough to tap, the row as high as its keywords) */
 .pcard-tags > .pcard-acts > button, .pcard-tags > .pcard-acts .pcard-edit { margin-top: -5px; margin-bottom: -5px; }
 .pcard-tags > .pcard-corner:not(.is-quiet) + .pcard-acts, .pcard.is-open .pcard-tags > .pcard-corner + .pcard-acts { margin-left: 8px; }
-.pcard-acts .pick-tools .pcard-edit { width: 26px; height: 22px; border-radius: 4px; }
-.pcard-acts .pcard-edit .icon { width: 13px; height: 13px; }
+.pcard-acts .pick-tools .pcard-edit, .pcard-acts .pcard-edit { width: 28px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--text-2); }
+.pcard-acts .pcard-edit .icon { width: 16px; height: 16px; stroke-width: 1.8; }
+.pcard-acts .pcard-edit:active { background: var(--raised); color: var(--text); }
 .pcard-link { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--link); cursor: pointer; }
 .pcard-link .icon { width: 14px; height: 14px; }
 .pcard-link:active { background: var(--raised); }
 /* in the Public library: at the bottom right of the lines that brought it in */
 .pcard-tags.has-acts { position: relative; }
-.pcard-tags.has-acts > .pcard-src:last-of-type { padding-right: 96px; box-sizing: border-box; }
+.pcard-tags.has-acts > .pcard-src:last-of-type { padding-right: 130px; box-sizing: border-box; }
+.pcard-tags.acts-up > .pcard-src:last-of-type { padding-right: 0; }
 .pcard-tags > .pcard-acts.is-public { position: absolute; right: 0; bottom: 0; margin: 0; }
 .pcard-acts .pcard-read { box-sizing: border-box; height: 20px; line-height: 16px; padding: 0 6px; gap: 3px; }
 .pcard-acts .pcard-read .icon { width: 12px; height: 12px; }
@@ -2861,3 +2863,13 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .simple-kw .simple-kw-x { width: 22px; height: 22px; margin: -4px -6px -4px 0; color: var(--text-3); }
 .simple-kw-add { display: flex; gap: 8px; align-items: center; }
 .simple-kw-add .input { flex: 1; min-width: 0; }
+/* a paper's tools (pen, PDF, link): the same in both libraries. The PDF's word in the citation's type, so on the
+   citation's last line (has-acts-up) it sits on that line, at its right */
+.pcard-acts { gap: 2px; }
+.pcard-acts .pcard-corner { margin: 0; gap: 4px; }
+.pcard .pcard-acts .ltag.pcard-pdf, .pcard .pcard-acts .ltag.pcard-read, .pcard-acts .pcard-pdf, .pcard-acts .pcard-read { box-sizing: border-box; height: auto; min-height: 0; padding: 0 4px; border: 0; background: none;
+  font-family: var(--sans); font-size: var(--fs-xs); font-style: normal; font-weight: 400; line-height: 16.8px; }
+.pcard-acts .pcard-pdf .icon, .pcard-acts .pcard-read .icon { width: 12px; height: 12px; }
+.pcard-meta.has-acts-up { position: relative; }
+.pcard-meta.has-acts-up > .pcard-acts { position: absolute; right: 0; bottom: 0; height: 16.8px; margin: 0; display: inline-flex; align-items: center; }
+.pcard-meta.has-acts-up > .pcard-acts > button, .pcard-meta.has-acts-up > .pcard-acts .pcard-edit { margin-top: -4px; margin-bottom: -4px; }

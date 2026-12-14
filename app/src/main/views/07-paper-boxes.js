@@ -201,13 +201,20 @@
     // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
     var repos = repoChips(r, 'span'), head = card.querySelector('.pcard-head'), tags = card.querySelector('.pcard-tags');
     if (repos && head) head.insertBefore(repos, tags);
-    // at the bottom right: its free PDF to read (it stays in the Public library), and its page at the publisher
-    var acts = [readPdfButton(r), publisherLink(r)].filter(Boolean);
-    if (acts.length && tags) {
+    // its tools, as in the Personal library: the pen (the paper's details, to change and add to your Personal library;
+    // the one there if it is in it already), its free PDF to read (it stays in the Public library), its page at the
+    // publisher. On the citation's last line when they fit there (placeCorner), else at the bottom right
+    var pen = h('button.pcard-edit', { type: 'button', 'aria-label': 'Edit and add to your Personal library', title: 'Edit', onclick: guard(function (e) {
+      e.stopPropagation(); e.preventDefault();
+      var id = S.checkDuplicates([r])[0];
+      if (id !== null && id !== undefined && S.get(Number(id))) openEdit(Number(id)); else openEdit(null, r);
+    }) }, icon('edit', 16));
+    var acts = [pen, readPdfButton(r), publisherLink(r)].filter(Boolean);
+    if (tags) {
       tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts));
-      // no line under the citation (nothing to say about what brought it): on a row of their own at the right, under the
-      // citation (which keeps the whole width), as in the Personal library
+      // no line under the citation (nothing to say about what brought it): on a row of their own at the right
       if (!tags.querySelector('.pcard-src')) tags.classList.add('acts-row');
+      root.requestAnimationFrame(function () { placeCorner(card); });
     }
     card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }

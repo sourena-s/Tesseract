@@ -5010,13 +5010,20 @@
     // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
     var repos = repoChips(r, 'span'), head = card.querySelector('.pcard-head'), tags = card.querySelector('.pcard-tags');
     if (repos && head) head.insertBefore(repos, tags);
-    // at the bottom right: its free PDF to read (it stays in the Public library), and its page at the publisher
-    var acts = [readPdfButton(r), publisherLink(r)].filter(Boolean);
-    if (acts.length && tags) {
+    // its tools, as in the Personal library: the pen (the paper's details, to change and add to your Personal library;
+    // the one there if it is in it already), its free PDF to read (it stays in the Public library), its page at the
+    // publisher. On the citation's last line when they fit there (placeCorner), else at the bottom right
+    var pen = h('button.pcard-edit', { type: 'button', 'aria-label': 'Edit and add to your Personal library', title: 'Edit', onclick: guard(function (e) {
+      e.stopPropagation(); e.preventDefault();
+      var id = S.checkDuplicates([r])[0];
+      if (id !== null && id !== undefined && S.get(Number(id))) openEdit(Number(id)); else openEdit(null, r);
+    }) }, icon('edit', 16));
+    var acts = [pen, readPdfButton(r), publisherLink(r)].filter(Boolean);
+    if (tags) {
       tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts));
-      // no line under the citation (nothing to say about what brought it): on a row of their own at the right, under the
-      // citation (which keeps the whole width), as in the Personal library
+      // no line under the citation (nothing to say about what brought it): on a row of their own at the right
       if (!tags.querySelector('.pcard-src')) tags.classList.add('acts-row');
+      root.requestAnimationFrame(function () { placeCorner(card); });
     }
     card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }
@@ -7228,21 +7235,30 @@
     });
   }
 
-  /** The PDF button at the end of the keywords' row, just before the link and the pen (as in the Public library). */
+  /**
+   * A paper's tools, the same in both libraries, left to right: the pen, the PDF (with a saved note, in the Personal
+   * library) and the publisher's link. On the citation's last line, at its right, when they fit there (the citation is
+   * never cut or narrowed for them); else at the end of the keywords' (or sources') row. An open paper of the Personal
+   * library keeps them below, with Find PDF.
+   */
   function placeCorner(card) {
     var corner = card.querySelector('.pcard-corner'), meta = card.querySelector('.pcard-meta'), tags = card.querySelector('.pcard-tags');
-    if (!corner || !meta || !tags || !card.isConnected) return;
     var acts = card.querySelector('.pcard-acts');
-    if (acts && acts.parentNode === meta) tags.appendChild(acts);   // (the Simple version put it on the citation's row: back first)
-    if (corner.parentNode !== tags) tags.insertBefore(corner, tags.querySelector('.pcard-acts'));
-    meta.classList.remove('has-corner', 'has-tools');
-    // the citation as one piece (authors, year, journal, marks), so the PDF button beside it adds no gaps inside it
+    if (!meta || !tags || !card.isConnected) return;
+    if (acts && acts.parentNode !== tags) tags.appendChild(acts);
+    if (corner && acts && corner.parentNode !== acts) acts.insertBefore(corner, acts.querySelector('.pcard-link'));
+    meta.classList.remove('has-corner', 'has-tools', 'has-acts-up');
+    tags.classList.remove('acts-up');
+    // the citation as one piece (authors, year, journal, marks)
     var cite = meta.querySelector(':scope > .pcard-cite');
     if (!cite) { cite = root.document.createElement('span'); cite.className = 'pcard-cite'; }
     Array.prototype.slice.call(meta.childNodes).forEach(function (n) { if (n !== cite) cite.appendChild(n); });
     if (cite.parentNode !== meta) meta.appendChild(cite);
-    // the PDF button, the link and the pen together at the bottom right, as in the Public library: the citation keeps
-    // the whole width above them
+    if (!acts || (card.classList.contains('is-open') && !acts.classList.contains('is-public'))) return;
+    var lines = cite.getClientRects(), w = acts.getBoundingClientRect().width;
+    if (!lines.length || !w) return;
+    var room = meta.getBoundingClientRect().right - lines[lines.length - 1].right;
+    if (w + 14 <= room) { meta.appendChild(acts); meta.classList.add('has-acts-up'); tags.classList.add('acts-up'); }
   }
 
   /** The note inside an open paper, under its header: shown as faint yellow text, or written in a box right there. */
@@ -7354,15 +7370,14 @@
         meta || r.journal ? h('span.pcard-meta', meta, r.journal ? h('i', (meta ? ' ' : '') + r.journal) : null) : null,
         h('span.pcard-tags',
           (r.tags || []).map(function (t) { return h('span.ltag', { style: '--c:' + labelColour(t) }, t); }),
-        // the PDF: on the journal and year's row when it fits there (placeCorner),
-        // else at the end of the keywords' row, else on the next row. A saved note shows by itself when the paper opens.
+        // the PDF (placeCorner puts it between the pen and the link). A saved note shows by itself when the paper opens.
         h('span.pcard-corner', { 'class': r.pdf || pdfJobs[r.id] ? '' : 'is-quiet' },
           pdfTag(r)),
-        // last, at the bottom right, as high as a keyword (the row is no taller for them): the publisher's page, and a
-        // pen to edit it
-        h('span.pcard-acts', publisherLink(r),
+        // the tools, left to right: the pen, the PDF, the publisher's page (see placeCorner)
+        h('span.pcard-acts',
           h('span.pick-tools',
-            quiet(h('button.pcard-edit', { type: 'button', 'aria-label': 'Edit this paper', title: 'Edit', onclick: guard(function () { endPick(); openEdit(r.id); }) }, icon('pencil', 14))))))),
+            quiet(h('button.pcard-edit', { type: 'button', 'aria-label': 'Edit this paper', title: 'Edit', onclick: guard(function () { endPick(); openEdit(r.id); }) }, icon('edit', 16)))),
+          publisherLink(r)))),
       h('div.pcard-fold', h('div.pcard-fold-inner')));
   }
 
