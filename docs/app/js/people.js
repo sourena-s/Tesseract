@@ -402,10 +402,25 @@
    * of its keywords, listed under them. Removed with the x (Undo). Changed in the Simple version only; in Advanced the
    * subtab is frozen (see the views).
    */
-  function simplePane(host) {
-    function redraw() { if (host.isConnected) { D.clear(host); simplePane(host); } }
+  function simplePane(pane) {
+    var host = pane;
+    function redraw() { if (pane.isConnected) { D.clear(pane); simplePane(pane); } }
     function nameOf(f) { return f.kind === 'journal' ? f.label : ui.displayName(f.label); }
-    var mine = S.follows().filter(function (f) { return (f.kind === 'author' || f.kind === 'journal') && S.isSimple(f.id); });
+    // the master switch: off, only the Advanced search brings papers (Simple's authors and journals put aside, greyed)
+    var on = S.simpleOn();
+    host.appendChild(h('div.simple-master', h('button.logic-switch', { type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'class': on ? 'is-on' : '',
+      'aria-label': 'Simple search',
+      onclick: ui.guard(function () {
+        S.setSimpleOn(!on);
+        if (!on) { ui.bridge().scheduleFeed(true); askSoon('your Simple search'); } else if (!S.follows().length) ui.bridge().scheduleFeed(false);
+        ui.syncTabs(); redraw();
+        D.toast(on ? 'Simple search off: only the Advanced search brings papers' : 'Simple search on');
+      }) }, h('span.switch-track', h('span.switch-knob')), h('span.switch-text', on ? 'Simple search on' : 'Simple search off'))));
+    var inner = h('div.simple-inner', { 'class': on ? '' : 'is-off' });
+    host.appendChild(inner);
+    host = inner;
+    var mine = on ? S.follows().filter(function (f) { return (f.kind === 'author' || f.kind === 'journal') && S.isSimple(f.id); })
+      : S.simpleParked().map(function (f, i) { return { id: -1 - i, kind: f.kind, label: f.label, oa: f.oa, senior: /;senior$/.test(f.oa || ''), keywords: [] }; });
     var words = S.simpleKeywords();
     function section(kind, title, none) {
       var list = mine.filter(function (f) { return f.kind === kind; }).sort(function (a, b) { return nameOf(a) < nameOf(b) ? -1 : 1; });
@@ -1665,7 +1680,7 @@
    */
   function readAuthor(p, after) {
     var cur = paperFollowOf(p);
-    if (cur && S.isSimple(cur.id)) { D.toast('In your Simple logic: change it in the Simple version'); return; }
+    if (cur && S.isSimple(cur.id)) { D.toast('In your Simple search: change it under Simple'); return; }
     ui.readSheet({
       title: (cur ? 'Reading ' : 'Read ') + p.name, papers: cur && cur.senior ? 'senior' : 'all',
       keywords: cur ? cur.keywords : [], reading: !!cur, confirm: cur ? 'Save' : 'Read', private: true,

@@ -33,7 +33,7 @@ async function twoLogics() {
     TESS.views.setMode('simple');
   });
   await page.click('.tab[data-root=library]'); await wait(500);
-  ok(await page.$$eval(vis + '.search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Simple|Keywords(Advanced)|Tree(Advanced)|Authors(Advanced)|Journals(Advanced)', 'Simple: its subtab, then the Advanced ones, marked');
+  ok(await page.$$eval(vis + '.search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Simple|Keywords|Tree|Authors|Journals', 'Simple: its subtab, then the Advanced ones');
   ok(await page.$$eval(vis + '.search-tabs button.is-frozen', (b) => b.length) === 4, 'the Advanced ones greyed');
   // Read in the search results: into the Simple logic, at once
   await page.fill(vis + '.search-input', 'tau'); await page.waitForSelector(vis + '.read-btn', { timeout: 8000 }); await wait(800);
@@ -65,7 +65,7 @@ async function twoLogics() {
   // the Advanced subtabs: Advanced's logic only, frozen
   await page.click(vis + '.search-tabs [data-sub=authors]'); await wait(500);
   ok(/Athene Noctua/.test(await names(page)) && !/Tau Strix/.test(await names(page)), 'Authors (Advanced): Advanced\u2019s authors only');
-  ok(await frozen(page) && /The Advanced logic: it still brings papers. Frozen here/.test(await page.textContent(vis + '.frozen-note')), 'frozen, with a note');
+  ok(await frozen(page) && (await page.textContent(vis + '.frozen-note')) === 'Only available in advanced mode', 'frozen, with a note');
   await page.click(vis + '.search-tabs [data-sub=journals]'); await wait(500);
   ok(await names(page) === 'Brain' && await frozen(page), 'Journals (Advanced): frozen');
   await page.click(vis + '.search-tabs [data-sub=concepts]'); await wait(600);
@@ -75,12 +75,21 @@ async function twoLogics() {
   await page.fill(vis + '.search-input', ''); await wait(300);
   ok(await page.$$eval(vis + '.search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Keywords|Tree|Authors|Journals|Simple', 'Advanced: its subtabs, then Simple');
   await page.click(vis + '.search-tabs [data-sub=simple]'); await wait(500);
-  ok(await frozen(page) && /The Simple logic: it still brings papers. Frozen here/.test(await page.textContent(vis + '.frozen-note')) && await names(page) === 'Tau Strix|Tau Journal', 'Simple, in Advanced: frozen');
+  ok(!(await frozen(page)) && !(await page.isVisible(vis + '.frozen-note')) && await names(page) === 'Tau Strix|Tau Journal', 'Simple, in Advanced: last, and can be changed');
+  await page.locator(vis + '.simple-row', { hasText: 'Tau Strix' }).locator('.logic-switch').click(); await wait(400);
+  ok(await page.evaluate(() => !TESS.store.follows().find((x) => x.label === 'Tau Strix').senior), 'its switch works in Advanced');
+  // the master switch: off, only the Advanced search is used (Simple's authors and journals put aside, greyed)
+  await page.click(vis + '.simple-master .logic-switch'); await wait(500);
+  ok(await page.evaluate(() => { const S = TESS.store; return !S.simpleOn() && S.follows().map((f) => f.label).join('|') === 'Athene Noctua|Brain' && S.simpleParked().length === 2; }), 'switched off: only Advanced\u2019s authors and journals are read');
+  ok(await names(page) === 'Tau Strix|Tau Journal' && await page.evaluate(() => getComputedStyle(document.querySelector('.simple-inner')).pointerEvents === 'none'), 'Simple\u2019s shown greyed');
+  await page.click(vis + '.simple-master .logic-switch'); await wait(500);
+  ok(await page.evaluate(() => { const S = TESS.store, j = S.follows().find((x) => x.label === 'Tau Journal'), a = S.follows().find((x) => x.label === 'Tau Strix');
+    return S.simpleOn() && j && a && S.isSimple(j.id) && S.isSimple(a.id) && S.readsAll(a.id) && j.keywords.join('/') === 'Hippocampus'; }), 'on again: read as before');
   await page.click(vis + '.search-tabs [data-sub=authors]'); await wait(500);
   ok(!(await frozen(page)) && !/Tau Strix/.test(await names(page)), 'Authors: Advanced\u2019s, not frozen');
   await page.fill(vis + '.search-input', 'tau'); await page.waitForSelector(vis + '.read-btn'); await wait(800);
   await page.locator(vis + '.read-btn').nth(1).click(); await wait(400);
-  ok(!(await page.$('.sheet')) && /In your Simple logic/.test(await page.textContent('#toasts')), 'Read on an author of the Simple logic: said where to change it');
+  ok(!(await page.$('.sheet')) && /change it under Simple/.test(await page.textContent('#toasts')), 'Read on an author of the Simple search: said where to change it');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   // a backup keeps which logic each belongs to
   const back = await page.evaluate(() => JSON.parse(TESS.store.fullBackup()));

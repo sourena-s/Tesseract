@@ -124,7 +124,8 @@
 
 
     function simpleJournal(j, have) {
-      if (have && !S.isSimple(have.id)) { D.toast('In your Advanced logic: change it in the Advanced version'); return; }
+      if (have && !S.isSimple(have.id)) { D.toast('In your Advanced search: only available in advanced mode'); return; }
+      if (!have && !S.simpleOn()) { D.toast('Simple search is off: switch it on under Simple'); return; }
       function add() {
         S.addSimpleFollow(O.journalFollow(j, []));
         scheduleFeed(true);
@@ -148,7 +149,7 @@
       var have = S.follows().filter(function (f) { return f.oa === O.journalFollow(j, []).oa; })[0];
       // the Simple version: read at once, with the keywords for all journals; Reading tapped: no longer (with Undo)
       if (simple()) { simpleJournal(j, have); return; }
-      if (have && S.isSimple(have.id)) { D.toast('In your Simple logic: change it in the Simple version'); return; }
+      if (have && S.isSimple(have.id)) { D.toast('In your Simple search: change it under Simple'); return; }
       if (have) { manageFollow(have); return; }
       var hasGlobal = S.journalGroups().groups.length > 0;
       groupSheet({ title: 'Read ' + j.name, groups: [], confirm: 'Read',
