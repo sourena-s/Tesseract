@@ -2759,6 +2759,22 @@
         if (e.personal && editing === 'email-personal' && editPad) secBody.appendChild(editPad);
       }
       secBody.appendChild(slot('password', S.getMeta('has_password', '') ? addRow('Change password', editPassword, 'edit') : addRow('Set a password', editPassword)));
+      // the activity notes (which papers you open, read, save, star and swipe away: kept for later, used by nothing
+      // yet): on or off. Off goes with your account to your other devices; the notes kept so far can be cleared
+      var noting = S.usageOn(), noted = S.usageRows().length;
+      secBody.appendChild(h('div.security-notes',
+        h('button.logic-switch.notes-switch', { type: 'button', role: 'switch', 'aria-checked': noting ? 'true' : 'false', 'aria-label': 'Activity notes', 'class': noting ? 'is-on' : '',
+          onclick: ui.guard(function () {
+            S.setUsageOn(!noting);
+            D.toast(noting ? 'Activity notes are off: nothing more is noted' : 'Activity notes are on');
+            drawSecurity(e);
+          }) }, h('span.switch-track', h('span.switch-knob')), h('span.switch-text', 'Activity notes')),
+        h('p.note-line.flush.notes-what', noting ? 'Which papers you open, read, save, star and swipe away, and the keywords offered for them. Your data will only be used to suggest new keywords and search logic tailored to your scientific interests.'
+          : 'Off: nothing is noted, on your other devices too once they have this change.'),
+        noted ? h('button.inline-link.notes-clear', { type: 'button', onclick: ui.guard(function () {
+          D.dialog({ title: 'Clear activity notes?', body: 'The notes on ' + (noted === 1 ? '1 paper' : noted + ' papers') + ' are deleted, here and on your account. Your papers, keywords and search logic stay as they are.',
+            confirm: 'Clear', danger: true, onConfirm: ui.guard(function () { S.clearUsage(); D.toast('Cleared'); drawSecurity(e); }) });
+        }) }, 'Clear the notes on ' + (noted === 1 ? '1 paper' : noted + ' papers')) : null));
       // the account itself: blocked people, signing out, deleting it (the dialog closes first)
       function then(fn) { return ui.guard(function () { if (secEntry) secEntry.close(); fn(); }); }
       var blocked = S.getMeta('people_blocked', '');
@@ -3361,7 +3377,7 @@
     if (st.signedIn && m) items.push({ icon: 'envelope', label: 'Invite researchers', hint: 'Up to 7 co-authors or colleagues', action: ui.guard(openInvite) });
     // (your profile is the network tab's own Profile subtab, not in the menu)
     // a member: Account security holds the addresses, the password, blocked people, signing out and deleting
-    if (st.signedIn && m) items.push({ icon: 'person', label: 'Account', hint: 'Emails, password, blocked, sign out', action: ui.guard(openSecurityFromMenu) });
+    if (st.signedIn && m) items.push({ icon: 'person', label: 'Account', hint: 'Emails, password, activity notes, sign out', action: ui.guard(openSecurityFromMenu) });
     else if (st.signedIn) {
       items.push({ icon: 'export', label: 'Sign out', hint: st.email, action: ui.guard(signOut) });
       items.push({ icon: 'trash', label: 'Delete my account', hint: 'Removes your membership, follows and messages', action: ui.guard(deleteAccount) });

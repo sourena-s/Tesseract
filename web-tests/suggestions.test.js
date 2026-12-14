@@ -67,6 +67,29 @@ async function noting() {
   await card('Third paper').locator('.pcard-toolwin .pcard-link').click(); await wait(300);
   u = await use('10.1234/w3');
   ok(u && u.links === 1, 'its link followed: counted');
+  // a new paper, and an AI service offers keywords for it: all of them are noted, with which were added and which turned down
+  await page.evaluate(() => { const T = TESS.tagger;
+    T.configured = () => true; T.settings = () => ({ auto: true });
+    T.suggest = (ref, cb) => setTimeout(() => cb(null, ['Owls', 'Night vision', 'Retina', 'Zebrafish'], ['Owls']), 50); });
+  await page.click('.tab[data-root=feed]'); await wait(900);
+  await swipe('Third paper', 160);
+  await page.locator('.toast-action', { hasText: 'Review' }).click({ timeout: 8000 }); await wait(700);
+  u = await use('10.1234/w3');
+  ok(u && u.offered.join('|') === 'Owls|Night vision|Retina|Zebrafish' && !u.added.length && !u.declined.length, 'keywords offered for a new paper: all noted: ' + JSON.stringify(u && u.offered));
+  await page.locator('.sheet .sugg-chip', { hasText: 'Zebrafish' }).click(); await wait(100);
+  if (await page.locator('.sheet .sugg-chip.is-on', { hasText: 'Zebrafish' }).count()) { await page.locator('.sheet .sugg-chip', { hasText: 'Zebrafish' }).click(); await wait(100); }
+  const onNow = await page.$$eval('.sheet .sugg-chip.is-on', (c) => c.map((x) => x.textContent));
+  await page.locator('.sheet button', { hasText: /^Add \d+ keywords?$/ }).click(); await wait(500);
+  u = await use('10.1234/w3');
+  ok(u && u.added.join('|') === onNow.join('|') && u.declined.join('|') === 'Zebrafish' && u.offered.length === 4, 'added and turned down: ' + JSON.stringify(u && [u.added, u.declined]));
+  // chosen again later: the latest choice counts
+  await page.evaluate(() => TESS.store.track('keywords', { doi: '10.1234/w3', title: 'Third paper on owls' }, { via: { a: ['Zebrafish'], x: ['Retina'] } }));
+  u = await use('10.1234/w3');
+  ok(u && u.added.indexOf('Zebrafish') >= 0 && u.declined.join('|') === 'Retina' && u.added.indexOf('Retina') < 0, 'the latest choice counts: ' + JSON.stringify(u && [u.added, u.declined]));
+  await page.evaluate(() => { TESS.tagger.settings = () => ({ auto: false }); });
+  while (await page.$('.overlay-dialog, .sheet')) { await page.keyboard.press('Escape'); await wait(250); }
+  await page.evaluate(() => { while (document.querySelector('.view:not(.is-hidden) .detail')) TESS.views.back(); }); await wait(300);
+
   // the Personal library: opened, edited, starred
   await page.click('.tab[data-root=folders]'); await wait(800);
   if (await page.$('.view-folders .feed-boxes[aria-pressed=true]')) { await page.click('.view-folders .feed-boxes'); await wait(500); }
@@ -102,7 +125,7 @@ async function noting() {
   await page.evaluate(() => TESS.views.keepNow(true));
   ok(await until(page, () => !!(window.__net && window.__net.notes && window.__net.backup)), 'the library copy and the notes are on the account');
   const lib = JSON.parse(await unpacked(page, 'backup')), nts = JSON.parse(await unpacked(page, 'notes'));
-  ok(lib.usage === undefined && lib.refs.length === 1, 'the library copy carries no notes');
+  ok(lib.usage === undefined && lib.refs.length === 2, 'the library copy carries no notes');
   ok(nts.rows.length === 3 && nts.cols[0] === 'key' && (await page.evaluate(() => window.__net.notes.papers)) === 3, 'the notes are kept apart: ' + nts.rows.length);
   const calls = () => page.evaluate(() => window.__net.noteCalls || 0);
   const first = await calls();
@@ -113,21 +136,32 @@ async function noting() {
   ok(await until(page, (n) => (window.__net.noteCalls || 0) > n, first, 15000), 'a day later: sent again');
   ok(JSON.parse(await unpacked(page, 'notes')).rows.some((r) => r[0] === 'doi:10.1234/w1' && r[5] === 2), 'with what was noted since');
 
-  // switched off in the settings: nothing more is noted; cleared after a question
+  // the account's settings (the menu, Account): the activity notes switched off; cleared after a question
+  const account = async () => { await page.click('.view-folders .ribbon-menu'); await wait(300); await page.locator('.sheet .action', { hasText: /^Account/ }).click(); await wait(1000); };
+  const closeAll = async () => { while (await page.$('.overlay-dialog')) { await page.keyboard.press('Escape'); await wait(250); } await page.click('.tab[data-root=folders]'); await wait(500); };
   await page.click('.view-folders .ribbon-menu'); await wait(300);
+  ok(/activity notes/.test(await page.locator('.sheet .action', { hasText: /^Account/ }).textContent()), 'the menu\u2019s Account names them');
   await page.locator('.sheet .action', { hasText: /^Export and settings/ }).click(); await wait(500);
-  await page.locator('.tool', { hasText: 'Activity notes are on' }).click(); await wait(300);
-  ok(await page.locator('.tool', { hasText: 'Activity notes are off' }).count() === 1, 'the settings: activity notes switched off');
+  ok(await page.locator('.tool', { hasText: 'Activity notes' }).count() === 0, 'signed in: not under Export and settings');
   await page.evaluate(() => TESS.views.back()); await wait(300);
+  await account();
+  const sw = page.locator('.overlay-dialog .notes-switch');
+  ok(await sw.getAttribute('aria-checked') === 'true' && /Activity notes/.test(await sw.textContent()), 'Account: the activity notes switch, on');
+  ok(/Your data will only be used to suggest new keywords and search logic tailored to your scientific interests\./.test(await page.textContent('.overlay-dialog .security-notes')), 'and what the data is for');
+  await sw.click(); await wait(400);
+  ok(await page.locator('.overlay-dialog .notes-switch').getAttribute('aria-checked') === 'false' && !(await page.evaluate(() => TESS.store.usageOn())), 'switched off');
+  ok(JSON.parse(await page.evaluate(() => TESS.store.fullBackup())).meta.usage_off === '1', 'off goes with the account\u2019s copy to the other devices');
+  await closeAll();
   await card('First paper', '.view-folders').locator('.pcard-title').click(); await wait(500);
   ok((await use('10.1234/w1')).opens === 2, 'off: an open is not counted');
-  await page.click('.view-folders .ribbon-menu'); await wait(300);
-  await page.locator('.sheet .action', { hasText: /^Export and settings/ }).click(); await wait(500);
-  await page.locator('.tool', { hasText: 'Clear activity notes' }).click(); await wait(300);
-  ok(/Clear activity notes\?/.test(await page.textContent('.overlay-dialog')) && /here and on your account/.test(await page.textContent('.overlay-dialog')) &&
+  await account();
+  await page.click('.overlay-dialog .notes-clear'); await wait(400);
+  const ask = page.locator('.overlay-dialog').last();
+  ok(/Clear activity notes\?/.test(await ask.textContent()) && /here and on your account/.test(await ask.textContent()) &&
     (await page.evaluate(() => TESS.store.usageRows().length)) === 3, 'Clear asks first');
-  await page.locator('.overlay-dialog button', { hasText: 'Clear' }).click(); await wait(300);
+  await ask.locator('button', { hasText: /^Clear$/ }).click(); await wait(400);
   ok((await page.evaluate(() => TESS.store.usageRows().length)) === 0, 'confirmed: cleared here');
+  ok(await page.locator('.overlay-dialog .notes-clear').count() === 0, 'nothing left to clear');
   ok(await until(page, () => window.__net.notes === null, null, 15000), 'and on the account');
   ok(JSON.parse(await page.evaluate(() => TESS.store.fullBackup())).usage === undefined, 'and out of the backup file');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
@@ -165,6 +199,15 @@ async function suggesting() {
   await page.click('.view-folders .ribbon-menu'); await wait(300);
   ok(await page.locator('.sheet .action', { hasText: 'Suggestions' }).count() === 0 && await page.locator('.sheet .action', { hasText: 'Export and settings' }).count() === 1, 'no Suggestions in the menu');
   await page.keyboard.press('Escape'); await wait(300);
+  // without an account: the switch is under Export and settings
+  await page.click('.view-folders .ribbon-menu'); await wait(300);
+  await page.locator('.sheet .action', { hasText: /^Export and settings/ }).click(); await wait(500);
+  ok(/Your data will only be used to suggest new keywords and search logic tailored to your scientific interests\./.test(await page.locator('.tool', { hasText: 'Activity notes are on' }).textContent()), 'no account: the switch says what the data is for');
+  await page.locator('.tool', { hasText: 'Activity notes are on' }).click(); await wait(300);
+  ok(await page.locator('.tool', { hasText: 'Activity notes are off' }).count() === 1 && !(await page.evaluate(() => TESS.store.usageOn())), 'no account: switched off under Export and settings');
+  await page.locator('.tool', { hasText: 'Activity notes are off' }).click(); await wait(300);
+  ok(await page.evaluate(() => TESS.store.usageOn()), 'and on again');
+  await page.evaluate(() => TESS.views.back()); await wait(300);
   await open();
   ok(/Suggestions about your search logic come after about 200 papers kept or put away\. So far: 0\./.test(await page.textContent(vis + '.suggestions')), 'the threshold: 200 papers');
   ok(/only suggestions: nothing changes unless you tap one and confirm/.test(await page.textContent(vis + '.suggestions')), 'and that it only suggests');

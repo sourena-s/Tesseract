@@ -17,6 +17,12 @@
       // (one tap may pass two places that note it: counted once)
       if ((kind === 'open' || kind === 'pdf' || kind === 'link') && trackedAt[k] && now - trackedAt[k] < 3000) return;
       trackedAt[k] = now;
+      // the paper's own keywords (from its record) go with it
+      if (ref.keywords && ref.keywords.length) {
+        var via = { s: ref.keywords.slice(0, 40) };
+        Object.keys((extra && extra.via) || {}).forEach(function (n) { via[n] = extra.via[n]; });
+        extra = { stars: extra && extra.stars, via: via };
+      }
       OWN.track(kind, ref, extra);
     } catch (e) { /* noting what was done never gets in the way of doing it */ }
   }

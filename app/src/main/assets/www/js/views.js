@@ -4308,10 +4308,11 @@
       group('Lookups', [
         tool('search', 'OpenAlex key', S.getMeta('openalex_key', '') ? 'Ready' : 'Not set up: a few lookups a day', function () { openOpenAlexKey(render); }, true),
         tool('file', 'Free PDFs', mail ? 'Unpaywall, as ' + mail : 'Add your email to find more', function () { openUnpaywall(render); }, true)]);
-      // the activity notes (what you do with papers: S.track): on or off, and cleared. They are only kept for now
+      // the activity notes (what you do with papers: S.track): on or off, and cleared. They are only kept for now.
+      // Signed in, this is under Account (the three-stripe menu); here for a library without an account
       var noted = OWN.usageRows().length, noting = OWN.usageOn();
-      group('Activity notes', [
-        tool('chrono', noting ? 'Activity notes are on' : 'Activity notes are off', noting ? 'Which papers you open, read, save, star and swipe away; tap to switch off' : 'Tap to switch on', function () {
+      if (!accountReady()) group('Activity notes', [
+        tool('chrono', noting ? 'Activity notes are on' : 'Activity notes are off', noting ? 'Your data will only be used to suggest new keywords and search logic tailored to your scientific interests. Tap to switch off' : 'Tap to switch on', function () {
           OWN.setUsageOn(!noting);
           render();
           D.toast(noting ? 'Nothing more is noted' : 'Activity notes are on');
@@ -4503,6 +4504,9 @@
         else D.dialog({ title: 'No keyword suggestions', body: err.message, cancel: 'Close' });
         return;
       }
+      // every keyword offered is noted with the paper, whatever becomes of it (the picker notes which were added and
+      // which turned down)
+      track('keywords', S.get(id) || ref, { via: { o: tags.slice(0, 60) } });
       var cur = top();
       if (cur && cur.refId === id && !D.hasOverlay()) { openTagPicker(id, tags, vocabulary); return; }
       D.toast('Keyword suggestions are ready', 'Review', guard(function () {
@@ -4537,6 +4541,9 @@
     var keep = h('button.btn.btn-primary', { type: 'button', onclick: guard(function () {
       var chosen = items.filter(function (it) { return it.on; }).map(function (it) { return it.tag; });
       entry.close();
+      // which of the offered keywords were added, and which turned down (Add none: all of them)
+      track('keywords', ref, { via: { o: items.map(function (it) { return it.tag; }), a: chosen,
+        x: items.filter(function (it) { return !it.on; }).map(function (it) { return it.tag; }) } });
       if (!chosen.length) return;
       patchRef(id, function (r) { r.tags = r.tags.concat(chosen); });
       refreshLibrary(false);
@@ -4866,6 +4873,12 @@
       // (one tap may pass two places that note it: counted once)
       if ((kind === 'open' || kind === 'pdf' || kind === 'link') && trackedAt[k] && now - trackedAt[k] < 3000) return;
       trackedAt[k] = now;
+      // the paper's own keywords (from its record) go with it
+      if (ref.keywords && ref.keywords.length) {
+        var via = { s: ref.keywords.slice(0, 40) };
+        Object.keys((extra && extra.via) || {}).forEach(function (n) { via[n] = extra.via[n]; });
+        extra = { stars: extra && extra.stars, via: via };
+      }
       OWN.track(kind, ref, extra);
     } catch (e) { /* noting what was done never gets in the way of doing it */ }
   }
