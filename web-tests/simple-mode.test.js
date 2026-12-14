@@ -257,10 +257,10 @@ async function tour() {
     await page.click('.tour-next'); await wait(800);
     if (last) break;
   }
-  ok(steps.join('|') === 'Personal library|Search|A paper box|Add papers|Menu|Public library|A new paper|Search|My network|Account|Help', 'its steps: ' + steps.join('|'));
+  ok(steps.join('|') === 'Personal library|Search|A paper box|Menu|Public library|A new paper|Search|My network|Account|Help', 'its steps: ' + steps.join('|'));
   ok(targets === steps.length, 'each points at something that is there');
   ok(!/Concept|search logic|AI services|reading network|Libraries/i.test(texts.slice(0, -1).join(' ')), 'no word of what Simple does not have');
-  ok(/Advanced version/.test(texts[4]) && /Advanced version/.test(texts[texts.length - 1]), 'the menu\u2019s step and the last one say where Advanced is');
+  ok(/Advanced version/.test(texts[3]) && /Advanced version/.test(texts[texts.length - 1]), 'the menu\u2019s step and the last one say where Advanced is');
   ok(!(await page.$('.tour-card')) && await page.evaluate(() => TESS.views.mode()) === 'simple', 'ended: still Simple');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();

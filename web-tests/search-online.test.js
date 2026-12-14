@@ -51,7 +51,7 @@ const PAGE1 = { status: 200, body: JSON.stringify({ meta: { count: 31 }, results
   ok(await rows() === 25 && /The 25 that fit best/.test(await status()), 'the first 25 of 31: ' + await status());
   ok((await page.textContent('.view-library .section-count')).trim() === '31', 'how many there are, beside Papers');
   ok(/Follow this search/.test(await page.textContent('.view-library .online-papers-head .follow-btn')), 'the search can be followed, said in words');
-  ok(await page.$eval('.view-library .fab', (b) => b.hidden), 'the add button keeps out of the way of what was found');
+  ok(!(await page.$('.view-library .fab')), 'no add button over what was found');
   // more, on request
   ok(await page.isVisible('.view-library .online-more'), 'Show more is offered');
   await page.click('.view-library .online-more');

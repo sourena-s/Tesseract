@@ -118,11 +118,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 250));
   await page.click('.view-folders .pcard.is-doomed .pcard-head'); await wait(300);
   ok(!(await page.$('.view-folders .pcard.is-doomed')), 'tapped: kept');
 
-  // ---- steps 8 to 11: the +, the menu, the Public library and its example papers
+  // ---- then the menu (which adds papers: there is no round + any more), the Public library and its example papers
   await next();
-  ok(await title() === 'Add papers' && await page.isVisible('.view-folders .lib-fab'), 'step 8: the + that adds papers');
-  await next();
-  ok(await title() === 'Menu', 'step 9: the menu');
+  ok(await title() === 'Menu' && /Add papers \(a file/.test(await page.textContent('.tour-content')) && !(await page.$('.fab')), 'the menu, which adds papers');
   await next();
   ok(await title() === 'Public library' && await page.isVisible('.view-feed'), 'step 10: the Public library');
   await next();

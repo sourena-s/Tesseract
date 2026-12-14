@@ -75,7 +75,6 @@
         openMainMenu();
       }), 'ribbon-menu'));
     // the + that adds papers: away while results are shown (it would lie over them)
-    lib.fab = h('button.fab', { type: 'button', 'aria-label': 'Add references', onclick: guard(openAddSheet) }, icon('plus', 28));
     function showSub(name) {
       if (name === 'reading') name = 'authors';
       if (name !== 'concepts') Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
@@ -85,12 +84,11 @@
       lib.body.hidden = reading;
       readBody.hidden = !reading;
       lib.view.isReading = reading;
-      lib.fab.hidden = reading || !!onlineQuery();
       if (reading) lib.view.refresh(); else drawRecent();
     }
     var el = h('section.view.view-library',
       h('header.lib-head', bar, seg),
-      lib.body, readBody, lib.fab);
+      lib.body, readBody);
     drawSeg();
     lib.view = {
       el: el, body: lib.body,
@@ -165,7 +163,6 @@
     var q = onlineQuery();
     lib.online.hidden = !q;
     lib.hint.hidden = !!q;
-    if (lib.fab) lib.fab.hidden = !!q || !!(lib.view && lib.view.isReading);
     if (!q) { lib.findSeq = (lib.findSeq || 0) + 1; D.clear(lib.found); D.clear(lib.papers); lib.lastFind = ''; drawRecent(); return; }
     if (q === lib.lastFind) return;
     lib.findTimer = root.setTimeout(guard(function () {
