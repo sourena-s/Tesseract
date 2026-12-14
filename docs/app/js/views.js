@@ -5014,9 +5014,9 @@
     var acts = [readPdfButton(r), publisherLink(r)].filter(Boolean);
     if (acts.length && tags) {
       tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts));
-      // no line under the citation (nothing to say about what brought it): they stand at the end of the citation's row,
-      // which keeps clear of them
-      if (!tags.querySelector('.pcard-src')) card.classList.add('acts-on-meta');
+      // no line under the citation (nothing to say about what brought it): on a row of their own at the right, under the
+      // citation (which keeps the whole width), as in the Personal library
+      if (!tags.querySelector('.pcard-src')) tags.classList.add('acts-row');
     }
     card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }
@@ -7228,10 +7228,7 @@
     });
   }
 
-  /**
-   * The PDF button on the journal and year's row when it fits there beside them (a closed paper), else at the end of the
-   * keywords' row (on the next row when it does not fit there either). An open paper keeps it with the keywords.
-   */
+  /** The PDF button at the end of the keywords' row, just before the link and the pen (as in the Public library). */
   function placeCorner(card) {
     var corner = card.querySelector('.pcard-corner'), meta = card.querySelector('.pcard-meta'), tags = card.querySelector('.pcard-tags');
     if (!corner || !meta || !tags || !card.isConnected) return;
@@ -7244,17 +7241,8 @@
     if (!cite) { cite = root.document.createElement('span'); cite.className = 'pcard-cite'; }
     Array.prototype.slice.call(meta.childNodes).forEach(function (n) { if (n !== cite) cite.appendChild(n); });
     if (cite.parentNode !== meta) meta.appendChild(cite);
-    if (card.classList.contains('is-open')) return;
-    var shown = !corner.classList.contains('is-quiet') && corner.offsetWidth > 0;
-    if (!shown && !simple()) return;
-    var range = root.document.createRange();
-    range.selectNodeContents(meta);
-    var used = range.getBoundingClientRect().width, room = meta.clientWidth;
-    var cw = shown ? corner.offsetWidth : 0, aw = acts ? acts.offsetWidth : 0;
-    if (shown && used + cw + 12 <= room) { meta.appendChild(corner); meta.classList.add('has-corner'); used += cw + 6; shown = false; }
-    // the Simple version shows no keywords on a paper: its link and pen go on the citation's row too when they fit there
-    // (the PDF button, if shown, is there already), so a closed paper is two rows
-    if (simple() && acts && aw && !shown && used + aw + 12 <= room) { meta.appendChild(acts); meta.classList.add('has-corner', 'has-tools'); }
+    // the PDF button, the link and the pen together at the bottom right, as in the Public library: the citation keeps
+    // the whole width above them
   }
 
   /** The note inside an open paper, under its header: shown as faint yellow text, or written in a box right there. */

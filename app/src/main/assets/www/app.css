@@ -1918,7 +1918,7 @@ html[data-theme="day"] .tesseract-face .t-back, html[data-theme="day"] .tesserac
 .pcard-tags.has-acts { position: relative; }
 .pcard-tags.has-acts > .pcard-src:last-of-type { padding-right: 96px; box-sizing: border-box; }
 .pcard-tags > .pcard-acts.is-public { position: absolute; right: 0; bottom: 0; margin: 0; }
-.pcard-acts .pcard-read { box-sizing: border-box; height: 18px; line-height: 16px; padding: 0 6px; gap: 3px; }
+.pcard-acts .pcard-read { box-sizing: border-box; height: 20px; line-height: 16px; padding: 0 6px; gap: 3px; }
 .pcard-acts .pcard-read .icon { width: 12px; height: 12px; }
 .pcard-acts .pcard-read.is-busy { opacity: .7; }
 /* in a Public library paper's citation: an author or journal you read, in bright yellow */
@@ -2829,7 +2829,7 @@ html[data-theme="day"] .kw-tree .tree-drop { box-sizing: border-box; width: min(
 .pcard-meta.has-corner > .pcard-corner + .pcard-acts { margin-left: 8px; }
 .pcard-meta.has-corner > .pcard-acts > button, .pcard-meta.has-corner > .pcard-acts .pcard-edit { margin-top: -5px; margin-bottom: -5px; }
 /* a Public library paper with no line under its citation: its PDF and link stand at the end of the citation's row */
-.pcard.acts-on-meta .pcard-meta { padding-right: 96px; box-sizing: border-box; }
+.pcard-tags.acts-row > .pcard-acts.is-public { position: static; margin-left: auto; }
 /* the question on the first start: two large choices, one under the other */
 .mode-choices { margin: 12px 0 10px; }
 .mode-choice { display: block; width: 100%; margin: 0 0 10px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--raised); color: var(--text); text-align: left; cursor: pointer; }
