@@ -280,6 +280,7 @@
    * first/senior author; Include global keywords; then its own keywords. At the bottom: send it.
    */
   function readingPane(host, kind, examples) {
+    if (simple() && !examples) { simplePane(host, kind); return; }
     // examples: the tour's own library, shown in place of yours (nothing is asked of the network or the phone for it)
     var S = examples || TESS.store;
     var journal = kind === 'journal';
@@ -393,6 +394,102 @@
       if (reads) row.appendChild(h('button.person-row.logic-reads', { type: 'button', onclick: ui.guard(open) },
         h('span.person-text', own.length && !all ? h('span.logic-own-label', journal ? 'This journal\u2019s keywords' : 'This author\u2019s keywords') : null, reads)));
     }
+  }
+
+  /**
+   * The Simple version's search logic: each author or journal an OR of its own. Authors bring all their papers (a
+   * switch: only as first, last or corresponding author); journals bring the papers that mention any of the keywords
+   * listed under them. Removed with the x (Undo). What was made in the Advanced version (keywords of its own, groups of
+   * several words, Concepts, the keywords for all authors) is shown as it is, frozen, with a note: it is changed there.
+   * All of it is the same logic in Advanced.
+   */
+  function simplePane(host, kind) {
+    var journal = kind === 'journal';
+    function redraw() { D.clear(host); simplePane(host, kind); }
+    function nameOf(f) { return journal ? f.label : ui.displayName(f.label); }
+    var list = S.follows().filter(function (f) { return f.kind === kind; }).sort(function (a, b) { return nameOf(a) < nameOf(b) ? -1 : 1; });
+    var groups = (journal ? S.journalGroups() : S.authorGroups()).groups;
+    var frozenGroups = groups.filter(function (g) { return !S.plainGroup(g); });
+    var frozen = list.some(function (f) { return !S.simpleShaped(f); }) || (journal ? frozenGroups.length : groups.length) > 0;
+    if (frozen) host.appendChild(h('p.note-line.simple-frozen-note', icon('lock', 14),
+      'Greyed out: made in the Advanced version. It still works; change it there (menu, Advanced version).'));
+    if (!list.length) host.appendChild(h('p.note-line.simple-kw-note', journal
+      ? 'You do not read any journal yet. Search for one by name above and tap Read.'
+      : 'You do not read any author yet. Search for one by name above and tap Read: all their new papers come to your Public library.'));
+    // the keywords for all authors (Advanced): they matter only to authors read with keywords; shown, frozen
+    if (!journal && groups.length) host.appendChild(h('div.reading-row.logic-row.is-frozen', h('div.logic-head', h('span.logic-name', icon('lock', 14), 'All authors \u2013 global keywords')),
+      h('span.person-sub.kw-line.simple-frozen-what', ui.groupsLine(groups, null, false))));
+    list.forEach(function (f) {
+      var row = h('div.reading-row.logic-row.simple-row', { role: 'listitem', 'data-id': String(f.id) });
+      host.appendChild(row);
+      if (!S.simpleShaped(f)) {
+        // frozen: what it reads, as in Advanced
+        row.classList.add('is-frozen');
+        var all = !journal && S.readsAll(f.id), op = S.followOptions(f.id);
+        var what = all ? 'Every new paper' : f.keywords.length ? ui.groupsLine(f.keywords, null, false) : null;
+        row.appendChild(h('div.logic-head', h('span.logic-name', icon('lock', 14), h('span.logic-kind', { 'aria-hidden': 'true' }, icon(journal ? 'journal' : 'author', 18)), nameOf(f))));
+        row.appendChild(h('span.person-sub.kw-line.simple-frozen-what', what, f.senior ? ' (as first, last or corresponding author)' : null,
+          !all && op.global && groups.length ? (f.keywords.length ? ', or the global keywords' : 'The global keywords') : null));
+        return;
+      }
+      var rm = D.iconButton('close', 'Stop reading ' + nameOf(f), ui.guard(function () {
+        var oa = f.oa, label = f.label;   // (oa keeps ;senior)
+        S.removeFollow(f.id);
+        if (!S.follows().length) ui.bridge().scheduleFeed(false);
+        ui.syncTabs(); redraw();
+        D.toast('No longer reading ' + nameOf(f), 'Undo', ui.guard(function () {
+          var fid = S.addFollow({ kind: kind, label: label, oa: oa, keywords: [] });
+          if (!journal) S.setReadsAll(fid, true);
+          ui.bridge().scheduleFeed(true); askSoon(nameOf(f)); ui.syncTabs(); if (host.isConnected) redraw();
+        }));
+      }), 'simple-remove');
+      row.appendChild(h('div.logic-head', h('span.logic-name', h('span.logic-kind', { 'aria-hidden': 'true' }, icon(journal ? 'journal' : 'author', 18)), nameOf(f)),
+        f.fresh ? h('span.person-rel.logic-fresh', plural(f.fresh, 'new paper')) : null, rm));
+      if (!journal) {
+        // all their papers, or only those as first, last or corresponding author
+        var senior = !!f.senior;
+        row.appendChild(h('div.logic-ticks.is-one',
+          h('button.logic-switch', { type: 'button', role: 'switch', 'aria-checked': senior ? 'true' : 'false', 'class': senior ? 'is-on' : '',
+            'aria-label': 'Only first or senior author for ' + nameOf(f),
+            onclick: ui.guard(function () {
+              var oa = String(f.oa || '').replace(/;senior$/, '');
+              S.setFollow(f.id, senior ? oa : oa + ';senior', []);
+              askSoon(nameOf(f)); redraw();
+            }) },
+            h('span.switch-track', h('span.switch-knob')), h('span.switch-text', 'Only as first, last or corresponding author'))));
+      }
+    });
+    if (!journal) return;
+    // the journals' keywords: any one of them brings a paper (each its own OR); one of several words, or a Concept,
+    // made in Advanced, frozen
+    var box = h('div.simple-keywords');
+    host.appendChild(h('h2.section-title.simple-kw-title', 'Keywords'));
+    host.appendChild(h('p.note-line.simple-kw-note', 'A new paper from these journals comes if it mentions any one of these keywords.'));
+    host.appendChild(box);
+    groups.forEach(function (g) {
+      if (!S.plainGroup(g)) { box.appendChild(h('span.label-chip.simple-kw.is-frozen', icon('lock', 12), ui.groupsLine([g], null, false))); return; }
+      box.appendChild(h('span.label-chip.simple-kw', g, D.iconButton('close', 'Remove ' + g, ui.guard(function () {
+        var now = S.journalGroups().groups;
+        S.setJournalGroups(now.filter(function (x) { return x !== g; }));
+        askSoon('your journals'); redraw();
+        D.toast('Removed ' + g, 'Undo', ui.guard(function () { S.setJournalGroups(S.journalGroups().groups.concat([g])); askSoon('your journals'); if (host.isConnected) redraw(); }));
+      }), 'simple-kw-x')));
+    });
+    var input = h('input.input.simple-kw-input', { type: 'text', placeholder: 'Add a keyword', 'aria-label': 'Add a keyword', enterkeyhint: 'done', autocapitalize: 'sentences' });
+    function add() {
+      var words = String(input.value || '').split(/[,;\n]/).map(function (w) { return w.replace(/[|@]/g, ' ').replace(/\s+/g, ' ').trim(); }).filter(function (w) { return w.length > 1; });
+      if (!words.length) return;
+      var now = S.journalGroups().groups;
+      words = words.filter(function (w) { return !now.some(function (x) { return C.fold(x) === C.fold(w); }); });
+      input.value = '';
+      if (!words.length) return;
+      S.setJournalGroups(now.concat(words));
+      askSoon('your journals'); redraw();
+      var again = host.querySelector('.simple-kw-input'); if (again) again.focus();
+    }
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ui.guard(add)(); } });
+    host.appendChild(h('div.simple-kw-add', input, h('button.btn.btn-small.btn-outline', { type: 'button', onclick: ui.guard(add) }, 'Add')));
+    if (list.length && !groups.length) host.appendChild(h('p.note-line.is-warn.simple-warn', 'Nothing comes from your journals until you add a keyword.'));
   }
 
   /**
@@ -595,10 +692,10 @@
       }
       pubSec.appendChild(h('h2.section-title', 'Published authors'));
       pubSec.appendChild(h('p.note-line.online-note', plural(res.authors.length, 'person', 'people') + (kw.length ? ' with papers mentioning ' + kw.join(' or ') : '') +
-        (simple() ? '. Open one to see their papers.' : '. Read one to get their new papers, or open them to see their papers.')));
+        (simple() ? '. Read one to get all their new papers, or open them to see their papers.' : '. Read one to get their new papers, or open them to see their papers.')));
       var shown = 0, more = null;
       function add(a) {
-        var rb = simple() ? { node: null, sync: function () {} } : ui.readButton(a, kw);
+        var rb = ui.readButton(a, kw);   // (the Simple version: Read takes all their papers at once)
         found.syncs.push(rb.sync);
         pubSec.insertBefore(resultRow(
           h('button.person-row.has-avatar', { type: 'button', onclick: ui.guard(function () { ui.openPerson(a, null, kw); }) },

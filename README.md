@@ -48,11 +48,18 @@ Needs Android 7.0 or newer.
   The three-stripe menu switches at any time (*Simple version* / *Advanced version*, with Undo), and the choice is kept
   on the device (not in the backup). **Advanced** is everything described here. **Simple** has only: searching papers
   online and adding them to the Personal library (its papers one by one, newest first, with their abstract, PDF, note
-  and the pen; no chips, timeline, boxes or keywords shown), the Public library as the place where papers from your
-  network arrive (shared by people you follow, or sent to you; no filters), and My network (profile, following,
-  messages, sending a paper privately, sharing it publicly). Put away in Simple: keywords and Concepts (Keywords,
-  Tree), the search logic (reading authors, journals and searches: no *Read* or *Follow this search*, no journals in
-  the search results), AI (summaries, keyword suggestions, Organise; none runs on its own either), *References* and
+  and the pen; no chips, timeline, boxes or keywords shown), the Public library as the place where new papers arrive
+  (from the authors and journals you read, shared by people you follow, or sent to you; no filters), My network
+  (profile, following, messages, sending a paper privately, sharing it publicly), and a simple search logic under the
+  search, *Authors* and *Journals*: each author or journal read is an OR of its own. *Read* beside an author in the
+  search results reads all their new papers at once (one switch: only as first, last or corresponding author); *Read*
+  beside a journal reads its new papers that mention any one of the keywords listed under *Journals* (each keyword an
+  OR; added and removed there). *Reading*, or the x, stops (with Undo). What was made in Advanced (keywords of an
+  author's or journal's own, groups of several words, Concepts, the keywords for all authors) is shown greyed out and
+  frozen, with a note: it still works and is changed in Advanced. In Advanced the same logic is an author with *Read
+  all papers* ticked, a journal with *Include global keywords* ticked, and the keywords as global journal keywords.
+  Put away in Simple: keywords and Concepts (Keywords, Tree), *Follow this search*, combined keyword groups, AI
+  (summaries, keyword suggestions, Organise; none runs on its own either), *References* and
   *Cited by*, the reading network and its scans, other people's libraries, sharing or importing a reading logic.
   Nothing is deleted by switching: keywords stay on their papers, and Concepts, what you read and its new papers are
   all there again in Advanced (papers an existing search logic brings keep arriving in the Public library meanwhile).
@@ -570,6 +577,7 @@ node web-tests/endorse.test.js           # the coauthor approval page (Playwrigh
 node web-tests/search-online.test.js     # Search logic online: operators, paging, identifiers, HTTP 429 (Playwright)
 node web-tests/find-chips.test.js        # Search logic, Keywords: Concepts first, and the boxes that find chips (Playwright)
 node web-tests/simple-mode.test.js       # Simple or Advanced: the first start's question, the Simple screens, switching (Playwright)
+node web-tests/simple-logic.test.js      # Simple: Authors and Journals (Read, the x, keywords, frozen Advanced parts); the network pick (Playwright)
 ```
 
 The UI tests replace the Java layer with `web-tests/mock-bridge.js`, which implements the same contract.

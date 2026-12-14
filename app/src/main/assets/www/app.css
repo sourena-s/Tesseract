@@ -2812,11 +2812,10 @@ html[data-theme="day"] .kw-tree .tree-drop { box-sizing: border-box; width: min(
 /* a profile: scan the person's network (a deep scan from them) */
 .profile-scan { margin: 10px auto 2px; display: inline-flex; align-items: center; gap: 6px; }
 /* ---- Simple or Advanced (body.is-simple: the Simple version). What Advanced adds is put away, never deleted:
-   the chips and timeline over both libraries, their view buttons, the search logic's subtabs, a paper's keywords */
+   the chips and timeline over both libraries, their view buttons, a paper's keywords */
 .is-simple .view-folders > .labels-top, .is-simple .view-folders > .fold-handle,
 .is-simple .view-feed > .labels-top, .is-simple .view-feed > .fold-handle,
-.is-simple .ribbon .feed-boxes, .is-simple .ribbon .feed-net-btn,
-.is-simple .view-library .search-tabs { display: none !important; }
+.is-simple .ribbon .feed-boxes, .is-simple .ribbon .feed-net-btn { display: none !important; }
 .is-simple .view-folders .pcard-tags > .ltag { display: none; }
 /* its link and pen on the citation's row (see placeCorner), as high as that row (the pen's box may stand out of it) */
 .pcard-meta.has-tools { overflow: visible; }
@@ -2836,3 +2835,19 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .mode-note { font-size: var(--fs-s); color: var(--text-3); }
 .mode-ask .dialog-buttons { display: none; }
 .mode-ask .dialog { padding-bottom: 20px; max-height: 100%; overflow-y: auto; box-sizing: border-box; }
+/* the Simple version's search logic: an x to stop reading; what was made in Advanced greyed out, with a lock */
+.simple-row .logic-head { display: flex; align-items: center; padding-top: 6px; padding-bottom: 0; }
+.simple-row .logic-head > .logic-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.simple-row.logic-row { padding-bottom: 6px; }
+.simple-remove { margin-left: auto; flex: none; color: var(--text-3); }
+.logic-row.is-frozen, .simple-kw.is-frozen { opacity: 0.55; }
+.logic-row.is-frozen { padding-bottom: 10px; }
+.simple-frozen-what { display: block; padding: 2px 16px 0 20px; }
+.simple-frozen-note { display: flex; align-items: flex-start; gap: 6px; color: var(--text-3); }
+.simple-frozen-note > svg { flex: none; margin-top: 3px; }
+.simple-keywords { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 20px 10px; }
+.simple-kw-add { margin: 0 20px 8px; }
+.simple-kw { display: inline-flex; align-items: center; gap: 4px; }
+.simple-kw .simple-kw-x { width: 22px; height: 22px; margin: -4px -6px -4px 0; color: var(--text-3); }
+.simple-kw-add { display: flex; gap: 8px; align-items: center; }
+.simple-kw-add .input { flex: 1; min-width: 0; }
