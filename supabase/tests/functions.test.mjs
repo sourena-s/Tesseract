@@ -53,7 +53,7 @@ const pubmedXml = (ids) => '<?xml version="1.0"?><PubmedArticleSet>' + ids.map((
 // ------------------------------------------------------------------ fake services
 
 function services(opts = {}) {
-  const tables = { members: [], blocks: [], follows: [], backups: [], endorsements: [], address_codes: [], invites: [], kept_keys: [], lookup_hits: [], lookup_cache: [],
+  const tables = { members: [], blocks: [], follows: [], backups: [], endorsements: [], address_codes: [], invites: [], kept_keys: [], kept_notes: [], lookup_hits: [], lookup_cache: [],
     member_emails: [], email_codes: [], proved_accounts: [],
     // the people in these tests have accepted the terms (one test takes it back)
     terms_acceptances: ['u-ann', 'u-bd', 'u-bob', 'u-dev', 'u-gm', 'u-late', 'u-new', 'u-p1', 'u-x'].map((id) => ({ user_id: id, version: TERMS_VERSION })) };
@@ -571,6 +571,35 @@ await test('API keys are kept encrypted for their owner only', async () => {
   assert.equal((await call(s, 'tok-ann', { action: 'get_keys' })).body.error, 'keys');
 });
 
+await test('activity notes are kept encrypted for their owner only, and deleted when cleared', async () => {
+  const s = services();
+  const packed = { data: 'H4sIAAAA-the-packed-notes-with-a-title-Owl sight', encoding: 'gzip+base64', papers: 12 };
+  assert.equal((await call(s, 'tok-bob', { action: 'save_notes', ...packed })).body.error, 'setup', 'needs KEYS_SECRET');
+  s.deps.env.KEYS_SECRET = btoa(String.fromCharCode(...new Uint8Array(32).map((x, i) => i * 7)));
+  assert.deepEqual((await call(s, 'tok-bob', { action: 'get_notes' })).body, { data: null }, 'none yet');
+  assert.equal((await call(s, 'tok-bob', { action: 'save_notes' })).body.error, 'notes');
+  assert.equal((await call(s, 'tok-bob', { action: 'save_notes', data: 'x'.repeat(600001), encoding: 'json' })).status, 413, 'kept small');
+  assert.deepEqual((await call(s, 'tok-bob', { action: 'save_notes', ...packed })).body, { saved: true, papers: 12 });
+  const row = s.tables.kept_notes[0];
+  assert.equal(row.id, 'u-bob');
+  assert.ok(!JSON.stringify(row).includes('Owl sight') && !JSON.stringify(row).includes('H4sIAAAA'), 'stored encrypted');
+  const got = (await call(s, 'tok-bob', { action: 'get_notes' })).body;
+  assert.equal(got.data, packed.data); assert.equal(got.encoding, 'gzip+base64'); assert.equal(got.papers, 12);
+  assert.deepEqual((await call(s, 'tok-ann', { action: 'get_notes' })).body, { data: null }, 'nobody else gets them');
+  // a large set goes through (the encoding to text is done in parts), and replaces the one before
+  const big = 'A'.repeat(590000);
+  assert.equal((await call(s, 'tok-bob', { action: 'save_notes', data: big, encoding: 'gzip+base64', papers: 3000 })).body.saved, true);
+  assert.equal(s.tables.kept_notes.length, 1);
+  assert.equal((await call(s, 'tok-bob', { action: 'get_notes' })).body.data.length, 590000);
+  // a row moved to another user cannot be read: the owner is bound into the encryption
+  s.tables.kept_notes.push({ ...s.tables.kept_notes[0], id: 'u-ann' });
+  assert.equal((await call(s, 'tok-ann', { action: 'get_notes' })).body.error, 'notes');
+  // cleared in the app: deleted here
+  assert.deepEqual((await call(s, 'tok-bob', { action: 'save_notes', clear: true })).body, { cleared: true });
+  assert.ok(!s.tables.kept_notes.some((r) => r.id === 'u-bob'));
+  assert.deepEqual((await call(s, 'tok-bob', { action: 'get_notes' })).body, { data: null });
+});
+
 await test('before sign-up: papers by a contact address, and a paper\u2019s authors and contacts, without sign-in', async () => {
   const s = services();
   const post = (body) => page(s, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
@@ -781,7 +810,10 @@ await test('nobody joins without accepting the terms; accepting is recorded', as
   assert.equal(before.body.error, 'terms');
   assert.equal(s.tables.members.length, 0);
   assert.equal((await call(s, 'tok-ann', { action: 'status' })).body.terms.accepted, false);
-  assert.equal((await call(s, 'tok-ann', { action: 'accept_terms', version: '2020-01-01' })).status, 409, 'an old version is not accepted');
+  const old = await call(s, 'tok-ann', { action: 'accept_terms', version: '2026-12-09' });
+  assert.equal(old.status, 409, 'an old version is not accepted');
+  assert.match(old.body.message, /update Tesseract/, 'an app from before the change is told to update');
+  assert.equal(TERMS_VERSION, '2026-12-14');
   const ok = await call(s, 'tok-ann', { action: 'accept_terms', version: TERMS_VERSION });
   assert.equal(ok.body.accepted, true);
   assert.equal(s.tables.terms_acceptances[0].user_id, 'u-ann');

@@ -336,6 +336,15 @@ if (typeof window !== 'undefined' && window.TESS_ALL_MESSAGES === undefined) win
       if (path === 'functions/v1/tesseract') {
         if (body.action === 'save_keys') { net.keys = body.keys; return [200, { saved: Object.keys(body.keys).length }]; }
         if (body.action === 'get_keys') return [200, { keys: net.keys || {} }];
+        // the activity notes, kept apart from the library copy (the real server encrypts them)
+        if (body.action === 'save_notes') {
+          net.noteCalls = (net.noteCalls || 0) + 1;
+          if (body.clear) { net.notes = null; return [200, { cleared: true }]; }
+          if (!body.data || String(body.data).length > 600000) return [413, { error: 'notes_size', message: 'The notes are too large for the server' }];
+          net.notes = { data: body.data, encoding: body.encoding, papers: body.papers || 0, at: new Date().toISOString() };
+          return [200, { saved: true, papers: body.papers || 0 }];
+        }
+        if (body.action === 'get_notes') return [200, net.notes ? net.notes : { data: null }];
         // the first sign-in by code (core.mjs, firstProof): noted once for an account (the server also replaces any
         // earlier password; the accounts in these tests have none but their own)
         if (body.action === 'first_proof' && !(root.__netFn && root.__netFn.first_proof)) {

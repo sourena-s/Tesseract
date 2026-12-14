@@ -612,16 +612,17 @@
       group('Lookups', [
         tool('search', 'OpenAlex key', S.getMeta('openalex_key', '') ? 'Ready' : 'Not set up: a few lookups a day', function () { openOpenAlexKey(render); }, true),
         tool('file', 'Free PDFs', mail ? 'Unpaywall, as ' + mail : 'Add your email to find more', function () { openUnpaywall(render); }, true)]);
-      // what you do with papers, noted for the suggestions (the three-stripe menu, Advanced): on or off, and cleared
+      // the activity notes (what you do with papers: S.track): on or off, and cleared. They are only kept for now
       var noted = OWN.usageRows().length, noting = OWN.usageOn();
-      group('Suggestions', [
-        tool('wand', noting ? 'Noting what you do is on' : 'Noting what you do is off', noting ? 'Papers opened, read, saved, starred, swiped away; tap to switch off' : 'Tap to switch on', function () {
+      group('Activity notes', [
+        tool('chrono', noting ? 'Activity notes are on' : 'Activity notes are off', noting ? 'Which papers you open, read, save, star and swipe away; tap to switch off' : 'Tap to switch on', function () {
           OWN.setUsageOn(!noting);
           render();
-          D.toast(noting ? 'Nothing more is noted' : 'Noting what you do with papers');
+          D.toast(noting ? 'Nothing more is noted' : 'Activity notes are on');
         }),
-        noted ? tool('trash', 'Clear what was noted', plural(noted, 'paper') + '; on this ' + (WEB ? 'browser' : 'phone') + (accountReady() ? ' and, at the next save, your account' : ''), function () {
-          D.dialog({ title: 'Clear what was noted?', body: 'The notes on ' + plural(noted, 'paper') + ' (opened, read, saved, swiped away) are deleted. Your papers, keywords and search logic stay as they are.',
+        noted ? tool('trash', 'Clear activity notes', plural(noted, 'paper') + '; on this ' + (WEB ? 'browser' : 'phone') + (accountReady() ? ' and your account' : ''), function () {
+          D.dialog({ title: 'Clear activity notes?', body: 'The notes on ' + plural(noted, 'paper') + ' (opened, read, saved, swiped away) are deleted' + (accountReady() ? ', here and on your account' : '') +
+            '. Your papers, keywords and search logic stay as they are.',
             confirm: 'Clear', danger: true, onConfirm: guard(function () { OWN.clearUsage(); render(); D.toast('Cleared'); }) });
         }) : null]);
       body.appendChild(h('h2.form-section', 'Appearance'));

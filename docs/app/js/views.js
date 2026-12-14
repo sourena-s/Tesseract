@@ -588,7 +588,6 @@
       items.push({ icon: 'person', label: 'Libraries', hint: 'Yours and those shared with you', action: guard(function () { openLibraries(); }) }, sep);
       if (!visiting) items.push(
         { icon: 'sparkle', label: 'AI services', hint: T.configured() ? T.picked().map(function (p) { return p.name; }).join(', ') : 'Not set up', action: guard(openTagSetup) },
-        { icon: 'wand', label: 'Suggestions', hint: 'From what you save, star, read and swipe away', action: guard(openSuggestions) },
         { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
     }
     if (P && P.menuItems) items = items.concat(P.menuItems(), [sep]);
@@ -4309,16 +4308,17 @@
       group('Lookups', [
         tool('search', 'OpenAlex key', S.getMeta('openalex_key', '') ? 'Ready' : 'Not set up: a few lookups a day', function () { openOpenAlexKey(render); }, true),
         tool('file', 'Free PDFs', mail ? 'Unpaywall, as ' + mail : 'Add your email to find more', function () { openUnpaywall(render); }, true)]);
-      // what you do with papers, noted for the suggestions (the three-stripe menu, Advanced): on or off, and cleared
+      // the activity notes (what you do with papers: S.track): on or off, and cleared. They are only kept for now
       var noted = OWN.usageRows().length, noting = OWN.usageOn();
-      group('Suggestions', [
-        tool('wand', noting ? 'Noting what you do is on' : 'Noting what you do is off', noting ? 'Papers opened, read, saved, starred, swiped away; tap to switch off' : 'Tap to switch on', function () {
+      group('Activity notes', [
+        tool('chrono', noting ? 'Activity notes are on' : 'Activity notes are off', noting ? 'Which papers you open, read, save, star and swipe away; tap to switch off' : 'Tap to switch on', function () {
           OWN.setUsageOn(!noting);
           render();
-          D.toast(noting ? 'Nothing more is noted' : 'Noting what you do with papers');
+          D.toast(noting ? 'Nothing more is noted' : 'Activity notes are on');
         }),
-        noted ? tool('trash', 'Clear what was noted', plural(noted, 'paper') + '; on this ' + (WEB ? 'browser' : 'phone') + (accountReady() ? ' and, at the next save, your account' : ''), function () {
-          D.dialog({ title: 'Clear what was noted?', body: 'The notes on ' + plural(noted, 'paper') + ' (opened, read, saved, swiped away) are deleted. Your papers, keywords and search logic stay as they are.',
+        noted ? tool('trash', 'Clear activity notes', plural(noted, 'paper') + '; on this ' + (WEB ? 'browser' : 'phone') + (accountReady() ? ' and your account' : ''), function () {
+          D.dialog({ title: 'Clear activity notes?', body: 'The notes on ' + plural(noted, 'paper') + ' (opened, read, saved, swiped away) are deleted' + (accountReady() ? ', here and on your account' : '') +
+            '. Your papers, keywords and search logic stay as they are.',
             confirm: 'Clear', danger: true, onConfirm: guard(function () { OWN.clearUsage(); render(); D.toast('Cleared'); }) });
         }) : null]);
       body.appendChild(h('h2.form-section', 'Appearance'));
@@ -4848,13 +4848,14 @@
   }
 
   // =====================================================================
-  // Suggestions: what you do with papers, and what it says about your search logic
+  // Activity notes: what you do with papers (and, put away for now, what could be suggested from it)
   // =====================================================================
   // Every paper opened, read, saved (with its stars), swiped out of scope or removed is noted on this device (S.track),
-  // kept in the backup and in the copy on your account. From those notes this screen suggests: authors, journals and
-  // keywords that bring little, keywords to add, authors to read, papers kept but not read yet. It only suggests:
-  // nothing in the library or the search logic changes without a tap and, where something changes, a question first.
-  // No list is ordered by it.
+  // kept in this device's backup file and, encrypted, on your account (keepNotes). For now they are only kept: the
+  // owner decides later what to do with them. Nothing in the app shows them, hints at them, changes or orders anything
+  // from them. The screen below (what brings little, keywords to add, authors to read ...) is put away: no menu, no
+  // button and no screen leads to it (TESS.views.openSuggestions is there for the tests only). Were it brought back,
+  // it only suggests: nothing changes without a tap and, where something changes, a question first.
 
   var trackedAt = {};
   /** Notes something done with a paper (never while the tour's examples or another member's library are shown). */
@@ -4881,7 +4882,7 @@
   }
 
   // suggestions about the search logic wait for this many papers kept or put away; a rule is judged from FEW papers on
-  var SUG = { min: 30, few: 6, little: 0.2, well: 0.6, quiet: 90 * 86400000, late: 14 * 86400000 };
+  var SUG = { min: 200, few: 6, little: 0.2, well: 0.6, quiet: 90 * 86400000, late: 14 * 86400000 };
   var SUG_STOP = {};
   ('a an and are as at be between by can do does for from has have how in into is it its of on or our than that the their these this those to ' +
     'using use via vs was we were what when which while who why with without study studies analysis new novel based role roles effect effects ' +
@@ -5053,7 +5054,7 @@
         h('p.summary-big', plural(I.sum.papers, 'paper') + ' noted'),
         h('p.summary-sub', I.sum.papers ? I.sum.kept + ' kept, ' + I.sum.out + ' put away, ' + I.sum.pdfs + ' with the PDF read' + (I.sum.since ? ', since ' + day(I.sum.since) : '') + '.'
           : 'Nothing yet.')));
-      body.appendChild(h('p.sheet-note.sug-lead', (on ? 'From the papers you open, read, save, star and swipe away.' : 'Noting what you do with papers is off (Export and settings).') +
+      body.appendChild(h('p.sheet-note.sug-lead', (on ? 'From the papers you open, read, save, star and swipe away.' : 'Activity notes are off (Export and settings).') +
         ' These are only suggestions: nothing changes unless you tap one and confirm.'));
       if (!I.enough) body.appendChild(h('p.sheet-note.sug-wait', 'Suggestions about your search logic come after about ' + SUG.min + ' papers kept or put away. So far: ' + I.decided + '.'));
       section('Bring little', 'Most of what these brought, you put away.', I.little.map(function (x) { return ruleRow(x, keptOf(x)); }));
@@ -11259,10 +11260,18 @@
     if (!ownerOk()) return;   // another account's library is coming in its place: nothing is kept or sent meanwhile
     force = force || !!keep.wantForce;
     keep.wantForce = false;
-    var changed = S.lastChange(), now = Date.now(), some = null, text = null, sum = null;
+    var changed = S.lastChange(), now = Date.now(), some = null, text = null, sum = null, bare = null, bareSum = null;
     function hasSome() { if (some === null) some = S.stats().count + S.follows().length > 0; return some; }
-    // the whole library as text: made once per call, however many copies are written
-    function full() { if (text === null) { text = S.fullBackup(); sum = hashOf(text.replace(/"exported":\d+,/, '')); } return text; }
+    // the whole library as text: made once per call, however many copies are written. bare: the same without the
+    // activity notes, for the copy on your account (the notes are kept there apart, encrypted: keepNotes)
+    function full() {
+      if (text === null) {
+        text = S.fullBackup(); sum = hashOf(text.replace(/"exported":\d+,/, ''));
+        bare = S.backupWithoutNotes(text); bareSum = bare === text ? sum : hashOf(bare.replace(/"exported":\d+,/, ''));
+      }
+      return text;
+    }
+    if (accountReady() && pull.done && !flush) keepNotes(now);
     if (!changed && !force) return;
     if (hasDataFolder() && (force || ready('local', changed, now, flush)) && hasSome()) {
       keep.local = Math.max(changed, 1);
@@ -11275,16 +11284,16 @@
     if (accountReady() && pull.done && !keep.busy && (force || ready('server', changed, now, flush)) && now - keep.serverTry >= serverWait(force) && hasSome()) {
       var upTo = Math.max(changed, 1);
       full();
-      if (!force && sum === keep.serverSum) { keep.server = Math.max(keep.server, upTo); keep.serverDirty = 0; }
+      if (!force && bareSum === keep.serverSum) { keep.server = Math.max(keep.server, upTo); keep.serverDirty = 0; }
       else sendCopy(upTo, now);
     }
     if (accountReady() && (force || now - keep.keysAt >= 30000)) { keep.keysAt = now; keysOnStart(); keepKeys(); }
 
     function sendCopy(upTo, now) {
-      var sending = sum;
+      var sending = bareSum;
       keep.busy = true;
       keep.serverTry = now;
-      pack(text, guard(function (b) {
+      pack(bare, guard(function (b) {
         var args = { data: b.data, encoding: b.encoding, papers: S.stats().count };
         if (!keep.noBase) args.base = S.getMeta('account_backup_server_at', '') || null;
         TESS.cloud.rpc('save_backup', args, guard(function (err, saved) {
@@ -11306,6 +11315,46 @@
         }));
       }));
     }
+  }
+
+  // ---- the activity notes (what you do with papers: S.track), kept on your account apart from the library copy,
+  // encrypted there with the server's key. Once a day at most, and small: the account's notes are fetched and joined
+  // with this device's (so two devices add up), then the latest of them that fit are sent. Cleared here: deleted there
+  // at once. Nothing reads them yet: they are only kept.
+  var NOTES_TEXT = 900000;    // about this much text of notes is sent (the older rows stay on the device)
+  var NOTES_SENT = 600000;    // and never more than this once packed (the server's limit)
+  var notes = { busy: false, tried: 0, clearTried: 0, text: NOTES_TEXT };
+  function keepNotes(now) {
+    if (notes.busy) return;
+    var due = S.usageDue(now);
+    if (!due) return;
+    // a try that failed: again after an hour (cleared notes, which are to go from the account soon: after a minute)
+    if (due === 'clear' ? now - notes.clearTried < 60000 : now - notes.tried < 3600000) return;
+    notes.busy = true;
+    function done(ok, cleared) { notes.busy = false; if (ok) { S.usageSynced(Date.now(), cleared); if (cleared) notes.clearTried = 0; else notes.tried = 0; } }
+    if (due === 'clear') {
+      notes.clearTried = now;
+      TESS.cloud.fn('save_notes', { clear: true }, guard(function (err) { done(!err, true); }));
+      return;
+    }
+    notes.tried = now;
+    TESS.cloud.fn('get_notes', null, guard(function (err, r) {
+      if (err) { done(false); return; }
+      function send() {
+        var mine = S.usageBackup(notes.text);
+        if (!mine) { done(true); return; }
+        pack(JSON.stringify(mine), guard(function (b) {
+          // too large even so: half as much the next time
+          if (b.data.length > NOTES_SENT) { notes.text = Math.max(50000, Math.floor(notes.text / 2)); done(false); return; }
+          TESS.cloud.fn('save_notes', { data: b.data, encoding: b.encoding, papers: mine.rows.length }, guard(function (e2) { done(!e2); }));
+        }));
+      }
+      if (!r || !r.data) { send(); return; }
+      unpack({ data: r.data, encoding: r.encoding }, guard(function (textIn) {
+        try { if (textIn) S.mergeUsage(JSON.parse(textIn)); } catch (e) { /* unreadable: this device's are sent */ }
+        send();
+      }));
+    }));
   }
 
   // ---- the API keys, kept on your account encrypted (the server encrypts them; only you get them back)
@@ -11607,7 +11656,7 @@
   }
 
   root.__openDetailForTest = function (id) { openDetail(id); };
-  TESS.views = { init: init, back: back, handleEvents: handleEvents, applyTheme: applyTheme, reportError: reportError, keepNow: function (f, flush) { keepNow(!!f, !!flush); }, editJournalGroups: editJournalGroups,
+  TESS.views = { openSuggestions: openSuggestions, init: init, back: back, handleEvents: handleEvents, applyTheme: applyTheme, reportError: reportError, keepNow: function (f, flush) { keepNow(!!f, !!flush); }, editJournalGroups: editJournalGroups,
     // Simple or Advanced: which it is, switching it, and the first start's question
     mode: function () { return simple() ? 'simple' : 'advanced'; }, setMode: function (m) { setMode(m, true); }, askMode: askMode };
 })(window);

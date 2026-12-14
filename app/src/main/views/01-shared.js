@@ -389,7 +389,6 @@
       items.push({ icon: 'person', label: 'Libraries', hint: 'Yours and those shared with you', action: guard(function () { openLibraries(); }) }, sep);
       if (!visiting) items.push(
         { icon: 'sparkle', label: 'AI services', hint: T.configured() ? T.picked().map(function (p) { return p.name; }).join(', ') : 'Not set up', action: guard(openTagSetup) },
-        { icon: 'wand', label: 'Suggestions', hint: 'From what you save, star, read and swipe away', action: guard(openSuggestions) },
         { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
     }
     if (P && P.menuItems) items = items.concat(P.menuItems(), [sep]);

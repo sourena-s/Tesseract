@@ -16,7 +16,7 @@ const MAX_REQUESTS_PER_DAY = 3;
 const MAX_REQUESTS_PER_ENDORSER_PER_DAY = 10;
 export const INVITE_DAYS = 30;
 // the Terms of Use and Privacy Notice in force (docs/terms.html): a member accepts this version before joining
-export const TERMS_VERSION = '2026-12-09';
+export const TERMS_VERSION = '2026-12-14';
 export const MAX_INVITES = 7;   // per corresponding author, in all
 
 export const CORS = {
@@ -168,6 +168,8 @@ export async function app(req, deps) {
       case 'open_library': return await openLibrary(rest, user, input);
       case 'save_keys': return await saveKeys(rest, user, input, deps);
       case 'get_keys': return await getKeys(rest, user, deps);
+      case 'save_notes': return await saveNotes(rest, user, input, deps);
+      case 'get_notes': return await getNotes(rest, user, deps);
       case 'delete_account': return await deleteAccount(user, deps);
       case 'emails': return await emails(rest, user);
       case 'send_email_code': return await sendEmailCode(rest, user, input, deps);
@@ -755,7 +757,11 @@ async function acceptedTerms(rest, user) {
 
 /** Records that the signed-in person accepted the Terms version in force: who, which version, when, from what. */
 async function acceptTerms(rest, user, input, deps, req) {
-  if (String(input.version || '') !== TERMS_VERSION) return fail('terms_version', 'These terms have changed; read them again and accept', 409);
+  // (an app from before the change knows only the older version: it has to be updated to show and accept this one)
+  if (String(input.version || '') !== TERMS_VERSION) {
+    return fail('terms_version', String(input.version || '') < TERMS_VERSION ? 'The terms have changed: update Tesseract to read and accept them'
+      : 'These terms have changed; read them again and accept', 409);
+  }
   await rest('terms_acceptances?on_conflict=user_id,version', {
     method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal',
     body: { user_id: user.id, email: user.email, version: TERMS_VERSION, accepted_at: nowOf(deps).toISOString(),
@@ -841,6 +847,56 @@ async function getKeys(rest, user, deps) {
     return json({ keys: JSON.parse(new TextDecoder().decode(plain)) });
   } catch (e) {
     return fail('keys', 'The kept keys could not be read', 500);
+  }
+}
+
+// ------------------------------------------------------------------ activity notes kept for their owner, encrypted
+
+function b64Long(bytes) {
+  const a = new Uint8Array(bytes);
+  let s = '';
+  for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+const NOTES_MAX = 600000;   // characters of the packed notes an app may send
+
+/**
+ * Stores the activity notes the app sends (what its owner did with papers; packed by the app: { data, encoding }),
+ * encrypted with the server's key, the user's id bound in. { clear: true } deletes them. The server never reads inside.
+ */
+async function saveNotes(rest, user, input, deps) {
+  if (input && input.clear) {
+    await rest('kept_notes?id=eq.' + user.id, { method: 'DELETE', prefer: 'return=minimal' });
+    return json({ cleared: true });
+  }
+  const key = await keysCipher(deps.env);
+  if (!key) return fail('setup', 'Keeping notes is not set up on the server (KEYS_SECRET)', 503);
+  const data = input && typeof input.data === 'string' ? input.data : '';
+  const encoding = input && input.encoding === 'gzip+base64' ? 'gzip+base64' : 'json';
+  if (!data) return fail('notes', 'Send the notes');
+  if (data.length > NOTES_MAX) return fail('notes_size', 'The notes are too large for the server', 413);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(user.id) }, key,
+    new TextEncoder().encode(JSON.stringify({ data, encoding })));
+  const papers = Math.max(0, Math.min(100000, Math.floor(Number(input.papers) || 0)));
+  await rest('kept_notes?on_conflict=id', {
+    method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal',
+    body: { id: user.id, iv: b64(iv), data: b64Long(sealed), papers, updated: nowOf(deps).toISOString() },
+  });
+  return json({ saved: true, papers });
+}
+
+async function getNotes(rest, user, deps) {
+  const row = (await rest('kept_notes?select=iv,data,papers,updated&id=eq.' + user.id))[0];
+  if (!row) return json({ data: null });
+  const key = await keysCipher(deps.env);
+  if (!key) return fail('setup', 'Keeping notes is not set up on the server (KEYS_SECRET)', 503);
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(row.iv), additionalData: new TextEncoder().encode(user.id) }, key, unb64(row.data));
+    const o = JSON.parse(new TextDecoder().decode(plain));
+    return json({ data: o.data, encoding: o.encoding, papers: row.papers, at: row.updated });
+  } catch (e) {
+    return fail('notes', 'The kept notes could not be read', 500);
   }
 }
 

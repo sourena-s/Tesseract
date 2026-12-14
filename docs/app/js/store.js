@@ -1509,28 +1509,44 @@
     'account_backup_at', 'account_backup_server_at', 'reading_net_state', 'public_network'];
   /** Empties the library: papers, what you read, its Public library and its settings (the device's own stay). */
   function wipeLibrary() {
-    var keys = BACKUP_META.concat(FOLLOW_META, LIBRARY_STATE);
+    var keys = BACKUP_META.concat(FOLLOW_META, LIBRARY_STATE, ['usage_dirty', 'usage_sync_at', 'usage_pulled', 'usage_wipe']);
     batch([{ sql: 'DELETE FROM refs', args: [] }, { sql: 'DELETE FROM feed', args: [] }, { sql: 'DELETE FROM follows', args: [] }, { sql: 'DELETE FROM usage', args: [] },
       { sql: 'DELETE FROM meta WHERE k IN (' + keys.map(function () { return '?'; }).join(', ') + ')', args: keys }]);
     metaMemo = null;
     changedAt = Date.now(); changeSeq++; settingsSeq++;
   }
 
-  // ---------------------------------------------------------------- what you do with papers (for the suggestions)
+  // ---------------------------------------------------------------- what you do with papers (the activity notes)
   // One row a paper (by DOI, PubMed ID or title): how often it was opened, its PDF read, its link followed, its record
   // edited; when it was saved (and its stars), swiped out of scope, removed; and what brought it to the Public library
-  // (the authors, journals and searches you read, and the keywords of theirs it matched). Kept on this device, in the
-  // backup and in the copy on your account. It only feeds the suggestions: nothing is ever changed from it by itself.
+  // (the authors, journals and searches you read, and the keywords of theirs it matched). Kept on this device and in
+  // its own backup file, and on your account apart from the library copy: encrypted there with the server's key, sent
+  // at most once a day (see the keeping part). They are only kept for now: nothing is shown, changed or ordered from them.
   var USAGE_MAX = 4000, USAGE_COLS = ['key', 'title', 'journal', 'authors', 'via', 'opens', 'pdfs', 'links', 'edits', 'saved', 'stars', 'low', 'removed', 'first', 'last'];
-  var usageBumped = 0, usageCount = 0;
+  var usageCount = 0, USAGE_EVERY = 86400000;
   function usageOn() { return getMeta('usage_off', '') !== '1'; }
   function setUsageOn(on) { setMeta('usage_off', on ? '' : '1'); }
   function usageTouched() {
-    // kept with the library's copies, but a paper opened is no reason to send the whole library at once: a copy is due
-    // at most every 15 minutes for these (a paper saved or starred changes the library, and is kept as ever)
-    var now = Date.now();
-    if (now - usageBumped >= 900000) { usageBumped = now; changedAt = now; }
+    // a note is no change to the library (no copy of it is made for one): the notes are marked as changed, and go to
+    // your account by themselves, once a day (usageDue)
+    if (getMeta('usage_dirty', '') !== '1') setMeta('usage_dirty', '1');
     if (++usageCount % 200 === 0) exec('DELETE FROM usage WHERE key IN (SELECT key FROM usage ORDER BY last DESC LIMIT -1 OFFSET ' + USAGE_MAX + ')');
+  }
+  /**
+   * Whether the notes should go to the account now: 'clear' when they were cleared here (the account's are deleted at
+   * once), 'sync' when they changed, or were never fetched on this device, and a day has passed since the last time.
+   */
+  function usageDue(now) {
+    if (getMeta('usage_wipe', '') === '1') return 'clear';
+    if ((now || Date.now()) - (Number(getMeta('usage_sync_at', '0')) || 0) < USAGE_EVERY) return '';
+    return getMeta('usage_dirty', '') === '1' || getMeta('usage_pulled', '') !== '1' ? 'sync' : '';
+  }
+  /** The notes are on the account as they are here (cleared: the account's were deleted). */
+  function usageSynced(now, cleared) {
+    if (cleared) { setMeta('usage_wipe', ''); return; }
+    setMeta('usage_sync_at', String(now || Date.now()));
+    setMeta('usage_dirty', '');
+    setMeta('usage_pulled', '1');
   }
   function viaOf(text) {
     var o = null;
@@ -1582,12 +1598,34 @@
   /** Every paper something was done with, the latest first. */
   function usageRows() { return query('SELECT * FROM usage ORDER BY last DESC, key').map(usageRow); }
   function usageKey(ref) { return goneKey(ref); }
-  function clearUsage() { exec('DELETE FROM usage'); changedAt = Date.now(); }
-  /** For the backup: the rows as arrays, in USAGE_COLS' order (nothing when there are none). */
-  function usageBackup() {
+  /** Cleared here, and (usageDue: 'clear') on the account at the next chance. */
+  function clearUsage() {
+    exec('DELETE FROM usage');
+    setMeta('usage_wipe', '1'); setMeta('usage_dirty', '');
+    changedAt = Date.now();   // (this device's backup file carries them: written again without)
+  }
+  /**
+   * For a backup: the rows as arrays, in USAGE_COLS' order, the latest first (null when there are none). maxChars: no
+   * more rows than fit in about that much text (the account's copy is kept small; the older rows stay on the device).
+   */
+  function usageBackup(maxChars) {
     var rows = query('SELECT * FROM usage ORDER BY last DESC, key LIMIT ' + USAGE_MAX);
     if (!rows.length) return null;
-    return { v: 1, cols: USAGE_COLS, rows: rows.map(function (r) { return USAGE_COLS.map(function (c) { return c === 'key' || c === 'title' || c === 'journal' || c === 'authors' || c === 'via' ? String(r[c] || '') : Number(r[c]) || 0; }); }) };
+    var out = [], size = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var a = USAGE_COLS.map(function (c) { return c === 'key' || c === 'title' || c === 'journal' || c === 'authors' || c === 'via' ? String(r[c] || '') : Number(r[c]) || 0; });
+      if (maxChars) { size += JSON.stringify(a).length + 1; if (size > maxChars && out.length) break; }
+      out.push(a);
+    }
+    return { v: 1, cols: USAGE_COLS, rows: out };
+  }
+  // In a backup's text the notes come last, so that the text without them (the copy on the account, which keeps the
+  // notes apart, encrypted) is the same text cut short: no second pass over the library.
+  var NOTES_AT = ',"usage":{"v":';
+  function backupWithoutNotes(text) {
+    var i = String(text).lastIndexOf(NOTES_AT);
+    return i < 0 || text.charAt(text.length - 1) !== '}' ? text : text.slice(0, i) + '}';
   }
   /**
    * A backup's rows brought in (another device's, or this one's restored): a paper known here keeps the larger of each
@@ -1668,10 +1706,9 @@
     BACKUP_META.forEach(function (k) { var v = getMeta(k, null); if (v !== null && v !== '') meta[k] = v; });
     var REFS = '"\\u0000refs\\u0000"';   // the placeholder as JSON.stringify writes it
     var usage = usageBackup();
-    return JSON.stringify({
+    var main = JSON.stringify({
       app: 'tesseract', format: 2, exported: Date.now(),
       refs: '\u0000refs\u0000',
-      usage: usage || undefined,
       follows: follows().map(function (f) {
         var o = { kind: f.kind, label: f.label, oa: f.oa, keywords: f.keywords };
         if (readsAll(f.id)) o.readAll = true;
@@ -1683,6 +1720,8 @@
       }),
       meta: meta
     }).replace(REFS, function () { return backupRefsJson(); });
+    // the activity notes, last (see backupWithoutNotes)
+    return usage ? main.slice(0, -1) + ',"usage":' + JSON.stringify(usage) + '}' : main;
   }
 
   /** Brings a full backup in: papers added or merged, what you read added, settings filled where empty here. */
@@ -1814,7 +1853,8 @@
     checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, dropOldMeta: dropOldMeta, isPreprint: isPre, backupStats: function () { return backupStats; },
     getMeta: getMeta, setMeta: setMeta, wordsSnapshot: wordsSnapshot, restoreWords: restoreWords, buildBackup: buildBackup, restoreBackup: restoreBackup,
     unreferencedFiles: unreferencedFiles, SORT_LABELS: SORT_LABELS,
-    track: track, usageRows: usageRows, usageOn: usageOn, setUsageOn: setUsageOn, clearUsage: clearUsage, usageKey: usageKey, mergeUsage: mergeUsage
+    track: track, usageRows: usageRows, usageOn: usageOn, setUsageOn: setUsageOn, clearUsage: clearUsage, usageKey: usageKey, mergeUsage: mergeUsage,
+    usageBackup: usageBackup, usageDue: usageDue, usageSynced: usageSynced, backupWithoutNotes: backupWithoutNotes
   };
   }
 

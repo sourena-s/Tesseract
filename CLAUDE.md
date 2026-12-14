@@ -7,8 +7,9 @@ server to-do list. Owner: Sourena Soheili-Nezhad (GitHub `sourena-s`).
 ## Deploying the server
 
 Deployed by hand on 14 December 2026 (every migration through `20261213100000`, functions `tesseract`, `nightowl` and `endorse`).
-Waiting to be deployed: the three functions again, for invites at any institutional domain on a member's papers
-(`my_papers`, `invite_coauthors`; the README's *Invites at your other institutions*). No new migration.
+Waiting to be deployed: migration `20261214100000_kept_notes.sql`, then the three functions again: invites at any
+institutional domain on a member's papers (`my_papers`, `invite_coauthors`), the activity notes (`save_notes`,
+`get_notes`) and `TERMS_VERSION` `2026-12-14` (every member is asked to accept once); see the README's *To do on the server*.
 *Deploy the network* (`.github/workflows/network.yml`) still skips every step and shows success: the repository lacks
 `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` (secrets) and `SUPABASE_PROJECT_REF` (variable). Until the owner adds
 them, deploy by hand (this computer is signed in and linked to the project):
@@ -21,7 +22,7 @@ them, deploy by hand (this computer is signed in and linked to the project):
 3. `supabase functions deploy tesseract --remote`, `supabase functions deploy nightowl --remote` (the same function,
    for older apps) and `supabase functions deploy endorse --no-verify-jwt --remote`. The CLI asks the owner before
    deploying to production.
-4. Do not change the secret `KEYS_SECRET`: kept AI keys would stop opening.
+4. Do not change the secret `KEYS_SECRET`: kept AI keys and activity notes would stop opening.
 5. Tick the items in the README's *To do on the server*.
 
 ## Working rules (the owner's standing instructions)
@@ -57,10 +58,12 @@ them, deploy by hand (this computer is signed in and linked to the project):
   the parts, never `views.js` itself (the tests check it).
 - After changing app files, run `python3 tools/build_web.py` to rebuild `docs/app` (the tests check it).
 - Font sizes: only the scale in `app.css` (`var(--fs-xs)` 12px ... `var(--fs-xxl)` 24px; `--fs-input` 16px for fields).
-- Suggestions (`app/src/main/views/06-suggestions.js`; the store's `track`, `usageRows`, the `usage` table): what is done with
-  papers is noted through `track(kind, ref, extra)` and only ever suggested from. Nothing may be changed or ordered from
-  it without the owner tapping and confirming. The notes travel in `fullBackup` (`usage`), so in the account copy; the
-  server's `sharedLibrary` leaves them out.
+- Activity notes (`app/src/main/views/06-suggestions.js`; the store's `track`, `usageRows`, the `usage` table): what is done
+  with papers is noted through `track(kind, ref, extra)` and, by the owner's decision, only kept: show nothing of it, hint
+  at nothing, and change or order nothing from it. The Suggestions screen in that part is put away (no menu; the tests
+  open it through `TESS.views.openSuggestions`; threshold 200 papers). The notes are in the device's backup file (last in
+  `fullBackup`'s text) but not in the account's library copy (`backupWithoutNotes`); `keepNotes` (the keeping part) sends
+  them apart, once a day, to `save_notes`, where the server encrypts them with `KEYS_SECRET` (`kept_notes`).
 - `supabase/migrations`: one new migration per server change; a changed SQL function is redefined in full there.
 - `supabase/functions/tesseract` (and its alias `nightowl`), `_shared/core.mjs`: the server function.
 - `web-tests/mock-bridge.js`: stands in for the Java layer and the server in browser tests. Keep it in step with

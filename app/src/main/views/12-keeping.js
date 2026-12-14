@@ -157,10 +157,18 @@
     if (!ownerOk()) return;   // another account's library is coming in its place: nothing is kept or sent meanwhile
     force = force || !!keep.wantForce;
     keep.wantForce = false;
-    var changed = S.lastChange(), now = Date.now(), some = null, text = null, sum = null;
+    var changed = S.lastChange(), now = Date.now(), some = null, text = null, sum = null, bare = null, bareSum = null;
     function hasSome() { if (some === null) some = S.stats().count + S.follows().length > 0; return some; }
-    // the whole library as text: made once per call, however many copies are written
-    function full() { if (text === null) { text = S.fullBackup(); sum = hashOf(text.replace(/"exported":\d+,/, '')); } return text; }
+    // the whole library as text: made once per call, however many copies are written. bare: the same without the
+    // activity notes, for the copy on your account (the notes are kept there apart, encrypted: keepNotes)
+    function full() {
+      if (text === null) {
+        text = S.fullBackup(); sum = hashOf(text.replace(/"exported":\d+,/, ''));
+        bare = S.backupWithoutNotes(text); bareSum = bare === text ? sum : hashOf(bare.replace(/"exported":\d+,/, ''));
+      }
+      return text;
+    }
+    if (accountReady() && pull.done && !flush) keepNotes(now);
     if (!changed && !force) return;
     if (hasDataFolder() && (force || ready('local', changed, now, flush)) && hasSome()) {
       keep.local = Math.max(changed, 1);
@@ -173,16 +181,16 @@
     if (accountReady() && pull.done && !keep.busy && (force || ready('server', changed, now, flush)) && now - keep.serverTry >= serverWait(force) && hasSome()) {
       var upTo = Math.max(changed, 1);
       full();
-      if (!force && sum === keep.serverSum) { keep.server = Math.max(keep.server, upTo); keep.serverDirty = 0; }
+      if (!force && bareSum === keep.serverSum) { keep.server = Math.max(keep.server, upTo); keep.serverDirty = 0; }
       else sendCopy(upTo, now);
     }
     if (accountReady() && (force || now - keep.keysAt >= 30000)) { keep.keysAt = now; keysOnStart(); keepKeys(); }
 
     function sendCopy(upTo, now) {
-      var sending = sum;
+      var sending = bareSum;
       keep.busy = true;
       keep.serverTry = now;
-      pack(text, guard(function (b) {
+      pack(bare, guard(function (b) {
         var args = { data: b.data, encoding: b.encoding, papers: S.stats().count };
         if (!keep.noBase) args.base = S.getMeta('account_backup_server_at', '') || null;
         TESS.cloud.rpc('save_backup', args, guard(function (err, saved) {
@@ -204,6 +212,46 @@
         }));
       }));
     }
+  }
+
+  // ---- the activity notes (what you do with papers: S.track), kept on your account apart from the library copy,
+  // encrypted there with the server's key. Once a day at most, and small: the account's notes are fetched and joined
+  // with this device's (so two devices add up), then the latest of them that fit are sent. Cleared here: deleted there
+  // at once. Nothing reads them yet: they are only kept.
+  var NOTES_TEXT = 900000;    // about this much text of notes is sent (the older rows stay on the device)
+  var NOTES_SENT = 600000;    // and never more than this once packed (the server's limit)
+  var notes = { busy: false, tried: 0, clearTried: 0, text: NOTES_TEXT };
+  function keepNotes(now) {
+    if (notes.busy) return;
+    var due = S.usageDue(now);
+    if (!due) return;
+    // a try that failed: again after an hour (cleared notes, which are to go from the account soon: after a minute)
+    if (due === 'clear' ? now - notes.clearTried < 60000 : now - notes.tried < 3600000) return;
+    notes.busy = true;
+    function done(ok, cleared) { notes.busy = false; if (ok) { S.usageSynced(Date.now(), cleared); if (cleared) notes.clearTried = 0; else notes.tried = 0; } }
+    if (due === 'clear') {
+      notes.clearTried = now;
+      TESS.cloud.fn('save_notes', { clear: true }, guard(function (err) { done(!err, true); }));
+      return;
+    }
+    notes.tried = now;
+    TESS.cloud.fn('get_notes', null, guard(function (err, r) {
+      if (err) { done(false); return; }
+      function send() {
+        var mine = S.usageBackup(notes.text);
+        if (!mine) { done(true); return; }
+        pack(JSON.stringify(mine), guard(function (b) {
+          // too large even so: half as much the next time
+          if (b.data.length > NOTES_SENT) { notes.text = Math.max(50000, Math.floor(notes.text / 2)); done(false); return; }
+          TESS.cloud.fn('save_notes', { data: b.data, encoding: b.encoding, papers: mine.rows.length }, guard(function (e2) { done(!e2); }));
+        }));
+      }
+      if (!r || !r.data) { send(); return; }
+      unpack({ data: r.data, encoding: r.encoding }, guard(function (textIn) {
+        try { if (textIn) S.mergeUsage(JSON.parse(textIn)); } catch (e) { /* unreadable: this device's are sent */ }
+        send();
+      }));
+    }));
   }
 
   // ---- the API keys, kept on your account encrypted (the server encrypts them; only you get them back)
