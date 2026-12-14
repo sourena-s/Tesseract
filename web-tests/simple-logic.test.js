@@ -50,10 +50,10 @@ async function twoLogics() {
   // the Simple subtab: its authors and journals, the keywords, the switch, the x
   await page.fill(vis + '.search-input', ''); await wait(300);
   await page.click(vis + '.search-tabs [data-sub=simple]'); await wait(500);
-  ok(await names(page) === 'Tau Strix|Tau Journal' && !(await frozen(page)), 'Simple: its author and journal (not Advanced’s), not frozen');
+  ok(await names(page) === 'Tau Strix|Tau Journal' && !(await frozen(page)), 'Simple: its author and journal (not Advanced\u2019s), not frozen');
   await page.fill(vis + '.simple-kw-input', 'Hippocampus, Owls'); await page.keyboard.press('Enter'); await wait(400);
   ok(await page.evaluate(() => { const S = TESS.store, j = S.follows().find((x) => x.label === 'Tau Journal');
-    return S.simpleKeywords().join('/') === 'Hippocampus/Owls' && j.keywords.join('/') === 'Hippocampus/Owls' && S.journalGroups().groups.length === 0; }), 'keywords: the Simple journals’ own (each an OR), not Advanced’s');
+    return S.simpleKeywords().join('/') === 'Hippocampus/Owls' && j.keywords.join('/') === 'Hippocampus/Owls' && S.journalGroups().groups.length === 0; }), 'keywords: the Simple journals\u2019 own (each an OR), not Advanced\u2019s');
   await page.locator(vis + '.simple-kw', { hasText: 'Owls' }).locator('.simple-kw-x').click(); await wait(400);
   ok(await page.evaluate(() => TESS.store.follows().find((x) => x.label === 'Tau Journal').keywords.join('/')) === 'Hippocampus', 'x: removed from the journals too');
   await page.locator(vis + '.simple-row', { hasText: 'Tau Strix' }).locator('.logic-switch').click(); await wait(400);
@@ -64,7 +64,7 @@ async function twoLogics() {
   ok(await page.evaluate(() => { const f = TESS.store.follows().find((x) => x.label === 'Tau Strix'); return f && f.senior && TESS.store.isSimple(f.id) && TESS.store.readsAll(f.id); }), 'Undo: back, as it was');
   // the Advanced subtabs: Advanced's logic only, frozen
   await page.click(vis + '.search-tabs [data-sub=authors]'); await wait(500);
-  ok(/Athene Noctua/.test(await names(page)) && !/Tau Strix/.test(await names(page)), 'Authors (Advanced): Advanced’s authors only');
+  ok(/Athene Noctua/.test(await names(page)) && !/Tau Strix/.test(await names(page)), 'Authors (Advanced): Advanced\u2019s authors only');
   ok(await frozen(page) && /The Advanced logic: it still brings papers. Frozen here/.test(await page.textContent(vis + '.frozen-note')), 'frozen, with a note');
   await page.click(vis + '.search-tabs [data-sub=journals]'); await wait(500);
   ok(await names(page) === 'Brain' && await frozen(page), 'Journals (Advanced): frozen');
@@ -77,7 +77,7 @@ async function twoLogics() {
   await page.click(vis + '.search-tabs [data-sub=simple]'); await wait(500);
   ok(await frozen(page) && /The Simple logic: it still brings papers. Frozen here/.test(await page.textContent(vis + '.frozen-note')) && await names(page) === 'Tau Strix|Tau Journal', 'Simple, in Advanced: frozen');
   await page.click(vis + '.search-tabs [data-sub=authors]'); await wait(500);
-  ok(!(await frozen(page)) && !/Tau Strix/.test(await names(page)), 'Authors: Advanced’s, not frozen');
+  ok(!(await frozen(page)) && !/Tau Strix/.test(await names(page)), 'Authors: Advanced\u2019s, not frozen');
   await page.fill(vis + '.search-input', 'tau'); await page.waitForSelector(vis + '.read-btn'); await wait(800);
   await page.locator(vis + '.read-btn').nth(1).click(); await wait(400);
   ok(!(await page.$('.sheet')) && /In your Simple logic/.test(await page.textContent('#toasts')), 'Read on an author of the Simple logic: said where to change it');
