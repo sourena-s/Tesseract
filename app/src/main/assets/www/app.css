@@ -2809,3 +2809,5 @@ html[data-theme="day"] .tree-tool-level.is-concepts { color: var(--text); }
 .kw-tree .label-chip.tree-add.is-off { opacity: .35; pointer-events: none; }
 .kw-tree .label-chip.tree-move-here.is-off { opacity: .4; border-color: var(--line); background: none; color: var(--text-3); }
 html[data-theme="day"] .kw-tree .tree-drop { box-sizing: border-box; width: min(320px, calc(100vw - 96px)); margin: 2px 0 8px 2px; white-space: normal; }
+/* a profile: scan the person's network (a deep scan from them) */
+.profile-scan { margin: 10px auto 2px; display: inline-flex; align-items: center; gap: 6px; }
