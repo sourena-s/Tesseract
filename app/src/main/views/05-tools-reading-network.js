@@ -612,6 +612,18 @@
       group('Lookups', [
         tool('search', 'OpenAlex key', S.getMeta('openalex_key', '') ? 'Ready' : 'Not set up: a few lookups a day', function () { openOpenAlexKey(render); }, true),
         tool('file', 'Free PDFs', mail ? 'Unpaywall, as ' + mail : 'Add your email to find more', function () { openUnpaywall(render); }, true)]);
+      // what you do with papers, noted for the suggestions (the three-stripe menu, Advanced): on or off, and cleared
+      var noted = OWN.usageRows().length, noting = OWN.usageOn();
+      group('Suggestions', [
+        tool('wand', noting ? 'Noting what you do is on' : 'Noting what you do is off', noting ? 'Papers opened, read, saved, starred, swiped away; tap to switch off' : 'Tap to switch on', function () {
+          OWN.setUsageOn(!noting);
+          render();
+          D.toast(noting ? 'Nothing more is noted' : 'Noting what you do with papers');
+        }),
+        noted ? tool('trash', 'Clear what was noted', plural(noted, 'paper') + '; on this ' + (WEB ? 'browser' : 'phone') + (accountReady() ? ' and, at the next save, your account' : ''), function () {
+          D.dialog({ title: 'Clear what was noted?', body: 'The notes on ' + plural(noted, 'paper') + ' (opened, read, saved, swiped away) are deleted. Your papers, keywords and search logic stay as they are.',
+            confirm: 'Clear', danger: true, onConfirm: guard(function () { OWN.clearUsage(); render(); D.toast('Cleared'); }) });
+        }) : null]);
       body.appendChild(h('h2.form-section', 'Appearance'));
       var themeSeg = h('div.segment.segment-inline.theme-seg', { role: 'group', 'aria-label': 'Theme' });
       [['night', 'Night'], ['day', 'Day'], ['system', 'As the ' + (WEB ? 'computer' : 'phone')]].forEach(function (t) {
