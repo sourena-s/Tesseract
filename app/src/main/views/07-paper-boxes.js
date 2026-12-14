@@ -103,16 +103,12 @@
         tags(l).forEach(function (t, i) { if (i) out.push(h('span.src-sep', i === l.length - 1 ? 'and' : ',')); out.push(t); });
         return out;
       }
-      // the authors you read, by name only ("A, B and C"); a journal alone: "Journal published this"; both: the authors,
-      // then the journal
-      var who;
-      if (role === 'published') {
-        var au = list.filter(function (s) { return s.role === 'published'; }), jo = list.filter(function (s) { return s.role === 'journal'; });
-        who = au.length && jo.length ? [joined(au), h('span.src-sep', 'in'), tags(jo)]
-          : au.length ? joined(au) : [tags(jo), h('span', 'published this')];
-      } else who = [tags(list), h('span', ROLE[role])];
+      // the authors and journals you read are not named here: they are in yellow in the paper's citation; only the
+      // Concepts and keywords that brought it in are (a search: its name too)
+      if (role === 'published' && !words.length) return;
+      var who = role === 'published' ? null : [tags(list), h('span', ROLE[role])];
       lines.push(h('span.pcard-src',
-        h('span.src-who', who),
+        who ? h('span.src-who', who) : null,
         words.length ? h('span.src-matched', words.map(function (w) { return w.charAt(0) === '@' ? conceptTag(w.slice(1), 'span.ltag', null, true) : h('span.ltag', { style: '--c:' + labelColour(w) }, w); })) : null));
     }
     var srcs = x.sources || [];
@@ -126,12 +122,50 @@
     return lines;
   }
 
+  /**
+   * The authors of a paper that you read (the sources that brought it in), by their place in its list of authors:
+   * an author's name as read ("Tyto Alba") against the paper's ("Alba, Tyto" or "Alba, T"): family name and first
+   * initial.
+   */
+  function readAuthors(x) {
+    var r = x.ref, out = [];
+    var names = (x.sources || []).filter(function (s) { return s.role === 'published'; }).map(function (s) { return U.fold(s.name || ''); });
+    if (!names.length) return out;
+    (r.authors || []).forEach(function (a, i) {
+      var parts = String(a).split(','), fam = U.fold(parts[0] || '').trim(), given = U.fold(parts[1] || '').trim();
+      if (!fam) return;
+      var hit = names.some(function (n) {
+        var w = n.split(/\s+/).filter(Boolean);
+        return w.indexOf(fam) >= 0 && (!given || n.charAt(0) === given.charAt(0));
+      });
+      if (hit) out.push(i);
+    });
+    return out;
+  }
+  /**
+   * The citation line: Keller et al. (2025) Brain. An author you read is in yellow: the first author's name, or after
+   * it (Keller, Alba et al.); a journal you read, in yellow too.
+   */
+  function citeNodes(x) {
+    var r = x.ref, au = r.authors || [];
+    function fam(i) { return String(au[i]).split(',')[0]; }
+    var hits = readAuthors(x), out = [];
+    if (au.length) {
+      out.push(hits.indexOf(0) >= 0 ? h('span.cite-hit', fam(0)) : fam(0));
+      hits.filter(function (i) { return i > 0; }).forEach(function (i) { out.push(', '); out.push(h('span.cite-hit', fam(i))); });
+      if (au.length > 1 + hits.filter(function (i) { return i > 0; }).length) out.push(' et al.');
+    }
+    if (r.year) out.push((out.length ? ' ' : '') + '(' + r.year + ')');
+    return out;
+  }
   /** A paper in the Public library as a box: like the Personal library's, tagged with who brought it in, and how long ago. */
   function paperBox(x, ctx) {
     var r = x.ref;
     var first = r.authors && r.authors.length ? String(r.authors[0]).split(',')[0] : '';
     var who = first ? first + (r.authors.length > 1 ? ' et al.' : '') : '';
     var meta = [who, r.year ? '(' + r.year + ')' : ''].filter(function (v) { return v; }).join(' ');
+    // a journal you read: its name in yellow
+    var journalRead = (x.sources || []).some(function (s) { return s.role === 'journal'; });
     var role = x.sources && x.sources[0] ? x.sources[0].role : '';
     var pubAt = r.published || (x.share && x.share.published) || (role === 'published' || role === 'journal' || role === 'search' ? x.at : '');
     var pubDays = pubAt ? (Date.now() - whenOf(pubAt)) / 86400000 : Infinity;
@@ -145,7 +179,7 @@
     var card = h('div.pcard', { role: 'listitem', tabindex: '0', 'aria-label': (r.title || 'Untitled') + (meta ? ', ' + meta : '') },
       h('div.pcard-head',
         h('span.pcard-title', r.title || 'Untitled'),
-        meta || r.journal || ago ? h('span.pcard-meta', meta, r.journal ? h('i', (meta ? ' ' : '') + r.journal) : null,
+        meta || r.journal || ago ? h('span.pcard-meta', citeNodes(x), r.journal ? h('i' + (journalRead ? '.cite-hit' : ''), (meta ? ' ' : '') + r.journal) : null,
           ago ? h('span.pcard-ago', ((meta || r.journal) ? ' ' : '') + '(' + ago + ')') : null) : null,
         h('span.pcard-tags', sourceLines(x, function (src) {
           var withNote = !noteShown && x.share && x.share.note && (src.role === 'shared' || src.role === 'sent');
