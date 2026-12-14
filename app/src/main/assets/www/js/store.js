@@ -1131,16 +1131,30 @@
   }
 
   /**
-   * The Simple version's search logic: an author read with all their papers (no keywords of its own), a journal with no
-   * keywords of its own that takes the keywords for all journals, and those keywords one by one (each a group of one
-   * plain keyword: any of them will do). The rest was made in the Advanced version: shown in Simple, not changed there.
+   * The Simple logic: its own authors and journals (meta simple_follows, ",12,15,"), changed only in the Simple version
+   * (frozen in Advanced, as Advanced's logic is in Simple). Both bring papers. An author: all their papers (read_all).
+   * A journal: its papers with any one of the Simple keywords (meta simple_keywords), kept as the journal's own keyword
+   * groups of one keyword each, without the keywords for all journals (so the phone's check needs nothing new).
    */
-  function plainGroup(g) { g = String(g || '').trim(); return !!g && !/[,|@]/.test(g) && !/^[-!~]/.test(g); }
-  function simpleShaped(f) {
-    if (!f) return false;
-    if (f.kind === 'author') return readsAll(f.id) && !(f.keywords || []).length;
-    if (f.kind === 'journal') return !(f.keywords || []).length && followOptions(f.id).global;
-    return false;
+  function isSimple(id) { return listedIn('simple_follows', id); }
+  function simpleKeywords() {
+    try { var l = JSON.parse(getMeta('simple_keywords', '[]')); return Array.isArray(l) ? l.filter(Boolean) : []; } catch (e) { return []; }
+  }
+  function setSimpleKeywords(list) {
+    var clean = cleanKeywords((list || []).map(function (w) { return String(w).replace(/[,|@]/g, ' ').replace(/^[-!~]+/, ''); }));
+    setMeta('simple_keywords', JSON.stringify(clean));
+    follows().forEach(function (f) { if (f.kind === 'journal' && isSimple(f.id)) setFollowKeywords(f.id, clean); });
+    return clean;
+  }
+  /** Adds an author or journal to the Simple logic: { id, existed } (existed: already read, in either logic). */
+  function addSimpleFollow(f) {
+    var id = findFollow(f.kind, f.label, f.oa);
+    if (id !== null) return { id: id, existed: true };
+    id = addFollow({ kind: f.kind, label: f.label, oa: f.oa, keywords: f.kind === 'journal' ? simpleKeywords() : [] });
+    setListed('simple_follows', id, true);
+    if (f.kind === 'author') setReadsAll(id, true);
+    else setListed('global_off', id, true, true);
+    return { id: id, existed: false };
   }
 
   /** Concepts: named sets of keywords ([{ name, words }]), used in the reading logic as @name. */
@@ -1189,6 +1203,7 @@
   }
 
   function removeFollow(id) {
+    if (isSimple(id)) setListed('simple_follows', id, false);
     batch([{ sql: 'DELETE FROM feed WHERE follow_id = ?', args: [Number(id)] }, { sql: 'DELETE FROM follows WHERE id = ?', args: [Number(id)] }]);
   }
 
@@ -1458,8 +1473,8 @@
 
   // settings that travel with the backup (not the device's own state: what was seen, the network session, models)
   // the switches on each author or journal you read: kept in the backup through follows, so a change to them is a change too
-  var FOLLOW_META = ['read_all', 'global_off', 'notify_off'];
-  var BACKUP_META = ['label_colours', 'spare_tags', 'sort', 'unpaywall_email', 'journal_groups', 'author_groups', 'gemini_auto', 'ai_base_custom', 'msgs_deleted', 'threads_cleared', 'concepts', 'deleted_keys', 'keyword_changes', 'library_picks', 'keyword_aliases'];
+  var FOLLOW_META = ['read_all', 'global_off', 'notify_off', 'simple_follows'];
+  var BACKUP_META = ['label_colours', 'spare_tags', 'sort', 'unpaywall_email', 'journal_groups', 'author_groups', 'gemini_auto', 'ai_base_custom', 'msgs_deleted', 'threads_cleared', 'concepts', 'deleted_keys', 'keyword_changes', 'library_picks', 'keyword_aliases', 'simple_keywords'];
 
   // the library's own state besides papers and what you read (a library of another account starts without them)
   var LIBRARY_STATE = ['public_shares', 'public_hidden', 'public_low', 'public_low_refs', 'feed_updates', 'shares_seen', 'people_seen', 'records', 'preprint_names',
@@ -1521,6 +1536,7 @@
         var op = followOptions(f.id);
         if (!op.global) o.globalOff = true;
         if (!op.notify) o.notifyOff = true;
+        if (isSimple(f.id)) o.simple = true;
         return o;
       }),
       meta: meta
@@ -1573,6 +1589,7 @@
         if (f.readAll && f.kind === 'author') setReadsAll(id, true);
         if (f.globalOff) setListed('global_off', id, true);
         if (f.notifyOff) setListed('notify_off', id, true);
+        if (f.simple) setListed('simple_follows', id, true);
       }
     });
     var meta = data.meta && typeof data.meta === 'object' ? data.meta : {};
@@ -1648,7 +1665,7 @@
     init: init, insert: insert, update: update, get: get, remove: remove, setStar: setStar, setPriority: setPriority, joinVersions: joinVersions, followOptions: followOptions, setFollowOption: setFollowOption, concepts: concepts, setConcepts: setConcepts, priorityOf: priorityOf, setPdf: setPdf,
     list: list, all: all, stats: stats, wipeLibrary: wipeLibrary, parseQuery: parseQuery, tagCounts: tagCounts, addTag: addTag, retag: retag, browse: browse, UNTAGGED: UNTAGGED,
     setNotices: setNotices, dueForCheck: dueForCheck, withPdfs: withPdfs,
-    shelf: shelf, follows: follows, plainGroup: plainGroup, simpleShaped: simpleShaped, findFollow: findFollow, addFollow: addFollow, removeFollow: removeFollow, setFollowKeywords: setFollowKeywords, forgetIndex: forgetIndex, generation: generation, fullBackup: fullBackup, profileExport: profileExport, restoreFull: restoreFull, lastChange: lastChange, journalGroups: journalGroups, setJournalGroups: setJournalGroups, authorGroups: authorGroups, setAuthorGroups: setAuthorGroups, readsAll: readsAll, setReadsAll: setReadsAll, setFollow: setFollow,
+    shelf: shelf, follows: follows, isSimple: isSimple, simpleKeywords: simpleKeywords, setSimpleKeywords: setSimpleKeywords, addSimpleFollow: addSimpleFollow, findFollow: findFollow, addFollow: addFollow, removeFollow: removeFollow, setFollowKeywords: setFollowKeywords, forgetIndex: forgetIndex, generation: generation, fullBackup: fullBackup, profileExport: profileExport, restoreFull: restoreFull, lastChange: lastChange, journalGroups: journalGroups, setJournalGroups: setJournalGroups, authorGroups: authorGroups, setAuthorGroups: setAuthorGroups, readsAll: readsAll, setReadsAll: setReadsAll, setFollow: setFollow,
     feedSig: feedSig, feedItems: feedItems, feedUnseen: feedUnseen, setFeedState: setFeedState,
     checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, dropOldMeta: dropOldMeta, isPreprint: isPre, backupStats: function () { return backupStats; },
     getMeta: getMeta, setMeta: setMeta, wordsSnapshot: wordsSnapshot, restoreWords: restoreWords, buildBackup: buildBackup, restoreBackup: restoreBackup,
