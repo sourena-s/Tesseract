@@ -676,9 +676,13 @@ await test('lookups that go to PubMed are limited for each account', async () =>
 
 await test('a shared library carries only the fields named for it', () => {
   const lib = sharedLibrary({ refs: [{ id: 3, title: 'T', journalAbbr: 'J', tags: ['A'], notes: 'n', starred: true, checked: 1, pdfName: 'p.pdf',
-    highlights: ['a private passage'], reading_progress: 0.4 }], meta: { concepts: '[]', ai_base_custom: 'https://x' } });
+    highlights: ['a private passage'], reading_progress: 0.4 }], meta: { concepts: '[]', ai_base_custom: 'https://x' },
+    // what the owner did with papers (kept in their copy for the app's suggestions): theirs alone
+    usage: { v: 1, cols: ['key', 'opens'], rows: [['doi:10.1/x', 4]] } });
   assert.deepEqual(lib.refs, [{ title: 'T', journalAbbr: 'J', tags: ['A'] }], 'a field the app adds later is not shared until it is named');
   assert.deepEqual(lib.meta, { concepts: '[]' });
+  assert.equal(lib.usage, undefined, 'what the owner did with papers is never in a shared library');
+  assert.deepEqual(Object.keys(lib).sort(), ['app', 'exported', 'follows', 'format', 'meta', 'refs']);
 });
 
 await test('a co-author request needs an address at the corresponding author\u2019s institution', async () => {

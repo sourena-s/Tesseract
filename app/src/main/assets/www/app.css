@@ -2934,3 +2934,6 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 /* the Simple search's switch: its long wording may take two lines */
 .simple-master .logic-switch { text-align: left; }
 .simple-master .logic-switch .switch-text { white-space: normal; line-height: 1.35; }
+/* Suggestions: rows that only say something (nothing to tap), and the notes above each group */
+.tool.is-plain { cursor: default; }
+.suggestions .sug-lead, .suggestions .sug-wait { padding-top: 8px; }

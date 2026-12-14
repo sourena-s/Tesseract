@@ -725,6 +725,7 @@
     function isLow(x) { return !!low[keyOf(x)] || (!!x.ref && wasRemoved(x.ref) && S.checkDuplicates([x.ref])[0] == null); }
     function setLow(x, on, card) {
       var k = keyOf(x);
+      if (x.ref) track(on ? 'low' : 'unlow', x.ref, { via: feedVia(x) });
       if (on) { low[k] = Date.now(); lowNow[k] = 1; } else { delete low[k]; delete lowNow[k]; keepSaved(x, card); if (x.ref) forgetRemoved(x.ref); }
       var keys = Object.keys(low);
       if (keys.length > 5000) keys.sort(function (a, b) { return low[a] - low[b]; }).slice(0, keys.length - 5000).forEach(function (o) { delete low[o]; });

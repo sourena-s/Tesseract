@@ -397,6 +397,7 @@
       // one open paper at a time: opening another closes the one before (wherever it has been scrolled to)
       if (open) { var list = card.parentNode; while (list && list.parentNode && !/view-body/.test(list.className || '')) list = list.parentNode; snapClose(list ? list.querySelectorAll('.pcard.is-open') : [], card); }
       if (open && !wrap.firstChild.firstChild) wrap.firstChild.appendChild(cardPreview(id));
+      if (open) track('open', S.get(id));
       card.classList.toggle('is-open', open);
       card.setAttribute('aria-expanded', open ? 'true' : 'false');
       // a saved note shows by itself, under the title's box
@@ -564,6 +565,7 @@
     if (!url) return null;
     return h('button.pcard-link', { type: 'button', 'aria-label': 'The paper at its publisher', title: 'Publisher', onclick: guard(function (e) {
       if (e) { e.stopPropagation(); e.preventDefault(); }   // the paper itself does not open
+      track('link', r);
       bridge.openUrl(url);
     }) }, icon('link', 14));
   }

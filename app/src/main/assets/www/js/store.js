@@ -77,7 +77,13 @@
     'CREATE INDEX IF NOT EXISTS feed_state ON feed(state)',
     // papers you removed from the Public library: they stay removed whoever brings them, also after reading an author
     // again (kept identical in Feed.java and webbridge.js, which create it too)
-    "CREATE TABLE IF NOT EXISTS dismissed (key TEXT PRIMARY KEY, at INTEGER NOT NULL DEFAULT 0)"
+    "CREATE TABLE IF NOT EXISTS dismissed (key TEXT PRIMARY KEY, at INTEGER NOT NULL DEFAULT 0)",
+    // what you did with each paper (opened, read its PDF, saved with stars, swiped out of scope ...): one row a paper,
+    // for the suggestions; see track()
+    "CREATE TABLE IF NOT EXISTS usage (key TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '', journal TEXT NOT NULL DEFAULT '', authors TEXT NOT NULL DEFAULT '', " +
+      "via TEXT NOT NULL DEFAULT '', opens INTEGER NOT NULL DEFAULT 0, pdfs INTEGER NOT NULL DEFAULT 0, links INTEGER NOT NULL DEFAULT 0, edits INTEGER NOT NULL DEFAULT 0, " +
+      "saved INTEGER NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0, low INTEGER NOT NULL DEFAULT 0, removed INTEGER NOT NULL DEFAULT 0, " +
+      "first INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0)"
   ];
   // feed states: 0 new, 1 seen, 2 removed by you (or not a paper), 3 older than the follow, 4 in your Personal library,
   // 5 not wanted by that follow's keywords (judged again whenever keywords change)
@@ -1504,10 +1510,122 @@
   /** Empties the library: papers, what you read, its Public library and its settings (the device's own stay). */
   function wipeLibrary() {
     var keys = BACKUP_META.concat(FOLLOW_META, LIBRARY_STATE);
-    batch([{ sql: 'DELETE FROM refs', args: [] }, { sql: 'DELETE FROM feed', args: [] }, { sql: 'DELETE FROM follows', args: [] },
+    batch([{ sql: 'DELETE FROM refs', args: [] }, { sql: 'DELETE FROM feed', args: [] }, { sql: 'DELETE FROM follows', args: [] }, { sql: 'DELETE FROM usage', args: [] },
       { sql: 'DELETE FROM meta WHERE k IN (' + keys.map(function () { return '?'; }).join(', ') + ')', args: keys }]);
     metaMemo = null;
     changedAt = Date.now(); changeSeq++; settingsSeq++;
+  }
+
+  // ---------------------------------------------------------------- what you do with papers (for the suggestions)
+  // One row a paper (by DOI, PubMed ID or title): how often it was opened, its PDF read, its link followed, its record
+  // edited; when it was saved (and its stars), swiped out of scope, removed; and what brought it to the Public library
+  // (the authors, journals and searches you read, and the keywords of theirs it matched). Kept on this device, in the
+  // backup and in the copy on your account. It only feeds the suggestions: nothing is ever changed from it by itself.
+  var USAGE_MAX = 4000, USAGE_COLS = ['key', 'title', 'journal', 'authors', 'via', 'opens', 'pdfs', 'links', 'edits', 'saved', 'stars', 'low', 'removed', 'first', 'last'];
+  var usageBumped = 0, usageCount = 0;
+  function usageOn() { return getMeta('usage_off', '') !== '1'; }
+  function setUsageOn(on) { setMeta('usage_off', on ? '' : '1'); }
+  function usageTouched() {
+    // kept with the library's copies, but a paper opened is no reason to send the whole library at once: a copy is due
+    // at most every 15 minutes for these (a paper saved or starred changes the library, and is kept as ever)
+    var now = Date.now();
+    if (now - usageBumped >= 900000) { usageBumped = now; changedAt = now; }
+    if (++usageCount % 200 === 0) exec('DELETE FROM usage WHERE key IN (SELECT key FROM usage ORDER BY last DESC LIMIT -1 OFFSET ' + USAGE_MAX + ')');
+  }
+  function viaOf(text) {
+    var o = null;
+    try { o = JSON.parse(text || '{}'); } catch (e) { o = null; }
+    o = o && typeof o === 'object' ? o : {};
+    return { f: Array.isArray(o.f) ? o.f.map(String) : [], k: Array.isArray(o.k) ? o.k.map(String) : [] };
+  }
+  function joinVia(a, b) {
+    var out = { f: a.f.slice(), k: a.k.slice() };
+    ['f', 'k'].forEach(function (n) { (b[n] || []).forEach(function (x) { x = String(x); if (x && out[n].indexOf(x) < 0 && out[n].length < 24) out[n].push(x); }); });
+    return out;
+  }
+  /**
+   * Something done with a paper. kind: open, pdf, link, edit (counted), save (extra.stars), star (extra.stars), low
+   * (swiped out of scope), unlow (taken back), remove (out of your Personal library). extra.via: what brought it,
+   * { f: [the follows' keys], k: [the keywords matched] }.
+   */
+  function track(kind, ref, extra) {
+    if (!ref || !usageOn()) return;
+    var key = goneKey(ref);
+    if (!key) return;
+    extra = extra || {};
+    var now = Date.now(), stars = priorityOf(extra.stars);
+    var row = query('SELECT via FROM usage WHERE key = ?', [key])[0];
+    var stmts = [];
+    if (!row) stmts.push({ sql: 'INSERT OR IGNORE INTO usage (key, title, journal, authors, first, last) VALUES (?, ?, ?, ?, ?, ?)',
+      args: [key, String(ref.title || '').slice(0, 300), String(ref.journal || '').slice(0, 120), (ref.authors || []).slice(0, 8).join('\n'), now, now] });
+    if (extra.via) {
+      var via = joinVia(viaOf(row ? row.via : ''), viaOf(JSON.stringify(extra.via)));
+      stmts.push({ sql: 'UPDATE usage SET via = ? WHERE key = ?', args: [via.f.length || via.k.length ? JSON.stringify(via) : '', key] });
+    }
+    var col = { open: 'opens', pdf: 'pdfs', link: 'links', edit: 'edits' }[kind];
+    if (col) stmts.push({ sql: 'UPDATE usage SET ' + col + ' = ' + col + ' + 1, last = ? WHERE key = ?', args: [now, key] });
+    else if (kind === 'save') stmts.push({ sql: 'UPDATE usage SET saved = ?, removed = 0, low = 0, stars = CASE WHEN ? > 0 THEN ? ELSE stars END, last = ? WHERE key = ?', args: [now, stars, stars, now, key] });
+    else if (kind === 'star') stmts.push({ sql: 'UPDATE usage SET stars = ?, last = ? WHERE key = ?', args: [stars, now, key] });
+    else if (kind === 'low') stmts.push({ sql: 'UPDATE usage SET low = ?, last = ? WHERE key = ?', args: [now, now, key] });
+    else if (kind === 'unlow') stmts.push({ sql: 'UPDATE usage SET low = 0, last = ? WHERE key = ?', args: [now, key] });
+    else if (kind === 'remove') stmts.push({ sql: 'UPDATE usage SET removed = ?, last = ? WHERE key = ?', args: [now, now, key] });
+    else return;
+    batch(stmts);
+    usageTouched();
+  }
+  function usageRow(r) {
+    var via = viaOf(r.via);
+    return { key: String(r.key), title: String(r.title || ''), journal: String(r.journal || ''), authors: r.authors ? String(r.authors).split('\n').filter(Boolean) : [],
+      follows: via.f, words: via.k, opens: Number(r.opens) || 0, pdfs: Number(r.pdfs) || 0, links: Number(r.links) || 0, edits: Number(r.edits) || 0,
+      saved: Number(r.saved) || 0, stars: priorityOf(r.stars), low: Number(r.low) || 0, removed: Number(r.removed) || 0, first: Number(r.first) || 0, last: Number(r.last) || 0 };
+  }
+  /** Every paper something was done with, the latest first. */
+  function usageRows() { return query('SELECT * FROM usage ORDER BY last DESC, key').map(usageRow); }
+  function usageKey(ref) { return goneKey(ref); }
+  function clearUsage() { exec('DELETE FROM usage'); changedAt = Date.now(); }
+  /** For the backup: the rows as arrays, in USAGE_COLS' order (nothing when there are none). */
+  function usageBackup() {
+    var rows = query('SELECT * FROM usage ORDER BY last DESC, key LIMIT ' + USAGE_MAX);
+    if (!rows.length) return null;
+    return { v: 1, cols: USAGE_COLS, rows: rows.map(function (r) { return USAGE_COLS.map(function (c) { return c === 'key' || c === 'title' || c === 'journal' || c === 'authors' || c === 'via' ? String(r[c] || '') : Number(r[c]) || 0; }); }) };
+  }
+  /**
+   * A backup's rows brought in (another device's, or this one's restored): a paper known here keeps the larger of each
+   * count, the earlier first time, and the saved, stars, out-of-scope and removed marks of whichever saw it last.
+   */
+  function mergeUsage(data) {
+    if (!data || !Array.isArray(data.rows) || !Array.isArray(data.cols)) return 0;
+    var at = {};
+    data.cols.forEach(function (c, i) { at[c] = i; });
+    if (at.key === undefined) return 0;
+    var mine = {};
+    query('SELECT * FROM usage').forEach(function (r) { mine[r.key] = r; });
+    var stmts = [], n = 0;
+    data.rows.slice(0, USAGE_MAX).forEach(function (a) {
+      if (!Array.isArray(a) || !a[at.key]) return;
+      var t = {};
+      USAGE_COLS.forEach(function (c) { t[c] = at[c] === undefined ? (c === 'key' || c === 'title' || c === 'journal' || c === 'authors' || c === 'via' ? '' : 0) : a[at[c]]; });
+      var m = mine[String(t.key)];
+      if (!m) {
+        stmts.push({ sql: 'INSERT OR REPLACE INTO usage (' + USAGE_COLS.join(', ') + ') VALUES (' + USAGE_COLS.map(function () { return '?'; }).join(', ') + ')',
+          args: USAGE_COLS.map(function (c) { return c === 'key' || c === 'title' || c === 'journal' || c === 'authors' || c === 'via' ? String(t[c] || '') : Number(t[c]) || 0; }) });
+        n++;
+        return;
+      }
+      var later = Number(t.last) > Number(m.last) ? t : m, via = joinVia(viaOf(m.via), viaOf(String(t.via || '')));
+      function most(c) { return Math.max(Number(m[c]) || 0, Number(t[c]) || 0); }
+      var next = { title: m.title || String(t.title || ''), journal: m.journal || String(t.journal || ''), authors: m.authors || String(t.authors || ''),
+        via: via.f.length || via.k.length ? JSON.stringify(via) : '', opens: most('opens'), pdfs: most('pdfs'), links: most('links'), edits: most('edits'),
+        saved: Number(later.saved) || 0, stars: priorityOf(later.stars), low: Number(later.low) || 0, removed: Number(later.removed) || 0,
+        first: Math.min(Number(m.first) || Number(t.first) || 0, Number(t.first) || Number(m.first) || 0), last: most('last') };
+      var same = Object.keys(next).every(function (c) { return String(next[c]) === String(m[c] === null || m[c] === undefined ? '' : m[c]); });
+      if (same) return;
+      var cols = Object.keys(next);
+      stmts.push({ sql: 'UPDATE usage SET ' + cols.map(function (c) { return c + ' = ?'; }).join(', ') + ' WHERE key = ?', args: cols.map(function (c) { return next[c]; }).concat([String(t.key)]) });
+      n++;
+    });
+    for (var i = 0; i < stmts.length; i += 400) batch(stmts.slice(i, i + 400));
+    return n;
   }
 
   /** Everything worth keeping, as one JSON text: papers (with tags and notes), what you read with its keywords, settings. */
@@ -1549,9 +1667,11 @@
     var meta = {};
     BACKUP_META.forEach(function (k) { var v = getMeta(k, null); if (v !== null && v !== '') meta[k] = v; });
     var REFS = '"\\u0000refs\\u0000"';   // the placeholder as JSON.stringify writes it
+    var usage = usageBackup();
     return JSON.stringify({
       app: 'tesseract', format: 2, exported: Date.now(),
       refs: '\u0000refs\u0000',
+      usage: usage || undefined,
       follows: follows().map(function (f) {
         var o = { kind: f.kind, label: f.label, oa: f.oa, keywords: f.keywords };
         if (readsAll(f.id)) o.readAll = true;
@@ -1619,6 +1739,8 @@
       if (k !== 'deleted_keys' && k !== 'keyword_changes' && BACKUP_META.indexOf(k) >= 0 && !getMeta(k, '')) setMeta(k, meta[k]);
     });
     res.follows = follows0;
+    // what was done with papers on the device that saved this copy
+    try { mergeUsage(data.usage); } catch (e) { /* an unreadable part: the library itself is in */ }
     return res;
   }
 
@@ -1691,7 +1813,8 @@
     feedSig: feedSig, feedItems: feedItems, feedUnseen: feedUnseen, setFeedState: setFeedState,
     checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, dropOldMeta: dropOldMeta, isPreprint: isPre, backupStats: function () { return backupStats; },
     getMeta: getMeta, setMeta: setMeta, wordsSnapshot: wordsSnapshot, restoreWords: restoreWords, buildBackup: buildBackup, restoreBackup: restoreBackup,
-    unreferencedFiles: unreferencedFiles, SORT_LABELS: SORT_LABELS
+    unreferencedFiles: unreferencedFiles, SORT_LABELS: SORT_LABELS,
+    track: track, usageRows: usageRows, usageOn: usageOn, setUsageOn: setUsageOn, clearUsage: clearUsage, usageKey: usageKey, mergeUsage: mergeUsage
   };
   }
 

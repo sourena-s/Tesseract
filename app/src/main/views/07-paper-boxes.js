@@ -756,7 +756,9 @@
       // the note that came with it is kept as the paper's own note
       if (share && share.note && id) patchRef(id, function (fresh) { fresh.notes = U.clean((fresh.notes ? fresh.notes + '\n\n' : '') + (share.by ? 'From ' + share.by.name + ': ' : '') + share.note); });
       autoSuggest(id);
+      track('save', r, { stars: level, via: feedVia(x) });
     }
+    else if (level) track('star', r, { stars: level, via: feedVia(x) });
     if (x.feed && r._item) { S.setFeedState(r._item.key, 4); r._item.copied = true; }
     if (x.feed) (x.pairKeys || []).forEach(function (k) { S.setFeedState(k, 2); });
     if (level && id !== null && id !== undefined) S.setPriority(id, level);
@@ -775,6 +777,7 @@
       if (open) {
         snapClose(body.querySelectorAll('.pcard.is-open'), card);
         if (!wrap.firstChild.firstChild) wrap.firstChild.appendChild(feedPreview(x, ctx));
+        track('open', x.ref, { via: feedVia(x) });
       }
       card.classList.toggle('is-open', open);
       placeCorner(card);

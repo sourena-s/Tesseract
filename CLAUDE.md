@@ -57,6 +57,10 @@ them, deploy by hand (this computer is signed in and linked to the project):
   the parts, never `views.js` itself (the tests check it).
 - After changing app files, run `python3 tools/build_web.py` to rebuild `docs/app` (the tests check it).
 - Font sizes: only the scale in `app.css` (`var(--fs-xs)` 12px ... `var(--fs-xxl)` 24px; `--fs-input` 16px for fields).
+- Suggestions (`app/src/main/views/06-suggestions.js`; the store's `track`, `usageRows`, the `usage` table): what is done with
+  papers is noted through `track(kind, ref, extra)` and only ever suggested from. Nothing may be changed or ordered from
+  it without the owner tapping and confirming. The notes travel in `fullBackup` (`usage`), so in the account copy; the
+  server's `sharedLibrary` leaves them out.
 - `supabase/migrations`: one new migration per server change; a changed SQL function is redefined in full there.
 - `supabase/functions/tesseract` (and its alias `nightowl`), `_shared/core.mjs`: the server function.
 - `web-tests/mock-bridge.js`: stands in for the Java layer and the server in browser tests. Keep it in step with
@@ -68,7 +72,7 @@ them, deploy by hand (this computer is signed in and linked to the project):
 npm test                                          # check its exit code, not only its output
 node supabase/tests/functions.test.mjs
 sh supabase/tests/run.sh                          # needs a local Postgres (PGHOST, PGPORT, PGUSER)
-node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words, search-online, find-chips, concept-drop, repo-chips, kw-drop, tree, paper-links, profile-scan, simple-mode, simple-logic, invite-domains, stars, next-visit
+node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words, search-online, find-chips, concept-drop, repo-chips, kw-drop, tree, paper-links, profile-scan, simple-mode, simple-logic, invite-domains, stars, next-visit, suggestions
 ```
 
 The older browser tests (`ui`, `people`, `ribbon`, `tags` and others) already fail on main; see the README's *Later*.

@@ -12,6 +12,7 @@
       D.iconButton('more', 'More', guard(function () { var r = S.get(id); if (r) openMore(r); }))];
     var view = frame('', actions, body);
     view.refId = id;
+    track('open', S.get(id));
     view.onShow = guard(render);
 
     function render() {
@@ -399,8 +400,12 @@
           return { name: c.name, words: (c.words || []).concat([w]) };
         }));
       }
-      if (existing) { S.update(id, ref); if (stars !== (Number(existing.priority) || 0)) S.setPriority(id, stars); }
-      else savedId = S.insert(ref, { priority: stars });
+      if (existing) {
+        S.update(id, ref);
+        track('edit', ref);
+        if (stars !== (Number(existing.priority) || 0)) { S.setPriority(id, stars); track('star', ref, { stars: stars }); }
+      }
+      else { savedId = S.insert(ref, { priority: stars }); if (stars) track('star', ref, { stars: stars }); }
       dirty = false;
       pop();
       refreshLibrary(false);

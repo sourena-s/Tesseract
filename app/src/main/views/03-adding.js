@@ -248,6 +248,7 @@
   function openOrRefind(id) {
     var r = S.get(id);
     if (!r) return;
+    track('pdf', r);
     var res = JSON.parse(bridge.openPdf(r.pdf, M.pdfDisplayName(r)));
     if (!res.error) return;
     S.setPdf(id, '', '', 0);
@@ -312,6 +313,7 @@
   function getPdf(id, hints) {
     var ref = S.get(id);
     if (!ref) return;
+    track('pdf', ref);
     if (WEB) { openPdfOnline(ref, hints); return; }
     if (pdfJobs[id]) return;
     ensureFolder(guard(function () {
@@ -342,6 +344,7 @@
    * how far it has come.
    */
   function readPdf(ref, btn) {
+    track('pdf', ref);
     if (WEB) { openPdfOnline(ref, ref._pdf || []); return; }
     var have = S.checkDuplicates([ref])[0];
     if (have !== null && have !== undefined) { var mine = S.get(have); if (mine && mine.pdf) { openOrRefind(have); return; } }
