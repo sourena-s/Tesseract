@@ -7,7 +7,7 @@
  * Run: node web-tests/simple-logic.test.js   (needs Playwright)
  */
 'use strict';
-const { openApp } = require('./harness');
+const { openApp, MEMBER, openGraph } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -33,8 +33,8 @@ async function twoLogics() {
     TESS.views.setMode('simple');
   });
   await page.click('.tab[data-root=library]'); await wait(500);
-  ok(await page.$$eval(vis + '.search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Simple|Keywords|Tree|Authors|Journals|Graph', 'Simple: its subtab, then the Advanced ones');
-  ok(await page.$$eval(vis + '.search-tabs button.is-frozen', (b) => b.length) === 5, 'the Advanced ones greyed');
+  ok(await page.$$eval(vis + '.search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Simple|Keywords|Tree|Authors|Journals', 'Simple: its subtab, then the Advanced ones');
+  ok(await page.$$eval(vis + '.search-tabs button.is-frozen', (b) => b.length) === 4, 'the Advanced ones greyed');
   // Read in the search results: into the Simple logic, at once
   await page.fill(vis + '.search-input', 'tau'); await page.waitForSelector(vis + '.read-btn', { timeout: 8000 }); await wait(800);
   const reads = page.locator(vis + '.read-btn');
@@ -73,12 +73,13 @@ async function twoLogics() {
   // Advanced: its own subtabs open, Simple's frozen; Read there goes into Advanced's logic
   await page.evaluate(() => TESS.views.setMode('advanced')); await wait(500);
   await page.fill(vis + '.search-input', ''); await wait(300);
-  ok(await page.$$eval(vis + '.search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Keywords|Tree|Authors|Journals|Graph|Simple', 'Advanced: its subtabs, then Simple');
+  ok(await page.$$eval(vis + '.search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Keywords|Tree|Authors|Journals|Simple', 'Advanced: its subtabs, then Simple');
   await page.click(vis + '.search-tabs [data-sub=simple]'); await wait(500);
   ok(!(await frozen(page)) && !(await page.isVisible(vis + '.frozen-note')) && await names(page) === 'Tau Strix|Tau Journal', 'Simple, in Advanced: last, and can be changed');
   await page.locator(vis + '.simple-row', { hasText: 'Tau Strix' }).locator('.logic-switch').click(); await wait(400);
   ok(await page.evaluate(() => !TESS.store.follows().find((x) => x.label === 'Tau Strix').senior), 'its switch works in Advanced');
   // the master switch: off, only the Advanced search is used (Simple's authors and journals put aside, greyed)
+  ok(await page.textContent(vis + '.simple-master .switch-text') === 'Also include records retrieved by simple search', 'the switch reads: Also include records retrieved by simple search');
   await page.click(vis + '.simple-master .logic-switch'); await wait(500);
   ok(await page.evaluate(() => { const S = TESS.store; return !S.simpleOn() && S.follows().map((f) => f.label).join('|') === 'Athene Noctua|Brain' && S.simpleParked().length === 2; }), 'switched off: only Advanced\u2019s authors and journals are read');
   ok(await names(page) === 'Tau Strix|Tau Journal' && await page.evaluate(() => getComputedStyle(document.querySelector('.simple-inner')).pointerEvents === 'none'), 'Simple\u2019s shown greyed');
@@ -99,7 +100,7 @@ async function twoLogics() {
 
 // an author tapped in the Public library's network: only while the network shows (it once stayed, unseen)
 async function networkPick() {
-  const app = await openApp({ stayHome: true });
+  const app = await openApp(Object.assign({ stayHome: true }, MEMBER));
   const page = app.page, wait = (ms) => page.waitForTimeout(ms || 400);
   await page.evaluate(() => {
     const S = TESS.store, M = TESS.model, A = window.Android;
@@ -113,7 +114,7 @@ async function networkPick() {
     add(2, 'A paper by nobody here', ['Someone Else']);
     add(3, 'A third paper', ['Other Person']);
   });
-  await page.click('.tab[data-root=library]'); await page.waitForTimeout(300); await page.click('.view-library .search-tabs [data-sub=graph]'); await wait(900);
+  await openGraph(page);
   await page.click('.rg-use'); await wait(300);
   await page.evaluate(() => TESS.views.back()); await wait(300);
   await page.click('.tab[data-root=feed]'); await wait(900);

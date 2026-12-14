@@ -3,13 +3,13 @@
  * keywords you may be missing (added to papers, with Undo). Run: node web-tests/reading-network.test.js
  */
 'use strict';
-const { openApp } = require('./harness');
+const { openApp, MEMBER, openGraph } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
 
 (async () => {
-  const app = await openApp({ stayHome: true });
+  const app = await openApp(Object.assign({ stayHome: true }, MEMBER));
   const page = app.page, wait = (ms) => page.waitForTimeout(ms || 400);
   await page.evaluate(() => {
     const S = TESS.store;
@@ -30,8 +30,11 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await page.click('.view-folders .ribbon-menu'); await wait();
   ok(await page.locator('.action', { hasText: 'Reading network' }).count() === 0, 'no longer in the three-stripe menu');
   await page.keyboard.press('Escape'); await wait(300);
-  await page.click('.tab[data-root=library]'); await page.waitForTimeout(300); await page.click('.view-library .search-tabs [data-sub=graph]'); await wait(800);
-  ok(await page.$eval('.view-library .search-tabs .is-on', (b) => b.textContent) === 'Graph', 'the Search tab\u2019s Graph subtab');
+  await page.click('.tab[data-root=library]'); await page.waitForTimeout(300);
+  ok(!(await page.$('.view-library .search-tabs [data-sub=graph]')), 'nor a subtab of the Search tab');
+  await openGraph(page);
+  ok(await page.$$eval('.view-network .net-tabs button', (b) => b.map((x) => x.textContent.replace(/\d+$/, '')).join('|')) === 'Profile|Shared|Messages|People|Graph' &&
+    await page.$eval('.view-network .net-tabs .is-on', (b) => b.textContent) === 'Graph', 'My network\u2019s last subtab, after People: Graph');
   const text = await page.textContent('.reading');
   ok(/You read 4 authors; 4 of them are in these papers/.test(text), 'the summary');
   const nodes = await page.$$eval('.rg-node', (n) => n.map((x) => x.getAttribute('class') + ':' + x.textContent));

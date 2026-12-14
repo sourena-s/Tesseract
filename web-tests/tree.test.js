@@ -26,7 +26,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     S.setConcepts([{ name: 'Dementia', words: ['Tau', 'Sleep'] }, { name: 'Rest', words: ['Sleep'] }]);
   });
   await page.click('.tab[data-root=library]'); await wait(300);
-  ok((await page.$$eval('.view-library .search-tabs button', (n) => n.map((b) => b.textContent))).join('|') === 'Keywords|Tree|Authors|Journals|Graph|Simple', 'Tree is the second subtab (Simple, frozen here, last)');
+  ok((await page.$$eval('.view-library .search-tabs button', (n) => n.map((b) => b.textContent))).join('|') === 'Keywords|Tree|Authors|Journals|Simple', 'Tree is the second subtab (Simple, frozen here, last)');
   ok(await page.textContent('.view-library .search-tabs .is-on') === 'Keywords', 'Keywords is still where the tab opens');
   await page.click('.view-library .search-tabs [data-sub=tree]'); await wait(500);
   const T = '.view-library .kw-tree ';

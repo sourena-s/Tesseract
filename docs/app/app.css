@@ -2928,3 +2928,9 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
    has no dots (the panel's own buttons are there) */
 .pcard.has-dots:not(.is-open) .pcard-copied, .pcard.has-dots:not(.is-open) .pcard-lowline, .pcard.has-dots:not(.is-open) .pcard-doomline { padding-right: 26px; }
 .pcard.has-panel > .pcard-dots { display: none !important; }
+/* My network's Graph subtab (the reading network); in the Simple version frozen, with the note */
+.net-tabs button.is-frozen { color: var(--text-3); }
+.net-graph.is-frozen-pane { pointer-events: none; opacity: 0.5; user-select: none; }
+/* the Simple search's switch: its long wording may take two lines */
+.simple-master .logic-switch { text-align: left; }
+.simple-master .logic-switch .switch-text { white-space: normal; line-height: 1.35; }

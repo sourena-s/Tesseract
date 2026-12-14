@@ -409,13 +409,13 @@
     // the master switch: off, only the Advanced search brings papers (Simple's authors and journals put aside, greyed)
     var on = S.simpleOn();
     host.appendChild(h('div.simple-master', h('button.logic-switch', { type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'class': on ? 'is-on' : '',
-      'aria-label': 'Simple search',
+      'aria-label': 'Also include records retrieved by simple search',
       onclick: ui.guard(function () {
         S.setSimpleOn(!on);
         if (!on) { ui.bridge().scheduleFeed(true); askSoon('your Simple search'); } else if (!S.follows().length) ui.bridge().scheduleFeed(false);
         ui.syncTabs(); redraw();
         D.toast(on ? 'Simple search off: only the Advanced search brings papers' : 'Simple search on');
-      }) }, h('span.switch-track', h('span.switch-knob')), h('span.switch-text', on ? 'Simple search on' : 'Simple search off'))));
+      }) }, h('span.switch-track', h('span.switch-knob')), h('span.switch-text', 'Also include records retrieved by simple search'))));
     var inner = h('div.simple-inner', { 'class': on ? '' : 'is-off' });
     host.appendChild(inner);
     host = inner;
@@ -1491,9 +1491,11 @@
       if (section === 'reading') section = 'shared';
       if (section === 'following' || section === 'followers') section = 'people';
       // only unread messages are counted
-      [['profile', 'Profile'], ['shared', 'Shared'], ['messages', 'Messages'], ['people', 'People']].forEach(function (t) {
+      // (Graph, the last: the reading network, the graph of the authors you read and those to read, with its deep
+      // scans. In the Simple version it is frozen, as Advanced's search subtabs are)
+      [['profile', 'Profile'], ['shared', 'Shared'], ['messages', 'Messages'], ['people', 'People'], ['graph', 'Graph']].forEach(function (t) {
         var n = t[0] === 'messages' ? counts.messages : null;
-        seg.appendChild(h('button', { type: 'button', role: 'tab', 'class': section === t[0] ? 'is-on' : '', 'aria-selected': section === t[0] ? 'true' : 'false',
+        seg.appendChild(h('button', { type: 'button', role: 'tab', 'class': (section === t[0] ? 'is-on' : '') + (t[0] === 'graph' && simple() ? ' is-frozen' : ''), 'aria-selected': section === t[0] ? 'true' : 'false',
           'data-section': t[0], onclick: ui.guard(function () { section = t[0]; tabs(); show(); }) },
           t[1], n ? h('span.net-count', String(n)) : null));
       });
@@ -1507,6 +1509,14 @@
       }
       else if (section === 'messages') messages(pane);
       else if (section === 'shared') sharedPane(pane);
+      else if (section === 'graph') {
+        var frozen = simple();
+        if (frozen) pane.appendChild(h('p.note-line.frozen-note', 'Only available in advanced mode'));
+        var g = h('div.net-graph', { 'class': frozen ? 'is-frozen-pane' : '' });
+        if (frozen && 'inert' in g) g.inert = true;
+        pane.appendChild(g);
+        if (ui.graphPane) ui.graphPane(g);
+      }
       else people(pane, section);
     }
     // the papers you shared publicly: choose some and stop sharing them; followers no longer get them at their next sync
@@ -2545,12 +2555,12 @@
 
       if (mine) {
         // the three switches in one column, their switches lined up (each label has room for its longest wording, so
-        // nothing moves when it changes), a ? after each: the reading logic, the Personal library, then the network
+        // nothing moves when it changes), a ? after each: the network first, then the reading logic and the Personal library
         head.appendChild(h('div.profile-switches',
+          h('div.switch-row', networkToggle(), netWhat()),
           // (the Simple version has no reading logic: its switch shows only while the logic is shared, to switch it off)
           simple() && !(p.logic_open || (p.logic_share && p.logic_share !== 'off')) ? null : h('div.switch-row', logicToggle(), what('Reading logic', 'The authors and journals you read, with their keywords, and your keywords and Concepts. Shared, it shows on your profile for your followers or for everyone, and they can save what they want of it. Private, only you see it.')),
-          h('div.switch-row', libraryToggle(), what('Personal library', 'Your papers, read only: never your notes or PDFs. Open to your followers or to everyone, they can open it under Libraries and add papers from it to their own.')),
-          h('div.switch-row', networkToggle(), netWhat())));
+          h('div.switch-row', libraryToggle(), what('Personal library', 'Your papers, read only: never your notes or PDFs. Open to your followers or to everyone, they can open it under Libraries and add papers from it to their own.'))));
         head.appendChild(emailsBox());
         return;
       }
