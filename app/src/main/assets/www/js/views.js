@@ -21,6 +21,13 @@
   var stack = [];
   var roots = {}, rootName = 'folders', tabbar = null;
 
+  // ---- the two versions of the app (kept on this device, meta app_mode; chosen on the first start, switched in the
+  // three-stripe menu). Advanced: everything. Simple: search papers, keep them in the Personal library, and send or
+  // share them on the network; the rest (keywords and Concepts, the search logic, AI, the reading network, other
+  // people's libraries) is put away, never deleted: it is all there again in Advanced.
+  var simpleMode = false;
+  function simple() { return simpleMode; }
+
   function top() { return stack[stack.length - 1]; }
 
   /** The top-level places. Only shown while no other screen is open. */
@@ -100,9 +107,13 @@
       return h('button.tab', { type: 'button', role: 'tab', 'data-root': name, onclick: guard(function () { showRoot(name); }) },
         h('span.tab-icon', icon(ic, 22), name === 'feed' || name === 'network' ? h('span.tab-badge', { hidden: true, 'data-for': name }) : null), h('span.tab-label', label));
     }
-    tabbar = h('nav.tabbar', { role: 'tablist' }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
-      tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
-    doc.getElementById('app').appendChild(tabbar);
+    // the Simple version: the third tab only searches (no search logic under it)
+    var bar = h('nav.tabbar', { role: 'tablist' }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
+      simpleMode ? tab('library', 'search', 'Search') : tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
+    // (drawn again when the version changes: in the same place)
+    if (tabbar && tabbar.parentNode) tabbar.parentNode.replaceChild(bar, tabbar);
+    else doc.getElementById('app').appendChild(bar);
+    tabbar = bar;
   }
 
   function push(view) {
@@ -136,6 +147,7 @@
 
   /** Android back button. Returns false when there is nothing left to close (the app then exits). */
   function back() {
+    if (modeAsking) return false;   // the first start's question (Simple or Advanced?): Back leaves the app, and it is asked again
     if (tourOn) { tourOn.end(); return true; }   // back ends the tour
     if (D.closeTopOverlay()) return true;
     if (pick) { endPick(); return true; }
@@ -321,7 +333,8 @@
   // right (once finished: from the three-stripe menus). Offered once, on the first start, with a box to not ask again.
   //
   // A step: tab; sel, what the arrow points at (n: the first n of them, as one); title (read out, not shown); text
-  // (the owner's words: not to be changed); note, said under it; tryIt, what to try there, and watch(), whose answer
+  // (the owner's words: not to be changed); simple: the step is in the Simple version's tour too, in these words (true:
+  // the same words); note, said under it; tryIt, what to try there, and watch(), whose answer
   // changes once it was tried; far: the card at the bottom, away from a part that grows when tried; prep(), the screen
   // made ready for the step.
   function tourLib(o) { if (roots.folders && roots.folders.arrange) roots.folders.arrange(o); }
@@ -330,10 +343,13 @@
   var TOUR = [
     { tab: 'folders', sel: '.tab[data-root=folders]', title: 'Personal library',
       text: 'Tab 1: the papers you have saved, with their abstracts and the keywords, notes and PDFs you have added to each.',
+      simple: 'Tab 1: the papers you have saved, with their abstracts and the notes and PDFs you have added to each.',
       note: 'The papers, keywords and authors in this tour are examples. Your own library is not changed, and it comes back when the tour ends.',
+      simpleNote: 'The papers and authors in this tour are examples. Your own library is not changed, and it comes back when the tour ends.',
       prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
     { tab: 'folders', sel: '.view-folders .ribbon-search', title: 'Search',
       text: 'Search your saved papers by title, author, journal, keyword or note.',
+      simple: 'Search your saved papers by title, author, journal or note.',
       tryIt: 'Try it: type Einstein.',
       watch: function () { return roots.folders.peek().q; },
       prep: function () { tourLib({ clear: true, boxes: false }); } },
@@ -360,24 +376,30 @@
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .view-body .pcard', title: 'A paper box', far: true,
       text: 'Tap to read a paper\u2019s abstract, and find/read the PDF if it could be found. Swipe right for its Share button: the share box has your note, Send privately, Share publicly and Other apps, and who can open your whole Personal library. The pen edits the paper. Swipe left to remove it from your library: it turns red, and a tap keeps it. Hold to choose several papers and remove them together.',
+      simple: 'Tap to read a paper\u2019s abstract, and find/read the PDF if it could be found. Swipe right for its Share button: the share box has your note, Send privately, Share publicly and Other apps. The pen edits the paper. Swipe left to remove it from your library: it turns red, and a tap keeps it. Hold to choose several papers and remove them together.',
       tryIt: 'Try it on this paper: tap it to open it, and again to close it. Swipe it right and tap Share, then close the share box. Swipe it left, then tap it to keep it.',
       watch: function () { return tourCount('.view-folders .pcard.is-open') + tourCount('.view-folders .pcard .pcard-share-chip') + tourCount('.sheet .pcard-panel') + tourCount('.view-folders .pcard.is-doomed'); },
       prep: function () { tourLib({ clear: true, open: false, boxes: false }); } },
     { tab: 'folders', sel: '.view-folders .lib-fab', title: 'Add papers',
       text: 'The + adds papers: a file (BibTeX, RIS, EndNote, PubMed or a PDF), links or DOIs, a folder of PDFs, a backup, a pasted citation, or a DOI or PubMed ID to look up.',
+      simple: true,
       prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
     { tab: 'folders', sel: '.view-folders .ribbon-menu', title: 'Menu',
       text: 'The same menu on every tab: Add papers, Libraries (yours and those shared with you), AI services, Export and settings (backups, the OpenAlex key, the theme), the reading network, your account and this tour.',
+      simple: 'The same menu on every tab: Add papers, Export and settings (backups, the OpenAlex key, the theme), your account, this tour, and the Advanced version, which has everything else.',
       prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
     { tab: 'feed', sel: '.tab[data-root=feed]', title: 'Public library',
       text: 'Tab 2: new papers appear here based on the keywords, authors and journals you read in your own search logic, checked twice a day. If you have joined the Tesseract network (off by default), papers shared by people you follow come here too. Each paper says what brought it: an author wrote it, a journal published it, and the keywords or Concepts it matched. At the bottom: papers you moved to your Personal library, then corrections and notices (a withdrawal in red), then papers out of scope.',
+      simple: 'Tab 2: papers from your network come here. If you have joined the Tesseract network (off by default), these are the papers shared by people you follow, and the papers sent to you. At the bottom: papers you moved to your Personal library, then corrections and notices (a withdrawal in red), then papers out of scope.',
       prep: function () { if (roots.feed.reload) roots.feed.reload(); } },
     { tab: 'feed', sel: '.view-feed .view-body .pcard', n: 2, title: 'A new paper', far: true,
       text: 'Swipe right to save the paper to your personal library (it turns green), then tap Share to share it. Swipe left to remove a paper that is out of scope (it turns red; a tap keeps it).',
+      simple: true,
       tryIt: 'Try it: swipe the first paper right, and the second one left.',
       watch: function () { return tourCount('.view-feed .pcard.is-copied') + tourCount('.view-feed .pcard.is-low') + tourCount('.view-feed .pcard.has-panel'); } },
     { tab: 'library', sel: '.tab[data-root=library]', title: 'Search',
       text: 'Tab 3: the search box finds papers, people on the network, authors and journals online (OpenAlex, which covers PubMed, Crossref, arXiv and more, with Europe PMC as a fallback). Below it, three subtabs set up your search logic: Keywords, Authors and Journals.',
+      simple: 'Tab 3: the search box finds papers, authors and people on the network online (OpenAlex, which covers PubMed, Crossref, arXiv and more, with Europe PMC as a fallback). Tap a paper to add it to your Personal library, with its PDF if a free copy is found.',
       prep: function () { tourSub('search'); } },
     { tab: 'library', sel: '.view-library .search-tabs [data-sub=concepts]', title: 'Keywords',
       text: 'Your keywords and Concepts. Hold one to choose it (then tap others): Delete, Merge and Rename appear beside the search box. UK / US respells chosen keywords, and Organise asks AI for proposals. The + chips add a new keyword or a new Concept in place. A Concept (dashed, with its number of keywords) groups several keywords under one name: tap it to see and change them. Changes wait below, grouped, until you Apply them.',
@@ -397,9 +419,10 @@
       text: 'Example: from the journal Annalen der Physik, only the papers that match the Concept Physics come to your Public library. Tap a Concept in a line like this to see its keywords right below it, take one out or add others.',
       prep: function () { tourSub('journals'); } },
     { tab: 'network', sel: '.view-network .net-toggle, .tab[data-root=network]', title: 'My network',
-      text: 'Joining the Tesseract network is fully optional and off by default; this switch turns it on/off. You can follow other researchers, send/receive papers and short private messages, or share papers with your "Followers". Above it, two more switches share your reading logic and your Personal library with your followers or with everyone. The ? after each switch says what it does.' },
-    { tab: 'network', sel: '.view-network .ribbon-menu', title: 'Account', text: 'Account settings and security.' },
+      text: 'Joining the Tesseract network is fully optional and off by default; this switch turns it on/off. You can follow other researchers, send/receive papers and short private messages, or share papers with your "Followers". Above it, two more switches share your reading logic and your Personal library with your followers or with everyone. The ? after each switch says what it does.', simple: 'Joining the Tesseract network is fully optional and off by default; this switch turns it on/off. You can follow other researchers, send/receive papers and short private messages, or share papers with your "Followers". The ? after each switch says what it does.' },
+    { tab: 'network', sel: '.view-network .ribbon-menu', title: 'Account', text: 'Account settings and security.', simple: true },
     { tab: 'folders', sel: '.view-folders .ribbon-menu', title: 'Help', text: 'Take this tour again at any time from the menu.',
+      simple: 'Take this tour again at any time from the menu. The menu also has the Advanced version: keywords and Concepts, a search logic that brings you new papers, AI and the reading network.',
       prep: function () { tourLib({ clear: true, open: true, boxes: false }); } }
   ];
 
@@ -553,21 +576,105 @@
     if (visiting) items.push({ icon: 'back', label: 'Back to my library', hint: 'Leave ' + visit.name + '\u2019s library', action: guard(function () { endVisit(); }) }, sep);
     if (!visiting) items.push(
       { icon: 'import', label: 'Add papers', hint: 'A file, links or DOIs, PDFs, a backup', action: guard(openAddSheet) });
-    // Libraries: yours, and those of people you follow that are open to you
-    items.push({ icon: 'person', label: 'Libraries', hint: 'Yours and those shared with you', action: guard(function () { openLibraries(); }) }, sep);
-    if (!visiting) items.push(
-      { icon: 'sparkle', label: 'AI services', hint: T.configured() ? T.picked().map(function (p) { return p.name; }).join(', ') : 'Not set up', action: guard(openTagSetup) },
-      { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
-    items.push({ icon: 'network', label: 'Reading network', hint: 'Authors to read, keywords you miss', action: guard(openReadingNetwork) }, sep);
+    // the Simple version: adding papers, the settings, your account, the tour and the way to Advanced; no other
+    // people's libraries, AI or reading network
+    if (simple()) items.push(sep, { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
+    else {
+      // Libraries: yours, and those of people you follow that are open to you
+      items.push({ icon: 'person', label: 'Libraries', hint: 'Yours and those shared with you', action: guard(function () { openLibraries(); }) }, sep);
+      if (!visiting) items.push(
+        { icon: 'sparkle', label: 'AI services', hint: T.configured() ? T.picked().map(function (p) { return p.name; }).join(', ') : 'Not set up', action: guard(openTagSetup) },
+        { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
+      items.push({ icon: 'network', label: 'Reading network', hint: 'Authors to read, keywords you miss', action: guard(openReadingNetwork) }, sep);
+    }
     if (P && P.menuItems) items = items.concat(P.menuItems(), [sep]);
+    if (!visiting) items.push(modeItem());
     items.push(tourItem());
     if (P && P.termsItem) items.push(P.termsItem());
     D.actionSheet('Menu', items);
+  }
+
+  // ---------------------------------------------------------------- Simple or Advanced
+  // Asked once, on the first start; switched at any time in the menu. See simple() in the navigation.
+  var MODE_TEXT = {
+    simple: ['Simple', 'Search papers, keep them in your Personal library, and send or share them on your network.'],
+    advanced: ['Advanced', 'Everything: keywords and Concepts, a search logic that brings you new papers, AI and the reading network.']
+  };
+  /** The version kept on this device, before anything is drawn. */
+  function loadMode() {
+    simpleMode = OWN.getMeta('app_mode', '') === 'simple';
+    doc.body.classList.toggle('is-simple', simpleMode);
+  }
+  /** Used before the two versions existed (or a version was chosen): it stays Advanced, as it was, and nothing is asked. */
+  function usedBefore() {
+    try {
+      return OWN.stats().count > 0 || OWN.follows().length > 0 || OWN.concepts().length > 0 ||
+        ['tour_asked', 'tour_done', 'people_member', 'terms_accepted', 'datafolder_asked', 'recent_searches'].some(function (k) { return !!OWN.getMeta(k, ''); });
+    } catch (e) { return true; }
+  }
+  /**
+   * The version changed (the menu, or the first start's question): the tabs and every screen drawn for it, on the tab
+   * you are on. Nothing is deleted either way. keepOpen: what is open over the tabs stays (the first start: a paper
+   * shared to the app may be on its way in).
+   */
+  function setMode(mode, quiet, keepOpen) {
+    var to = mode === 'simple';
+    if (tourOn || demo) { D.toast('Not during the tour'); return; }
+    OWN.setMeta('app_mode', to ? 'simple' : 'advanced');
+    if (to === simpleMode) return;
+    if (!keepOpen) { while (stack.length > 1) pop(); }   // (someone else's library open: back to yours)
+    if (panelCard) closePanel(panelCard);
+    endPick();
+    simpleMode = to;
+    doc.body.classList.toggle('is-simple', simpleMode);
+    buildTabbar();
+    if (roots.library && roots.library.modeChanged) roots.library.modeChanged();
+    if (roots.folders && roots.folders.arrange) roots.folders.arrange({ reload: true });
+    if (roots.feed && roots.feed.reload) roots.feed.reload();
+    // My network draws itself each time it is shown; shown now, it is drawn again (a member's: a join being typed stays)
+    if (rootName === 'network' && roots.network && roots.network.onShow && TESS.people && TESS.people.canShare && TESS.people.canShare()) roots.network.onShow();
+    refreshLibrary(true);
+    syncTabs();
+    if (!quiet) D.toast(to ? 'Simple version. Nothing was deleted.' : 'Advanced version', 'Undo', guard(function () { setMode(to ? 'advanced' : 'simple', true); }));
+  }
+  /** In the menu: the other version, one tap away. */
+  function modeItem() {
+    return simple()
+      ? { icon: 'mode', label: 'Advanced version', hint: 'Keywords, search logic, AI and more', action: guard(function () { setMode('advanced'); }) }
+      : { icon: 'mode', label: 'Simple version', hint: 'Only search, your library and sharing', action: guard(function () { setMode('simple'); }) };
+  }
+  /**
+   * The first start (nothing in the library, nothing chosen yet): Simple or Advanced? One of them must be tapped. An
+   * install from before the question stays Advanced. The tour's offer waits for the answer (see offerTour).
+   */
+  var modeAsking = false;
+  function askMode() {
+    // (tests: no question unless one asks for it; a test that only switches the tour's offer off gets neither)
+    var off = root.__noModeAsk !== undefined ? !!root.__noModeAsk : !!root.__noTourOffer;
+    if (OWN.getMeta('app_mode', '') || off || modeAsking) return;
+    if (usedBefore()) { OWN.setMeta('app_mode', 'advanced'); return; }
+    var entry = null;
+    modeAsking = true;
+    function choice(mode) {
+      return h('button.mode-choice', { type: 'button', 'data-mode': mode, onclick: guard(function () {
+        modeAsking = false;
+        entry.locked = false; entry.close();
+        setMode(mode, true, true);
+      }) }, h('span.mode-choice-name', MODE_TEXT[mode][0]), h('span.mode-choice-text', MODE_TEXT[mode][1]));
+    }
+    entry = D.dialog({ title: 'Simple or Advanced?', cancel: false,
+      body: [h('p', 'Which version of Tesseract would you like to use?'),
+        h('div.mode-choices', choice('simple'), choice('advanced')),
+        h('p.mode-note', 'You can switch at any time in the menu (the three stripes at the top right).')] });
+    entry.locked = true;   // one of the two is tapped: Back and a tap beside the box leave it open
+    entry.el.classList.add('mode-ask');
   }
   /** Offered once on the first start (not during another question): take the tour? A box: do not ask again. */
   function offerTour(tries) {
     if (root.__noTourOffer || OWN.getMeta('tour_asked', '') === '1' || tourOn) return;
     tries = tries || 0;
+    // (while Simple or Advanced is asked: after it, however long that takes)
+    if (modeAsking) { root.setTimeout(guard(function () { offerTour(tries); }), 1500); return; }
     if (D.overlayCount() || stack.length > 1) { if (tries < 20) root.setTimeout(guard(function () { offerTour(tries + 1); }), 3000); return; }
     var box = h('input', { type: 'checkbox', checked: 'checked' });
     box.checked = true;
@@ -594,7 +701,9 @@
     });
   }
   function runTour(live) {
-    var steps = TOUR.filter(function (st) { return roots[st.tab] && (live || !st.demoOnly); });
+    // the Simple version: only the steps about what it has, in its own words (st.simple: the words, or true: the same)
+    var plain = simple();
+    var steps = TOUR.filter(function (st) { return roots[st.tab] && (live || !st.demoOnly) && (!plain || st.simple); });
     var i = 0;
     var was = null, tried = false, tryLine = null, lastAt = '';
     // around the part the arrow points at: four panes that take every touch, and a fifth over the part itself unless
@@ -669,8 +778,8 @@
       fill.style.width = ((i + 1) / n * 100).toFixed(2) + '%';
       D.clear(content);
       card.setAttribute('aria-label', st.title);
-      var words = h('div.tour-body', st.text.split('\n\n').map(function (t) { return h('p.tour-text', t); }));
-      if (live && st.note) words.appendChild(h('p.tour-note', st.note));
+      var words = h('div.tour-body', (plain && typeof st.simple === 'string' ? st.simple : st.text).split('\n\n').map(function (t) { return h('p.tour-text', t); }));
+      if (live && st.note) words.appendChild(h('p.tour-note', (plain && st.simpleNote) || st.note));
       content.appendChild(words);
       tryLine = null;
       if (live && st.tryIt) {
@@ -1257,9 +1366,10 @@
     lib.recent = h('div.search-recent');
     // what the search box takes, each with what it does (a line of code alone told nobody)
     function tip(code, what) { return h('li', h('span.search-tip-key', h('code', code)), h('span.search-tip-what', what)); }
+    lib.hintText = h('p.search-hint-text');
     lib.hint = h('div.search-hint',
       h('h2.search-hint-title', 'Search online'),
-      h('p.search-hint-text', 'Papers, authors, journals and people on the network. Your own papers are in the Personal library.'),
+      lib.hintText,
       h('ul.search-tips',
         tip('"exact phrase"', 'These words, together'),
         tip('-word', 'Papers without it'),
@@ -1279,6 +1389,11 @@
     var seg = h('div.segment.search-tabs', { role: 'tablist' });
     function drawSeg() {
       D.clear(seg);
+      // the Simple version: the search alone (its logic and its subtabs are in Advanced)
+      seg.hidden = simple();
+      lib.hintText.textContent = simple() ? 'Papers, authors and people on the network. Tap a paper to add it to your Personal library.'
+        : 'Papers, authors, journals and people on the network. Your own papers are in the Personal library.';
+      if (simple()) return;
       // the search box above is for searching; the subtabs are the Search logic: the keywords and Concepts it is written
       // with, the authors and the journals you read (tapped again: back to the search)
       [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']].forEach(function (t) {
@@ -1294,6 +1409,7 @@
     lib.fab = h('button.fab', { type: 'button', 'aria-label': 'Add references', onclick: guard(openAddSheet) }, icon('plus', 28));
     function showSub(name) {
       if (name === 'reading') name = 'authors';
+      if (simple()) name = 'search';
       if (name !== 'concepts') Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
       sub = name;
       drawSeg();
@@ -1311,7 +1427,9 @@
     lib.view = {
       el: el, body: lib.body,
       showSub: showSub,
-      onEnter: function () { showSub('concepts'); },   // every switch to this tab: its first subtab
+      onEnter: function () { showSub(simple() ? 'search' : 'concepts'); },   // every switch to this tab: its first subtab (Simple: the search)
+      // Simple or Advanced was switched: the subtabs come or go, and what was found is asked for again
+      modeChanged: function () { showSub('search'); lib.lastFind = ''; if (onlineQuery()) findSoon(0); },
       refresh: function () {
         D.clear(readHost);
         // Keywords and Concepts: made, merged and renamed here (by hand or with AI), drawn afresh on each visit
@@ -1387,7 +1505,8 @@
   function whoToFind(q) {
     if (O.oneId(q) || /(^|\s)-\S|"|\b(?:year|title|author|keyword|tag):|\b(?:AND|OR|NOT)\b|[()]/.test(q)) return { authors: false, journals: false };
     var words = q.split(/\s+/).filter(Boolean);
-    return { authors: words.length <= 4 && !/\d/.test(q), journals: words.length <= 8 };
+    // (the Simple version reads no journals: none are looked for)
+    return { authors: words.length <= 4 && !/\d/.test(q), journals: words.length <= 8 && !simple() };
   }
 
   function setQuery(q) {
@@ -1432,7 +1551,7 @@
     var one = !!O.oneId(q);
     // following a search: its plain words (a DOI names one paper; filters are for searching now)
     var words = one ? '' : O.parseOnline(q).plain;
-    var follow = words ? followButton(function (kw) { return O.searchFollow(words, kw); }, tagSuggestions()) : null;
+    var follow = words && !simple() ? followButton(function (kw) { return O.searchFollow(words, kw); }, tagSuggestions()) : null;
     var more = h('button.btn.btn-outline.btn-block.online-more', { type: 'button', hidden: true }, 'Show more');
     host.appendChild(h('div.online-papers-head', h('h2.section-title', 'Papers', count), follow));
     host.appendChild(status);
@@ -2348,7 +2467,7 @@
     var about = [author.institution, author.orcid ? 'ORCID ' + author.orcid : '', author.topics.join(', ')].filter(function (x) { return x; });
     card = TESS.people ? TESS.people.authorCard(author, readBtn, about.join(' \u2013 ')) : null;
     var head = h('div.person-head',
-      card ? card.node : [about.length ? h('p.person', about.join(' \u2013 ')) : null, readBtn],
+      card ? card.node : [about.length ? h('p.person', about.join(' \u2013 ')) : null, simple() ? null : readBtn],
       keywords.length ? h('button.btn.btn-quiet.person-all', { type: 'button', onclick: guard(function () { pop(); openPerson(author, ref, []); }) },
         'Show all ' + (author.works ? author.works + ' ' : '') + 'papers') : null,
       h('h2.section-title.papers-title', 'Papers'));
@@ -2574,7 +2693,7 @@
     var cur = top();
     if (cur && cur.refId === job.id && cur.onShow) cur.onShow();
     var msg = ev.savedTo ? 'PDF attached and saved to ' + ev.savedTo : 'PDF attached. ' + (ev.saveProblem || '');
-    if (T.configured() && !(T.settings().auto)) D.toast(msg, 'Summarize', guard(function () { openSummary(job.id); }));
+    if (T.configured() && !(T.settings().auto) && !simple()) D.toast(msg, 'Summarize', guard(function () { openSummary(job.id); }));
     else D.toast(msg);
     autoSuggest(job.id);
   }
@@ -3084,7 +3203,8 @@
       var notes = noticesNode(r);
       if (notes) body.insertBefore(notes, body.firstChild);
       body.appendChild(pdfNode(r));
-      body.appendChild(h('div.d-tools',
+      // (the Simple version: the paper, its PDF, its abstract and your note; no AI, no citations, no keywords)
+      if (!simple()) body.appendChild(h('div.d-tools',
         h('button.btn.btn-outline', { type: 'button', onclick: guard(function () { openSummary(id); }) }, icon('sparkle', 18), 'Summarize'),
         (r.doi || r.pmid) ? h('button.btn.btn-outline', { type: 'button', onclick: guard(function () { openCitations(S.get(id), 'references'); }) }, 'References') : null,
         (r.doi || r.pmid) ? h('button.btn.btn-outline', { type: 'button', onclick: guard(function () { openCitations(S.get(id), 'citations'); }) }, 'Cited by') : null));
@@ -3093,7 +3213,7 @@
       if (r.abstract) {
         body.appendChild(h('div.d-abstract.selectable', r.abstract.split(/\n+/).map(function (p) { return h('p', p); })));
       }
-      body.appendChild(h('div.d-tags', r.tags.map(function (t) {
+      if (!simple()) body.appendChild(h('div.d-tags', r.tags.map(function (t) {
         return h('button.tag', { type: 'button', onclick: guard(function () { showRoot('folders'); if (roots.folders.showTag) roots.folders.showTag(t); }) }, t);
       }), h('button.tag.tag-add', { type: 'button', onclick: guard(function () { suggestTags(id, false); }) }, icon('plus', 16), 'Suggest keywords')));
       body.appendChild(noteNode(r));
@@ -3370,9 +3490,10 @@
 
     var form = h('div.form',
       text('title', 'Title', { rows: 3, serif: true }),
-      aiBox,
-      conceptList.length ? h('div.field', h('span.field-label', 'Concepts'), conceptCloud) : null,
-      h('div.field', h('span.field-label', conceptList.length ? 'Keywords in no Concept' : 'Keywords'), tagCloud),
+      // (the Simple version: no AI, Concepts or keywords here; the paper keeps the keywords it has)
+      simple() ? null : aiBox,
+      conceptList.length && !simple() ? h('div.field', h('span.field-label', 'Concepts'), conceptCloud) : null,
+      simple() ? null : h('div.field', h('span.field-label', conceptList.length ? 'Keywords in no Concept' : 'Keywords'), tagCloud),
       h('label.field', h('span.field-label', 'Kind'), typeSelect),
       text('authors', 'Authors', { rows: 3, caps: 'words', hint: 'One per line, family name first: Curie, Marie' }),
       h('div.field-row', text('year', 'Year', { mode: 'numeric' }), text('volume', 'Volume'), text('issue', 'Issue')),
@@ -3458,7 +3579,7 @@
     // every AI service set up is asked at once which of your keywords and Concepts (by name) fit this paper; the
     // ones they choose are switched on as they come back, and marked
     function askAi() {
-      if (!existing || demo || !T.configured() || !T.matchLabels || !r.title) return;
+      if (!existing || demo || simple() || !T.configured() || !T.matchLabels || !r.title) return;
       var kw = S.tagCounts().map(function (t) { return t.tag; }).slice(0, 400);
       var cn = conceptList.map(function (c) { return c.name; });
       if (!kw.length && !cn.length) return;
@@ -4198,7 +4319,7 @@
   }
 
   function autoSuggest(id) {
-    if (demo) return;   // the tour's examples are not sent to an AI service
+    if (demo || simple()) return;   // the tour's examples are not sent to an AI service; the Simple version has no AI
     if (T.configured() && T.settings().auto) suggestTags(id, true);
   }
 
@@ -4739,6 +4860,7 @@
         });
       });
       words.sort(function (a, b) { return a.replace(/^@/, '').length - b.replace(/^@/, '').length; });
+      if (simple()) words = [];   // (the Simple version shows no keywords: only who shared or sent a paper, or the search that found it)
       function tags(l) { return l.map(function (src) { return h('span.ltag', { style: '--c:' + labelColour(src.name) }, src.name); }); }
       // names joined as in a sentence: A, B and C
       function joined(l) {
@@ -4845,7 +4967,12 @@
     if (repos && head) head.insertBefore(repos, tags);
     // at the bottom right: its free PDF to read (it stays in the Public library), and its page at the publisher
     var acts = [readPdfButton(r), publisherLink(r)].filter(Boolean);
-    if (acts.length && tags) { tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts)); }
+    if (acts.length && tags) {
+      tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts));
+      // no line under the citation (nothing to say about what brought it): they stand at the end of the citation's row,
+      // which keeps clear of them
+      if (!tags.querySelector('.pcard-src')) card.classList.add('acts-on-meta');
+    }
     card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }
       if (textChosen()) return;   // held to select text: the paper stays as it is
@@ -5241,7 +5368,7 @@
     var entry = null, r = x.ref || x;
     var built = buildPanel(card || h('div.pcard'), x, ctx || {}, function () { if (entry) entry.close(); }, true);
     built.panel.classList.add('is-boxed');
-    var lib = libraryShareChoices();
+    var lib = simple() ? null : libraryShareChoices();   // (the Simple version: who opens your whole library is on your profile only)
     entry = D.sheet({ title: 'Share', onClose: function () { built.panel.flush(); } },
       h('div.sheet-pad.share-sheet',
         h('p.sheet-note.flush.share-box-title', r.title || ''),
@@ -6008,8 +6135,9 @@
       if (!net) { netOn = false; netPick = null; }
       netBtn.classList.toggle('is-on', netOn);
       netBtn.setAttribute('aria-pressed', netOn ? 'true' : 'false');
-      el.classList.toggle('is-net', netOn);
-      if (netOn) { cloud.appendChild(netGraph(net, items)); paintPanel(); return; }
+      // (the Simple version: no filters, boxes or network; they are hidden, and nothing is filtered: see draw)
+      el.classList.toggle('is-net', netOn && !simple());
+      if (netOn && !simple()) { cloud.appendChild(netGraph(net, items)); paintPanel(); return; }
       var seen = {}, groups = { shared: [], published: [], journal: [], search: [] };
       function add(src) {
         if (seen[src.key]) return;
@@ -6442,17 +6570,20 @@
         if (!waiting && !refreshing) {
           body.appendChild(h('div.empty.bookcase-empty',
             h('h2.empty-title', 'Nothing here yet'),
-            h('p.empty-text', 'Read authors and journals in Search logic (privately) and their new papers arrive here. Follow people on the Tesseract network and the papers they share arrive too.'),
-            roots.network ? h('button.btn.btn-primary.empty-import', { type: 'button', onclick: guard(function () { showRoot('network'); }) }, 'Find authors to read') : null));
+            h('p.empty-text', simple() ? 'Follow people on the Tesseract network and the papers they share arrive here. Papers sent to you come here too.'
+              : 'Read authors and journals in Search logic (privately) and their new papers arrive here. Follow people on the Tesseract network and the papers they share arrive too.'),
+            roots.network ? h('button.btn.btn-primary.empty-import', { type: 'button', onclick: guard(function () { showRoot('network'); }) }, simple() ? 'My network' : 'Find authors to read') : null));
         }
         return;
       }
       var list = items.slice();
+      var plain = simple();   // the Simple version: every paper, one by one (no chips, timeline, boxes or network)
       if (feedQuery) list = filtered(list);
       // a paper stays if it has one of the chips switched on (the network shown: the author tapped in it, if any)
-      if (netOn) { if (netPick) list = list.filter(function (x) { return byAuthor(x, netPick); }); }
+      if (plain) { /* nothing is filtered */ }
+      else if (netOn) { if (netPick) list = list.filter(function (x) { return byAuthor(x, netPick); }); }
       else if (picked.length) list = list.filter(passes);
-      if (within) {
+      if (within && !plain) {
         var since = Date.now() - within * 86400000;
         list = list.filter(function (x) { return endOf(x.at) >= since; });
       }
@@ -6475,7 +6606,7 @@
       if (done.length) list = list.filter(function (x) { return !(x.copied && !copiedNow[keyOf(x)]); });
       var fresh = list.filter(function (x) { return x.fresh; }).length;
       // no banner for the new papers: they are shown together, as New, already
-      if (boxView && !feedQuery) {
+      if (boxView && !feedQuery && !plain) {
         // folded filters, boxes on: the papers in coloured boxes by the filter page shown, as in the Personal library
         lastShownAll = true;
         drawBoxes(list);
@@ -6502,7 +6633,8 @@
     function drawTail(done, lowPart, notices) {
       if (loadingMore) body.appendChild(h('div.online-status.case-status', h('div.spinner', { 'aria-hidden': 'true' }), h('span', 'Finding older papers\u2026')));
       else if (noMore && !feedQuery) body.appendChild(h('p.case-status.search-note.caught-up', icon('check', 14), 'You\u2019re all caught up'));
-      else if (!feedQuery && bridge.feedMore && !demo) body.appendChild(h('button.btn.btn-quiet.btn-block.feed-load-more', { type: 'button', onclick: guard(loadOlder) }, 'Load more'));
+      // (the Simple version with nothing read: only your network's papers are here, and there are no older ones to fetch)
+      else if (!feedQuery && bridge.feedMore && !demo && !(simple() && !S.follows().length)) body.appendChild(h('button.btn.btn-quiet.btn-block.feed-load-more', { type: 'button', onclick: guard(loadOlder) }, 'Load more'));
       if (done.length) {
         // copied to the Personal library before this visit: after a green line, a green box, folded to author et al. rows
         body.appendChild(h('div.moved-part', feedBox('Moved to Personal library', '\u0000moved', done.slice(0, 300), false, '#3fae6a')));
@@ -7030,13 +7162,21 @@
   function placeCorner(card) {
     var corner = card.querySelector('.pcard-corner'), meta = card.querySelector('.pcard-meta'), tags = card.querySelector('.pcard-tags');
     if (!corner || !meta || !tags || !card.isConnected) return;
+    var acts = card.querySelector('.pcard-acts');
+    if (acts && acts.parentNode === meta) tags.appendChild(acts);   // (the Simple version put it on the citation's row: back first)
     if (corner.parentNode !== tags) tags.insertBefore(corner, tags.querySelector('.pcard-acts'));
-    meta.classList.remove('has-corner');
-    if (card.classList.contains('is-open') || corner.classList.contains('is-quiet') || !corner.offsetWidth) return;
+    meta.classList.remove('has-corner', 'has-tools');
+    if (card.classList.contains('is-open')) return;
+    var shown = !corner.classList.contains('is-quiet') && corner.offsetWidth > 0;
+    if (!shown && !simple()) return;
     var range = root.document.createRange();
     range.selectNodeContents(meta);
     var used = range.getBoundingClientRect().width, room = meta.clientWidth;
-    if (used + corner.offsetWidth + 12 <= room) { meta.appendChild(corner); meta.classList.add('has-corner'); }
+    var cw = shown ? corner.offsetWidth : 0, aw = acts ? acts.offsetWidth : 0;
+    if (shown && used + cw + 12 <= room) { meta.appendChild(corner); meta.classList.add('has-corner'); used += cw + 6; shown = false; }
+    // the Simple version shows no keywords on a paper: its link and pen go on the citation's row too when they fit there
+    // (the PDF button, if shown, is there already), so a closed paper is two rows
+    if (simple() && acts && aw && !shown && used + aw + 12 <= room) { meta.appendChild(acts); meta.classList.add('has-corner', 'has-tools'); }
   }
 
   /** The note inside an open paper, under its header: shown as faint yellow text, or written in a box right there. */
@@ -7480,7 +7620,8 @@
         openShelves = {}; ixMemo = null; ixKey = ''; pagedOnce = false;
         o.clear = true; o.page = 0;
       }
-      if (o.clear) { path = []; hist = [[]]; hi = 0; headMemo = null; span = SPAN_ALL; slider.paint(span); folderQuery = ''; top.set(''); }
+      if (o.clear || simple()) { path = []; hist = [[]]; hi = 0; headMemo = null; span = SPAN_ALL; slider.paint(span); }   // (Simple: no chips, no timeline)
+      if (o.clear) { folderQuery = ''; top.set(''); }
       if (typeof o.open === 'boolean') filterOpen = o.open;
       if (typeof o.boxes === 'boolean') boxView = o.boxes;
       paintBoxBtn();
@@ -7859,7 +8000,8 @@
         labelsBox.hidden = true;
         fold.node.hidden = true;
         body.appendChild(h('div.empty.bookcase-empty', h('h2.empty-title', 'Your library is empty'),
-          h('p.empty-text', 'Add papers with Import (links, DOIs, PDFs or a file), or find them with the search in Search logic. Their keywords appear here; tap one to see only its papers.'),
+          h('p.empty-text', simple() ? 'Add papers with Import (links, DOIs, PDFs or a file), or find them in Search.'
+            : 'Add papers with Import (links, DOIs, PDFs or a file), or find them with the search in Search logic. Their keywords appear here; tap one to see only its papers.'),
           h('button.btn.btn-primary.empty-import', { type: 'button', onclick: guard(openImportPapers) }, 'Import papers'),
           h('div.keeper',
             h('p.empty-text', 'Reinstalled Tesseract? Bring back your papers, keywords, notes and what you read.'),
@@ -7890,7 +8032,7 @@
       }
       if (res.inAbstract) body.appendChild(h('p.case-status.search-note', 'Found in the abstracts'));
       // searching: one list, as found; one by one: newest published first
-      if (folderQuery || !boxView) {
+      if (folderQuery || !boxView || simple()) {   // (the Simple version: always one by one)
         flatIds = inside.map(function (p) { return p.id; });
         if (!folderQuery) {
           var at = {}, when = {};
@@ -8147,6 +8289,8 @@
     var parsed = G.parseVocab(text);
     if (!parsed.keywords.length && !parsed.concepts.length) { D.toast('No keywords could be read from that file'); return; }
     if (!S.all({}).length) { D.toast('Add some papers first.'); return; }
+    // (keywords and Concepts are in the Advanced version: said, with the way there)
+    if (simple()) { D.toast('A keywords file needs the Advanced version', 'Switch', guard(function () { setMode('advanced', true); importVocab(text); })); return; }
     pendingVocab = parsed;
     showRoot('library');   // its first subtab, Keywords, draws the changes
     // already on that tab: drawn again here
@@ -10438,12 +10582,13 @@
       var joinedN = S.joinVersionPairs ? S.joinVersionPairs() : 0;
       if (joinedN) root.setTimeout(function () { D.toast(joinedN === 1 ? 'A preprint joined its journal version' : joinedN + ' preprints joined their journal versions'); }, 1600);
     } catch (e) { /* the library as it is */ }
+    loadMode();   // Simple or Advanced, as kept: before anything is drawn
     roots.library = buildLibrary();
     roots.folders = buildFolders();
     roots.feed = buildFeed();
     if (TESS.people) {
       var built = TESS.people.build({
-        openMenu: openMainMenu, push: push, pop: pop, frame: frame, guard: guard, keepBeforeSignOut: keepBeforeSignOut, helpButton: helpButton, tourItem: tourItem, afterTour: afterTour, top: top, syncTabs: syncTabs, openPickList: openPickList, openPerson: openPerson, scanNetwork: function (seed) { openReadingNetwork(seed); },
+        openMenu: openMainMenu, push: push, pop: pop, frame: frame, guard: guard, keepBeforeSignOut: keepBeforeSignOut, helpButton: helpButton, tourItem: tourItem, afterTour: afterTour, top: top, syncTabs: syncTabs, openPickList: openPickList, openPerson: openPerson, simple: simple, scanNetwork: function (seed) { openReadingNetwork(seed); },
         readSheet: readSheet, openDetail: openDetail, paperBox: paperBox, noteSheet: noteSheet, labelColour: labelColour, refreshLibrary: refreshLibrary, chooseOnline: chooseOnline, sourceNode: sourceNode,
         depth: function () { return stack.length; }, rootName: function () { return rootName; }, bridge: function () { return bridge; },
         displayName: displayName, readButton: readButton, openTagSetup: openTagSetup, manageFollow: function (f) { roots.feed.manageFollow(f); }, followJournal: function () { roots.feed.followJournal(); }, journalList: function () { roots.feed.journalList(); }, followSource: function (j) { roots.feed.followSource(j); }, shortJournal: shortJournal, feedChanged: function () { if (roots.feed && roots.feed.render) roots.feed.render(); }, feedNow: feedNow, askNotify: askNotifyNow, editJournalGroups: editJournalGroups, editAuthorGroups: editAuthorGroups, groupNode: groupNode, groupsLine: groupsLine, conceptTag: conceptTag, journalFollowing: function (j) { return S.follows().some(function (f) { return f.oa === O.journalFollow(j, []).oa; }); }
@@ -10480,6 +10625,8 @@
     if (WEB) initWeb();
     root.setTimeout(guard(askDataFolder), 2500);
     paintTourDone();
+    // the very first start: Simple or Advanced? Then the tour's offer (it waits for the answer)
+    root.setTimeout(guard(askMode), 700);
     root.setTimeout(guard(offerTour), 4500);
     root.setTimeout(guard(function () {
       N.sweep(function (id) {
@@ -10997,5 +11144,7 @@
   }
 
   root.__openDetailForTest = function (id) { openDetail(id); };
-  TESS.views = { init: init, back: back, handleEvents: handleEvents, applyTheme: applyTheme, reportError: reportError, keepNow: function (f, flush) { keepNow(!!f, !!flush); }, editJournalGroups: editJournalGroups };
+  TESS.views = { init: init, back: back, handleEvents: handleEvents, applyTheme: applyTheme, reportError: reportError, keepNow: function (f, flush) { keepNow(!!f, !!flush); }, editJournalGroups: editJournalGroups,
+    // Simple or Advanced: which it is, switching it, and the first start's question
+    mode: function () { return simple() ? 'simple' : 'advanced'; }, setMode: function (m) { setMode(m, true); }, askMode: askMode };
 })(window);

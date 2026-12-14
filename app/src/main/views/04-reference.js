@@ -30,7 +30,8 @@
       var notes = noticesNode(r);
       if (notes) body.insertBefore(notes, body.firstChild);
       body.appendChild(pdfNode(r));
-      body.appendChild(h('div.d-tools',
+      // (the Simple version: the paper, its PDF, its abstract and your note; no AI, no citations, no keywords)
+      if (!simple()) body.appendChild(h('div.d-tools',
         h('button.btn.btn-outline', { type: 'button', onclick: guard(function () { openSummary(id); }) }, icon('sparkle', 18), 'Summarize'),
         (r.doi || r.pmid) ? h('button.btn.btn-outline', { type: 'button', onclick: guard(function () { openCitations(S.get(id), 'references'); }) }, 'References') : null,
         (r.doi || r.pmid) ? h('button.btn.btn-outline', { type: 'button', onclick: guard(function () { openCitations(S.get(id), 'citations'); }) }, 'Cited by') : null));
@@ -39,7 +40,7 @@
       if (r.abstract) {
         body.appendChild(h('div.d-abstract.selectable', r.abstract.split(/\n+/).map(function (p) { return h('p', p); })));
       }
-      body.appendChild(h('div.d-tags', r.tags.map(function (t) {
+      if (!simple()) body.appendChild(h('div.d-tags', r.tags.map(function (t) {
         return h('button.tag', { type: 'button', onclick: guard(function () { showRoot('folders'); if (roots.folders.showTag) roots.folders.showTag(t); }) }, t);
       }), h('button.tag.tag-add', { type: 'button', onclick: guard(function () { suggestTags(id, false); }) }, icon('plus', 16), 'Suggest keywords')));
       body.appendChild(noteNode(r));
@@ -316,9 +317,10 @@
 
     var form = h('div.form',
       text('title', 'Title', { rows: 3, serif: true }),
-      aiBox,
-      conceptList.length ? h('div.field', h('span.field-label', 'Concepts'), conceptCloud) : null,
-      h('div.field', h('span.field-label', conceptList.length ? 'Keywords in no Concept' : 'Keywords'), tagCloud),
+      // (the Simple version: no AI, Concepts or keywords here; the paper keeps the keywords it has)
+      simple() ? null : aiBox,
+      conceptList.length && !simple() ? h('div.field', h('span.field-label', 'Concepts'), conceptCloud) : null,
+      simple() ? null : h('div.field', h('span.field-label', conceptList.length ? 'Keywords in no Concept' : 'Keywords'), tagCloud),
       h('label.field', h('span.field-label', 'Kind'), typeSelect),
       text('authors', 'Authors', { rows: 3, caps: 'words', hint: 'One per line, family name first: Curie, Marie' }),
       h('div.field-row', text('year', 'Year', { mode: 'numeric' }), text('volume', 'Volume'), text('issue', 'Issue')),
@@ -404,7 +406,7 @@
     // every AI service set up is asked at once which of your keywords and Concepts (by name) fit this paper; the
     // ones they choose are switched on as they come back, and marked
     function askAi() {
-      if (!existing || demo || !T.configured() || !T.matchLabels || !r.title) return;
+      if (!existing || demo || simple() || !T.configured() || !T.matchLabels || !r.title) return;
       var kw = S.tagCounts().map(function (t) { return t.tag; }).slice(0, 400);
       var cn = conceptList.map(function (c) { return c.name; });
       if (!kw.length && !cn.length) return;

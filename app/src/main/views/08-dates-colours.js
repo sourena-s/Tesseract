@@ -413,13 +413,21 @@
   function placeCorner(card) {
     var corner = card.querySelector('.pcard-corner'), meta = card.querySelector('.pcard-meta'), tags = card.querySelector('.pcard-tags');
     if (!corner || !meta || !tags || !card.isConnected) return;
+    var acts = card.querySelector('.pcard-acts');
+    if (acts && acts.parentNode === meta) tags.appendChild(acts);   // (the Simple version put it on the citation's row: back first)
     if (corner.parentNode !== tags) tags.insertBefore(corner, tags.querySelector('.pcard-acts'));
-    meta.classList.remove('has-corner');
-    if (card.classList.contains('is-open') || corner.classList.contains('is-quiet') || !corner.offsetWidth) return;
+    meta.classList.remove('has-corner', 'has-tools');
+    if (card.classList.contains('is-open')) return;
+    var shown = !corner.classList.contains('is-quiet') && corner.offsetWidth > 0;
+    if (!shown && !simple()) return;
     var range = root.document.createRange();
     range.selectNodeContents(meta);
     var used = range.getBoundingClientRect().width, room = meta.clientWidth;
-    if (used + corner.offsetWidth + 12 <= room) { meta.appendChild(corner); meta.classList.add('has-corner'); }
+    var cw = shown ? corner.offsetWidth : 0, aw = acts ? acts.offsetWidth : 0;
+    if (shown && used + cw + 12 <= room) { meta.appendChild(corner); meta.classList.add('has-corner'); used += cw + 6; shown = false; }
+    // the Simple version shows no keywords on a paper: its link and pen go on the citation's row too when they fit there
+    // (the PDF button, if shown, is there already), so a closed paper is two rows
+    if (simple() && acts && aw && !shown && used + aw + 12 <= room) { meta.appendChild(acts); meta.classList.add('has-corner', 'has-tools'); }
   }
 
   /** The note inside an open paper, under its header: shown as faint yellow text, or written in a box right there. */

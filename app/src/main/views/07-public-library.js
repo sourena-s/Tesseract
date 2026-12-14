@@ -418,8 +418,9 @@
       if (!net) { netOn = false; netPick = null; }
       netBtn.classList.toggle('is-on', netOn);
       netBtn.setAttribute('aria-pressed', netOn ? 'true' : 'false');
-      el.classList.toggle('is-net', netOn);
-      if (netOn) { cloud.appendChild(netGraph(net, items)); paintPanel(); return; }
+      // (the Simple version: no filters, boxes or network; they are hidden, and nothing is filtered: see draw)
+      el.classList.toggle('is-net', netOn && !simple());
+      if (netOn && !simple()) { cloud.appendChild(netGraph(net, items)); paintPanel(); return; }
       var seen = {}, groups = { shared: [], published: [], journal: [], search: [] };
       function add(src) {
         if (seen[src.key]) return;
@@ -852,17 +853,20 @@
         if (!waiting && !refreshing) {
           body.appendChild(h('div.empty.bookcase-empty',
             h('h2.empty-title', 'Nothing here yet'),
-            h('p.empty-text', 'Read authors and journals in Search logic (privately) and their new papers arrive here. Follow people on the Tesseract network and the papers they share arrive too.'),
-            roots.network ? h('button.btn.btn-primary.empty-import', { type: 'button', onclick: guard(function () { showRoot('network'); }) }, 'Find authors to read') : null));
+            h('p.empty-text', simple() ? 'Follow people on the Tesseract network and the papers they share arrive here. Papers sent to you come here too.'
+              : 'Read authors and journals in Search logic (privately) and their new papers arrive here. Follow people on the Tesseract network and the papers they share arrive too.'),
+            roots.network ? h('button.btn.btn-primary.empty-import', { type: 'button', onclick: guard(function () { showRoot('network'); }) }, simple() ? 'My network' : 'Find authors to read') : null));
         }
         return;
       }
       var list = items.slice();
+      var plain = simple();   // the Simple version: every paper, one by one (no chips, timeline, boxes or network)
       if (feedQuery) list = filtered(list);
       // a paper stays if it has one of the chips switched on (the network shown: the author tapped in it, if any)
-      if (netOn) { if (netPick) list = list.filter(function (x) { return byAuthor(x, netPick); }); }
+      if (plain) { /* nothing is filtered */ }
+      else if (netOn) { if (netPick) list = list.filter(function (x) { return byAuthor(x, netPick); }); }
       else if (picked.length) list = list.filter(passes);
-      if (within) {
+      if (within && !plain) {
         var since = Date.now() - within * 86400000;
         list = list.filter(function (x) { return endOf(x.at) >= since; });
       }
@@ -885,7 +889,7 @@
       if (done.length) list = list.filter(function (x) { return !(x.copied && !copiedNow[keyOf(x)]); });
       var fresh = list.filter(function (x) { return x.fresh; }).length;
       // no banner for the new papers: they are shown together, as New, already
-      if (boxView && !feedQuery) {
+      if (boxView && !feedQuery && !plain) {
         // folded filters, boxes on: the papers in coloured boxes by the filter page shown, as in the Personal library
         lastShownAll = true;
         drawBoxes(list);
@@ -912,7 +916,8 @@
     function drawTail(done, lowPart, notices) {
       if (loadingMore) body.appendChild(h('div.online-status.case-status', h('div.spinner', { 'aria-hidden': 'true' }), h('span', 'Finding older papers\u2026')));
       else if (noMore && !feedQuery) body.appendChild(h('p.case-status.search-note.caught-up', icon('check', 14), 'You\u2019re all caught up'));
-      else if (!feedQuery && bridge.feedMore && !demo) body.appendChild(h('button.btn.btn-quiet.btn-block.feed-load-more', { type: 'button', onclick: guard(loadOlder) }, 'Load more'));
+      // (the Simple version with nothing read: only your network's papers are here, and there are no older ones to fetch)
+      else if (!feedQuery && bridge.feedMore && !demo && !(simple() && !S.follows().length)) body.appendChild(h('button.btn.btn-quiet.btn-block.feed-load-more', { type: 'button', onclick: guard(loadOlder) }, 'Load more'));
       if (done.length) {
         // copied to the Personal library before this visit: after a green line, a green box, folded to author et al. rows
         body.appendChild(h('div.moved-part', feedBox('Moved to Personal library', '\u0000moved', done.slice(0, 300), false, '#3fae6a')));

@@ -36,6 +36,11 @@ them, deploy by hand (this computer is signed in and linked to the project):
   old library files and folders (`eagle-library.json`, `Download/Nightowl`, ...) that are still read, migrations
   already on the server, and the alias and passwords inside `app/tesseract.keystore`. Do not remove those fallbacks.
 - Keywords and Concepts start with a capital letter. Text in the app is short and plain.
+- Two versions, Simple and Advanced (meta `app_mode`, device only; `simple()` in the views, `ui.simple()` in
+  `people.js`, `body.is-simple` in `app.css`). Advanced is everything. Simple only searches papers, keeps them in the
+  Personal library and sends or shares them on the network: anything new that is about keywords, Concepts, the search
+  logic, AI, the reading network or other people's libraries must be put away in Simple (never deleted), and a tour
+  step shows there only with a `simple` text. Tests: no first-start question unless `openApp({ firstRun: true })`.
 
 ## Code map
 
@@ -60,7 +65,7 @@ them, deploy by hand (this computer is signed in and linked to the project):
 npm test                                          # check its exit code, not only its output
 node supabase/tests/functions.test.mjs
 sh supabase/tests/run.sh                          # needs a local Postgres (PGHOST, PGPORT, PGUSER)
-node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words, search-online, find-chips, concept-drop, repo-chips, kw-drop, tree, paper-links, profile-scan
+node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words, search-online, find-chips, concept-drop, repo-chips, kw-drop, tree, paper-links, profile-scan, simple-mode
 ```
 
 The older browser tests (`ui`, `people`, `ribbon`, `tags` and others) already fail on main; see the README's *Later*.

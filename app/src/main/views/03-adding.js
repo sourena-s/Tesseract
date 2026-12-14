@@ -188,7 +188,7 @@
     var about = [author.institution, author.orcid ? 'ORCID ' + author.orcid : '', author.topics.join(', ')].filter(function (x) { return x; });
     card = TESS.people ? TESS.people.authorCard(author, readBtn, about.join(' \u2013 ')) : null;
     var head = h('div.person-head',
-      card ? card.node : [about.length ? h('p.person', about.join(' \u2013 ')) : null, readBtn],
+      card ? card.node : [about.length ? h('p.person', about.join(' \u2013 ')) : null, simple() ? null : readBtn],
       keywords.length ? h('button.btn.btn-quiet.person-all', { type: 'button', onclick: guard(function () { pop(); openPerson(author, ref, []); }) },
         'Show all ' + (author.works ? author.works + ' ' : '') + 'papers') : null,
       h('h2.section-title.papers-title', 'Papers'));
@@ -414,7 +414,7 @@
     var cur = top();
     if (cur && cur.refId === job.id && cur.onShow) cur.onShow();
     var msg = ev.savedTo ? 'PDF attached and saved to ' + ev.savedTo : 'PDF attached. ' + (ev.saveProblem || '');
-    if (T.configured() && !(T.settings().auto)) D.toast(msg, 'Summarize', guard(function () { openSummary(job.id); }));
+    if (T.configured() && !(T.settings().auto) && !simple()) D.toast(msg, 'Summarize', guard(function () { openSummary(job.id); }));
     else D.toast(msg);
     autoSuggest(job.id);
   }

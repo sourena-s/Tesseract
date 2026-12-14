@@ -172,6 +172,8 @@
     var parsed = G.parseVocab(text);
     if (!parsed.keywords.length && !parsed.concepts.length) { D.toast('No keywords could be read from that file'); return; }
     if (!S.all({}).length) { D.toast('Add some papers first.'); return; }
+    // (keywords and Concepts are in the Advanced version: said, with the way there)
+    if (simple()) { D.toast('A keywords file needs the Advanced version', 'Switch', guard(function () { setMode('advanced', true); importVocab(text); })); return; }
     pendingVocab = parsed;
     showRoot('library');   // its first subtab, Keywords, draws the changes
     // already on that tab: drawn again here

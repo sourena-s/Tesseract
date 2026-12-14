@@ -32,9 +32,10 @@
     lib.recent = h('div.search-recent');
     // what the search box takes, each with what it does (a line of code alone told nobody)
     function tip(code, what) { return h('li', h('span.search-tip-key', h('code', code)), h('span.search-tip-what', what)); }
+    lib.hintText = h('p.search-hint-text');
     lib.hint = h('div.search-hint',
       h('h2.search-hint-title', 'Search online'),
-      h('p.search-hint-text', 'Papers, authors, journals and people on the network. Your own papers are in the Personal library.'),
+      lib.hintText,
       h('ul.search-tips',
         tip('"exact phrase"', 'These words, together'),
         tip('-word', 'Papers without it'),
@@ -54,6 +55,11 @@
     var seg = h('div.segment.search-tabs', { role: 'tablist' });
     function drawSeg() {
       D.clear(seg);
+      // the Simple version: the search alone (its logic and its subtabs are in Advanced)
+      seg.hidden = simple();
+      lib.hintText.textContent = simple() ? 'Papers, authors and people on the network. Tap a paper to add it to your Personal library.'
+        : 'Papers, authors, journals and people on the network. Your own papers are in the Personal library.';
+      if (simple()) return;
       // the search box above is for searching; the subtabs are the Search logic: the keywords and Concepts it is written
       // with, the authors and the journals you read (tapped again: back to the search)
       [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']].forEach(function (t) {
@@ -69,6 +75,7 @@
     lib.fab = h('button.fab', { type: 'button', 'aria-label': 'Add references', onclick: guard(openAddSheet) }, icon('plus', 28));
     function showSub(name) {
       if (name === 'reading') name = 'authors';
+      if (simple()) name = 'search';
       if (name !== 'concepts') Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
       sub = name;
       drawSeg();
@@ -86,7 +93,9 @@
     lib.view = {
       el: el, body: lib.body,
       showSub: showSub,
-      onEnter: function () { showSub('concepts'); },   // every switch to this tab: its first subtab
+      onEnter: function () { showSub(simple() ? 'search' : 'concepts'); },   // every switch to this tab: its first subtab (Simple: the search)
+      // Simple or Advanced was switched: the subtabs come or go, and what was found is asked for again
+      modeChanged: function () { showSub('search'); lib.lastFind = ''; if (onlineQuery()) findSoon(0); },
       refresh: function () {
         D.clear(readHost);
         // Keywords and Concepts: made, merged and renamed here (by hand or with AI), drawn afresh on each visit
@@ -162,7 +171,8 @@
   function whoToFind(q) {
     if (O.oneId(q) || /(^|\s)-\S|"|\b(?:year|title|author|keyword|tag):|\b(?:AND|OR|NOT)\b|[()]/.test(q)) return { authors: false, journals: false };
     var words = q.split(/\s+/).filter(Boolean);
-    return { authors: words.length <= 4 && !/\d/.test(q), journals: words.length <= 8 };
+    // (the Simple version reads no journals: none are looked for)
+    return { authors: words.length <= 4 && !/\d/.test(q), journals: words.length <= 8 && !simple() };
   }
 
   function setQuery(q) {
@@ -207,7 +217,7 @@
     var one = !!O.oneId(q);
     // following a search: its plain words (a DOI names one paper; filters are for searching now)
     var words = one ? '' : O.parseOnline(q).plain;
-    var follow = words ? followButton(function (kw) { return O.searchFollow(words, kw); }, tagSuggestions()) : null;
+    var follow = words && !simple() ? followButton(function (kw) { return O.searchFollow(words, kw); }, tagSuggestions()) : null;
     var more = h('button.btn.btn-outline.btn-block.online-more', { type: 'button', hidden: true }, 'Show more');
     host.appendChild(h('div.online-papers-head', h('h2.section-title', 'Papers', count), follow));
     host.appendChild(status);

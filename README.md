@@ -42,6 +42,22 @@ Needs Android 7.0 or newer.
 - **Citations**: *References* and *Cited by* on each reference (OpenAlex; Europe PMC as fallback), with boxes to tick papers to add. A free OpenAlex key can be set in *Export and settings*.
 - **Scanning**: photograph a poster, slide or printed reference, or share a screenshot; the text is read on the phone (ML Kit) and the paper is looked up.
 - **AI** (optional, your own keys; online only): Anthropic Claude (Opus 5.5 by default, or Sonnet 5.5, Haiku 5.5, Fable 5.2 or any model your key offers; a paid key from the Claude Console), Google Gemini, Groq, OpenRouter, Mistral, Cerebras, GitHub Models (free keys) or any OpenAI-compatible service. Each time you start an AI job (keywords for a paper, Organise, a summary) a sheet asks which services and which model each; ask one, or several at once, and a reviser you choose merges their answers into the final one. Keywords made on their own when a paper is added use the last choice. Used for keyword suggestions, Organise keywords and *Summarize*, which is saved to the note only if you tap *Save to note*. The request for keywords can be edited (by default 10 per paper, at least 5 new, covering the disease and the methods, in British English). Only Gemini reads the PDF itself; the others get its first pages' text or the abstract.
+- **Simple or Advanced**: two versions of the same app. The very first start asks which one (one of the two is
+  tapped: the phone's Back leaves the app and it is asked again; the tour's offer waits for the answer); an install
+  from before the question stays *Advanced*, as it was.
+  The three-stripe menu switches at any time (*Simple version* / *Advanced version*, with Undo), and the choice is kept
+  on the device (not in the backup). **Advanced** is everything described here. **Simple** has only: searching papers
+  online and adding them to the Personal library (its papers one by one, newest first, with their abstract, PDF, note
+  and the pen; no chips, timeline, boxes or keywords shown), the Public library as the place where papers from your
+  network arrive (shared by people you follow, or sent to you; no filters), and My network (profile, following,
+  messages, sending a paper privately, sharing it publicly). Put away in Simple: keywords and Concepts (Keywords,
+  Tree), the search logic (reading authors, journals and searches: no *Read* or *Follow this search*, no journals in
+  the search results), AI (summaries, keyword suggestions, Organise; none runs on its own either), *References* and
+  *Cited by*, the reading network and its scans, other people's libraries, sharing or importing a reading logic.
+  Nothing is deleted by switching: keywords stay on their papers, and Concepts, what you read and its new papers are
+  all there again in Advanced (papers an existing search logic brings keep arriving in the Public library meanwhile).
+  A reading logic that is still shared keeps its switch on the Simple profile, so it can be switched off. The tour in
+  Simple has only the steps for what Simple has, in its own words.
 - **Tour**: offered on the first start (with a box to not ask again), a green arrow and a card through the four tabs,
   with a progress bar. It runs on an example library of its own (papers of Einstein, Newton, Galileo and others, with
   keywords, Concepts, a reading logic and new papers), kept in memory and gone when the tour ends: your library is not
@@ -553,6 +569,7 @@ node web-tests/people.test.js            # the People screens (Playwright)
 node web-tests/endorse.test.js           # the coauthor approval page (Playwright)
 node web-tests/search-online.test.js     # Search logic online: operators, paging, identifiers, HTTP 429 (Playwright)
 node web-tests/find-chips.test.js        # Search logic, Keywords: Concepts first, and the boxes that find chips (Playwright)
+node web-tests/simple-mode.test.js       # Simple or Advanced: the first start's question, the Simple screens, switching (Playwright)
 ```
 
 The UI tests replace the Java layer with `web-tests/mock-bridge.js`, which implements the same contract.

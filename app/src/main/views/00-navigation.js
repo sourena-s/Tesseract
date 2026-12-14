@@ -20,6 +20,13 @@
   var stack = [];
   var roots = {}, rootName = 'folders', tabbar = null;
 
+  // ---- the two versions of the app (kept on this device, meta app_mode; chosen on the first start, switched in the
+  // three-stripe menu). Advanced: everything. Simple: search papers, keep them in the Personal library, and send or
+  // share them on the network; the rest (keywords and Concepts, the search logic, AI, the reading network, other
+  // people's libraries) is put away, never deleted: it is all there again in Advanced.
+  var simpleMode = false;
+  function simple() { return simpleMode; }
+
   function top() { return stack[stack.length - 1]; }
 
   /** The top-level places. Only shown while no other screen is open. */
@@ -99,9 +106,13 @@
       return h('button.tab', { type: 'button', role: 'tab', 'data-root': name, onclick: guard(function () { showRoot(name); }) },
         h('span.tab-icon', icon(ic, 22), name === 'feed' || name === 'network' ? h('span.tab-badge', { hidden: true, 'data-for': name }) : null), h('span.tab-label', label));
     }
-    tabbar = h('nav.tabbar', { role: 'tablist' }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
-      tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
-    doc.getElementById('app').appendChild(tabbar);
+    // the Simple version: the third tab only searches (no search logic under it)
+    var bar = h('nav.tabbar', { role: 'tablist' }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
+      simpleMode ? tab('library', 'search', 'Search') : tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
+    // (drawn again when the version changes: in the same place)
+    if (tabbar && tabbar.parentNode) tabbar.parentNode.replaceChild(bar, tabbar);
+    else doc.getElementById('app').appendChild(bar);
+    tabbar = bar;
   }
 
   function push(view) {
@@ -135,6 +146,7 @@
 
   /** Android back button. Returns false when there is nothing left to close (the app then exits). */
   function back() {
+    if (modeAsking) return false;   // the first start's question (Simple or Advanced?): Back leaves the app, and it is asked again
     if (tourOn) { tourOn.end(); return true; }   // back ends the tour
     if (D.closeTopOverlay()) return true;
     if (pick) { endPick(); return true; }

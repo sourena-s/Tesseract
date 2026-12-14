@@ -76,6 +76,8 @@
   var POLL_MS = 60000, THREAD_POLL_MS = 10000;
 
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+  /** The Simple version of the app (see views.js): following, messages and sharing papers; nothing of the reading logic. */
+  function simple() { return !!(ui && ui.simple && ui.simple()); }
 
   // ---- photos: lists carry only has_photo; the photos come once per person (photos RPC) and are kept while the app runs
   var photoCache = {}, photoOrder = [], photoWant = {}, photoTimer = null;
@@ -493,7 +495,7 @@
       seen[p.id] = true; people.push(personRow(p));
     });
     group('People', people);
-    var reads = S.follows().filter(function (f) { return (f.kind === 'author' || f.kind === 'journal') && has(f.label); });
+    var reads = simple() ? [] : S.follows().filter(function (f) { return (f.kind === 'author' || f.kind === 'journal') && has(f.label); });
     group('Reading', reads.map(function (f) {
       return h('button.person-row.has-avatar', { type: 'button', role: 'listitem', onclick: ui.guard(function () { ui.manageFollow(f); }) },
         f.kind === 'journal' ? h('span.journal-badge', { 'aria-hidden': 'true' }, icon('journal', 24)) : h('span.scholar-badge', { 'aria-hidden': 'true' }, icon('author', 24)),
@@ -503,7 +505,8 @@
       return h('button.share-row', { type: 'button', role: 'listitem', onclick: ui.guard(function () { section = 'shared'; setSearch(''); render(); }) },
         h('span.share-text.flush', h('span.share-title', sh.title), h('span.share-sub', [sh.journal, sh.year].filter(function (x) { return x; }).join(', '))));
     }));
-    if (!any) finder.results.appendChild(h('p.note-line', 'Nothing in your network, reading or shares matches. To find new authors, journals and papers, use Search.'));
+    if (!any) finder.results.appendChild(h('p.note-line', simple() ? 'Nothing in your network or shares matches. To find new people and papers, use Search.'
+      : 'Nothing in your network, reading or shares matches. To find new authors, journals and papers, use Search.'));
   }
 
   // ---------------------------------------------------------------- finding authors and journals online (the Search tab)
@@ -576,7 +579,7 @@
             fb.addEventListener('click', ui.guard(function (e) { e.stopPropagation(); if (p.i_follow) unfollow(p, syncF); else follow(p, syncF); }));
             syncF();
           }
-          var rb = mine ? null : readToggle(function () { return !!paperFollowOf(p); }, function () { readAuthor(p, syncFound); });
+          var rb = mine || simple() ? null : readToggle(function () { return !!paperFollowOf(p); }, function () { readAuthor(p, syncFound); });
           netSec.appendChild(resultRow(personRow(p), [rb, fb].filter(Boolean)));
         });
       }));
@@ -591,10 +594,11 @@
         return;
       }
       pubSec.appendChild(h('h2.section-title', 'Published authors'));
-      pubSec.appendChild(h('p.note-line.online-note', plural(res.authors.length, 'person', 'people') + (kw.length ? ' with papers mentioning ' + kw.join(' or ') : '') + '. Read one to get their new papers, or open them to see their papers.'));
+      pubSec.appendChild(h('p.note-line.online-note', plural(res.authors.length, 'person', 'people') + (kw.length ? ' with papers mentioning ' + kw.join(' or ') : '') +
+        (simple() ? '. Open one to see their papers.' : '. Read one to get their new papers, or open them to see their papers.')));
       var shown = 0, more = null;
       function add(a) {
-        var rb = ui.readButton(a, kw);
+        var rb = simple() ? { node: null, sync: function () {} } : ui.readButton(a, kw);
         found.syncs.push(rb.sync);
         pubSec.insertBefore(resultRow(
           h('button.person-row.has-avatar', { type: 'button', onclick: ui.guard(function () { ui.openPerson(a, null, kw); }) },
@@ -602,7 +606,7 @@
             h('span.person-text', h('span.person-name', a.name),
               a.institution ? h('span.person-sub', a.institution) : null,
               h('span.person-sub', [a.matching ? plural(a.matching, 'matching paper') + ' of ' + a.works : plural(a.works, 'paper'), a.topics.slice(0, 2).join(', ')].filter(function (x) { return x; }).join(' \u2013 ')))),
-          [rb.node]), more);
+          rb.node ? [rb.node] : []), more);
       }
       res.authors.slice(0, 5).forEach(add);
       shown = Math.min(5, res.authors.length);
@@ -622,7 +626,8 @@
     D.clear(view.main);
     if (!st.configured) {
       view.main.appendChild(h('div.empty.empty-compact', D.placeholder(72), h('h2.empty-title', 'The network is not set up'),
-        h('p.empty-text', 'This version of Tesseract is not connected to the authors\u2019 network yet. Your library works as before. The authors and journals you read are under Search logic, Reading authors and Reading journals.')));
+        h('p.empty-text', 'This version of Tesseract is not connected to the authors\u2019 network yet. Your library works as before.' +
+          (simple() ? '' : ' The authors and journals you read are under Search logic, Reading authors and Reading journals.'))));
       return;
     }
     if (!st.signedIn) { if (member()) setMember(null); renderJoin(); return; }
@@ -2354,21 +2359,22 @@
       if (links.firstChild) head.appendChild(links);
       if (editing === 'orcid' || editing === 'scholar') head.appendChild(editPad);
       // their network (yours too): a deep scan from them on OpenAlex, as the Reading network's
-      if (ui.scanNetwork && p.name) head.appendChild(h('button.btn.btn-outline.btn-small.profile-scan', { type: 'button', onclick: ui.guard(function () { ui.scanNetwork({ name: p.name, orcid: p.orcid || '' }); }) },
+      if (ui.scanNetwork && p.name && !simple()) head.appendChild(h('button.btn.btn-outline.btn-small.profile-scan', { type: 'button', onclick: ui.guard(function () { ui.scanNetwork({ name: p.name, orcid: p.orcid || '' }); }) },
         icon('network', 16), mine ? 'Scan your network' : 'Scan their network'));
 
       if (mine) {
         // the three switches in one column, their switches lined up (each label has room for its longest wording, so
         // nothing moves when it changes), a ? after each: the reading logic, the Personal library, then the network
         head.appendChild(h('div.profile-switches',
-          h('div.switch-row', logicToggle(), what('Reading logic', 'The authors and journals you read, with their keywords, and your keywords and Concepts. Shared, it shows on your profile for your followers or for everyone, and they can save what they want of it. Private, only you see it.')),
+          // (the Simple version has no reading logic: its switch shows only while the logic is shared, to switch it off)
+          simple() && !(p.logic_open || (p.logic_share && p.logic_share !== 'off')) ? null : h('div.switch-row', logicToggle(), what('Reading logic', 'The authors and journals you read, with their keywords, and your keywords and Concepts. Shared, it shows on your profile for your followers or for everyone, and they can save what they want of it. Private, only you see it.')),
           h('div.switch-row', libraryToggle(), what('Personal library', 'Your papers, read only: never your notes or PDFs. Open to your followers or to everyone, they can open it under Libraries and add papers from it to their own.')),
           h('div.switch-row', networkToggle(), netWhat())));
         head.appendChild(emailsBox());
         return;
       }
       // their reading logic, when they share it openly: see it, and save what you want of it
-      if (p.logic_open && p.logic && !p.network_off) head.appendChild(h('div.profile-logic',
+      if (p.logic_open && p.logic && !p.network_off && !simple()) head.appendChild(h('div.profile-logic',
         h('span.profile-logic-text', h('span.profile-field-label', 'Reading logic'), h('span.profile-logic-sub', logicLine(p.logic))),
         h('button.btn.btn-outline.btn-small', { type: 'button', onclick: ui.guard(function () { importReading(p.logic, p); }) }, 'See and save')));
       var rel = relation(p);
@@ -2380,8 +2386,10 @@
       var readBtn = h('button.btn.btn-outline', { type: 'button', 'class': reading ? 'is-on' : '', onclick: ui.guard(function () { readAuthor(p, paint); }) }, reading ? 'Reading' : 'Read');
       var canMessage = myMessagesOn() && p.messages_on;
       var msgBtn = h('button.btn.btn-outline', { type: 'button', disabled: !canMessage, onclick: ui.guard(function () { openThread(p); }) }, 'Message');
-      head.appendChild(h('div.profile-actions', followBtn, readBtn, msgBtn));
-      head.appendChild(h('p.help-note.note-line.flush.profile-explain', 'Follow: they see it, and you get the papers they share. Read: private; their new papers come to your Public library.'));
+      // (Read is the reading logic's: not in the Simple version)
+      head.appendChild(h('div.profile-actions', followBtn, simple() ? null : readBtn, msgBtn));
+      head.appendChild(h('p.help-note.note-line.flush.profile-explain', simple() ? 'Follow: they see it, and you get the papers they share.'
+        : 'Follow: they see it, and you get the papers they share. Read: private; their new papers come to your Public library.'));
       if (!myMessagesOn()) head.appendChild(h('p.note-line.flush', 'Your messages are off. ', h('button.inline-link', { type: 'button', onclick: ui.guard(function () {
         saveProfile({ messages_on: true }, function () { var m = member(); if (m) { m.messages_on = true; setMember(m); } D.toast('Messages are on'); paint(); });
       }) }, 'Switch them on.')));
@@ -2943,7 +2951,7 @@
     }
     var v = ui.frame(p.name, [D.iconButton('person', 'Profile', ui.guard(function () { openMember(p); })),
       D.iconButton('more', 'More', ui.guard(function () {
-        D.actionSheet(p.name, [blocked ? null : { icon: 'envelope', label: 'Send my reading logic', hint: 'Authors, journals, keywords, Concepts', action: ui.guard(function () { openSendReading(p); }) },
+        D.actionSheet(p.name, [blocked || simple() ? null : { icon: 'envelope', label: 'Send my reading logic', hint: 'Authors, journals, keywords, Concepts', action: ui.guard(function () { openSendReading(p); }) },
           { icon: 'close', label: 'Delete this conversation', hint: 'Only for you: ' + p.name + ' keeps their copy', danger: true, action: ui.guard(function () {
           D.dialog({ title: 'Delete this conversation?', body: 'Its messages leave your phone. ' + p.name + ' still has them. New messages will show again.', confirm: 'Delete', danger: true,
             onConfirm: ui.guard(function () {
@@ -3046,7 +3054,7 @@
           list.appendChild(h('div.msg.msg-reading', { 'class': m.mine ? 'is-mine' : '' },
             h('span.msg-reading-head', icon('journal', 20), h('span', m.mine ? 'You sent your reading logic' : p.name + '\u2019s reading logic')),
             logicTree(m.list),
-            m.mine ? null : h('button.btn.btn-outline.btn-small', { type: 'button', onclick: ui.guard(function () { importReading(m.list, p); }) }, 'See and import'),
+            m.mine || simple() ? null : h('button.btn.btn-outline.btn-small', { type: 'button', onclick: ui.guard(function () { importReading(m.list, p); }) }, 'See and import'),
             h('span.msg-time', new Date(m.at).toTimeString().slice(0, 5))));
           return;
         }
@@ -3279,11 +3287,13 @@
     var followBtn = h('button.btn.btn-primary', { type: 'button', disabled: true }, 'Follow');
     var note = h('p.author-note');
     var st = C.state();
-    if (!st.configured) note.textContent = 'Following is for authors on the Tesseract network. Reading is private and works for everyone.';
-    else if (!st.signedIn || !member()) note.textContent = 'Join the network on the Authors tab to follow authors. Reading is private and works for everyone.';
+    // (Reading is the reading logic's: not said in the Simple version, where the Read button is away)
+    var plain = simple();
+    if (!st.configured) note.textContent = 'Following is for authors on the Tesseract network.' + (plain ? '' : ' Reading is private and works for everyone.');
+    else if (!st.signedIn || !member()) note.textContent = plain ? 'Join the network in My network to follow authors.' : 'Join the network on the Authors tab to follow authors. Reading is private and works for everyone.';
     else note.textContent = 'Looking for them on Tesseract\u2026';
     var node = h('div.author-card', faceBox, h('h2.profile-name', author.name), about ? h('p.person.profile-sub', about) : null,
-      h('div.profile-actions.author-actions', readBtn, followBtn), note);
+      h('div.profile-actions.author-actions', plain ? null : readBtn, followBtn), note);
     function show(p) {
       D.clear(faceBox);
       faceBox.appendChild(face(p, 96));
@@ -3301,7 +3311,7 @@
         if (!member() || !C.state().signedIn) return;
         memberFor(author.name, refs, function (p) {
           if (p) show(p);
-          else note.textContent = 'Not on Tesseract yet, so they cannot be followed. Reading works for everyone.';
+          else note.textContent = 'Not on Tesseract yet, so they cannot be followed.' + (plain ? '' : ' Reading works for everyone.');
         });
       }
     };
