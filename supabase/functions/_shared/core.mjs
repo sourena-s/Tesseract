@@ -488,21 +488,48 @@ async function sendEndorsementMail(deps, m) {
 // ------------------------------------------------------------------ a member invites co-authors and colleagues
 
 /**
- * The papers on which the member's own address is the corresponding author's, with the other authors (none for a
- * member who is not a corresponding author: they invite colleagues at their institution). Any member can invite.
+ * The member's papers as corresponding author, with the other authors, and the institutional email domains they may
+ * invite at: their account's (unless a free mail service) and those on their other papers. Those are found by their
+ * own address and by their name (PubMed: a corresponding author of that name, at another institution's address), each
+ * paper with the domain of its address. Any member can invite.
  */
-async function myPapers(rest, user, deps) {
-  const me = (await rest('members?select=route&id=eq.' + user.id))[0];
-  if (!me) return fail('not_member', 'Only members of the network can invite');
-  if (freeMail(emailDomain(user.email))) return fail('free_mail', 'Invites go to your own institution\u2019s addresses; sign in with your institutional address to invite');
-  const matches = await papersWithEmail(deps.fetch, user.email, deps.env.NCBI_API_KEY);
-  const papers = matches.filter((m) => paperContacts(m.paper).some((c) => c.email === user.email)).slice(0, 12).map((m) => ({
-    ...paperSummary(m.paper),
-    authors: m.paper.authors.filter((a) => !a.collective && a !== m.author).map((a) => ({
+// the same full name: first and last name alike (not just initials), so a namesake's initials cannot claim a domain
+function sameFullName(a, b) {
+  const w = (x) => fold(x).replace(/[^a-z\s-]/g, '').split(/[\s-]+/).filter(Boolean);
+  const x = w(a), y = w(b);
+  return x.length > 1 && y.length > 1 && x[0] === y[0] && x[x.length - 1] === y[y.length - 1];
+}
+async function myInviteScope(rest, user, deps) {
+  const me = (await rest('members?select=name,route&id=eq.' + user.id))[0];
+  if (!me) return { error: fail('not_member', 'Only members of the network can invite') };
+  const own = emailDomain(user.email);
+  const domains = freeMail(own) ? [] : [own];
+  const papers = [], seen = new Set();
+  const add = (paper, author, domain) => {
+    if (seen.has(paper.pmid)) return;
+    seen.add(paper.pmid);
+    if (!domains.includes(domain)) domains.push(domain);
+    papers.push({ ...paperSummary(paper), domain, authors: paper.authors.filter((a) => !a.collective && a !== author).map((a) => ({
       name: a.name, affiliation: cleanAffiliation(a.affiliations[0] || '') || null,
-    })),
-  }));
-  return json({ domain: emailDomain(user.email), papers, invites_left: Math.max(0, MAX_INVITES - (await invitesSent(rest, user)).length) });
+    })) });
+  };
+  const matches = await papersWithEmail(deps.fetch, user.email, deps.env.NCBI_API_KEY);
+  for (const m of matches) if (paperContacts(m.paper).some((c) => c.email === user.email)) add(m.paper, m.author, own);
+  if (me.name) {
+    let named = [];
+    try { named = await endorsersByName(deps.fetch, me.name, deps.env.NCBI_API_KEY); } catch (e) { console.error(e); }
+    for (const n of named) {
+      const d = emailDomain(n.email);
+      if (n.email !== user.email && d && !freeMail(d) && sameFullName(me.name, n.author.name)) add(n.paper, n.author, d);
+    }
+  }
+  return { me, own, domains, papers: papers.slice(0, 16) };
+}
+async function myPapers(rest, user, deps) {
+  const sc = await myInviteScope(rest, user, deps);
+  if (sc.error) return sc.error;
+  return json({ domain: freeMail(sc.own) ? null : sc.own, domains: sc.domains, papers: sc.papers,
+    invites_left: Math.max(0, MAX_INVITES - (await invitesSent(rest, user)).length) });
 }
 
 async function invitesSent(rest, user) {
@@ -510,20 +537,30 @@ async function invitesSent(rest, user) {
 }
 
 /**
- * Records invites at the inviter's own domain and emails each one: co-authors of one of their papers (named as on the
- * paper), or other researchers at their institution. Seven invites per member in all.
+ * Records invites at one of the inviter's institutional domains (input.domain: their account's by default, or one on
+ * their papers, see myInviteScope) and emails each one: co-authors of one of their papers (named as on the paper), or
+ * other researchers at that institution. Seven invites per member in all.
  */
 async function inviteCoauthors(rest, user, input, deps) {
   const me = (await rest('members?select=name,route&id=eq.' + user.id))[0];
   if (!me) return fail('not_member', 'Only members of the network can invite');
-  const domain = emailDomain(user.email);
-  if (freeMail(domain)) return fail('free_mail', 'Invites go to your own institution\u2019s addresses');
+  const own = emailDomain(user.email);
+  const domain = String(input.domain || own).trim().toLowerCase();
+  let scope = null;
+  if (domain !== own || freeMail(own)) {
+    scope = await myInviteScope(rest, user, deps);
+    if (scope.error) return scope.error;
+    if (!scope.domains.includes(domain)) return fail('free_mail', 'Invites go to your own institution\u2019s addresses');
+  }
   const list = Array.isArray(input.invites) ? input.invites.slice(0, MAX_INVITES) : [];
   if (!list.length) return fail('invites', 'Choose at least one person');
   let p = null;
   if (input.pmid) {
     p = await findPaper(deps.fetch, String(input.pmid), deps.env.NCBI_API_KEY);
-    if (!p || !peerReviewed(p) || !paperContacts(p).some((c) => c.email === user.email)) {
+    // the paper: one with your address as its corresponding author's, or (another institution's) with your name and an
+    // address at the domain invited to
+    const yours = (c) => emailDomain(c.email) === domain && (c.email === user.email || (me.name && sameFullName(me.name, c.author.name)));
+    if (!p || !peerReviewed(p) || !paperContacts(p).some(yours)) {
       return fail('not_corresponding', 'Your address is not the corresponding author\u2019s on this paper');
     }
   }

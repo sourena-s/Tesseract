@@ -38,6 +38,11 @@ const PAPERS = {
   333: article(333, 'A preprint', 2025, ['Preprint'], [
     author('M&#xfc;ller', 'Ann', ['Erasmus MC. a.muller@erasmusmc.nl']),
   ]),
+  // Ann at her earlier institution (another domain), with a co-author there
+  666: article(666, 'Earlier work at VUmc', 2016, ['Journal Article'], [
+    author('Jansen', 'Kees', ['VU University Medical Center, Amsterdam.']),
+    author('M&#xfc;ller', 'Ann', ['VU University Medical Center, Amsterdam. Electronic address: a.muller@vumc.nl.']),
+  ]),
   444: article(444, 'Gmail paper', 2023, ['Journal Article'], [
     author('Smith', 'Sam', ['Somewhere']),
     author('Jones', 'Jo', ['Somewhere. Electronic address: jo.jones@gmail.com.']),
@@ -88,7 +93,7 @@ function services(opts = {}) {
         let ids = [];
         if (term.includes('a.muller@erasmusmc.nl')) ids = ['111', '222'];
         if (term.includes('[aid]') && term.includes('10.1000/abc')) ids = ['111'];
-        if (term.includes('[au]') && /m(u|\u00fc)ller/i.test(term)) ids = ['111', '222', '333'];
+        if (term.includes('[au]') && /m(u|\u00fc)ller/i.test(term)) ids = ['111', '222', '333', '666'];
         return res(200, { esearchresult: { idlist: ids } });
       }
       return res(200, pubmedXml(u.searchParams.get('id').split(',')), 'text/xml');
@@ -325,8 +330,8 @@ await test('find endorsers by paper or by name', async () => {
   assert.equal((await call(s, 'tok-bob', { action: 'find_endorsers', query: 'x' })).body.error, 'query');
   const byName = await call(s, 'tok-gm', { action: 'find_endorsers', query: 'Muller' });
   assert.equal(byName.body.by, 'name');
-  assert.deepEqual(byName.body.endorsers.map((e) => [e.email, e.paper.pmid]), [['a.muller@erasmusmc.nl', 111], ['a.muller@erasmusmc.nl', 222]],
-    'each of their recent journal papers, newest first; the preprint is left out');
+  assert.deepEqual(byName.body.endorsers.map((e) => [e.email, e.paper.pmid]), [['a.muller@erasmusmc.nl', 111], ['a.muller@erasmusmc.nl', 222], ['a.muller@vumc.nl', 666]],
+    'each of their recent journal papers, newest address first; the preprint is left out');
   assert.equal((await call(s, 'tok-ann', { action: 'find_endorsers', query: '111' })).body.endorsers.length, 0, 'not yourself');
 });
 
@@ -481,7 +486,7 @@ await test('a corresponding author invites co-authors at their own domain; signi
   await call(s, 'tok-ann', { action: 'check_author' });
   const mp = await call(s, 'tok-ann', { action: 'my_papers' });
   assert.equal(mp.body.domain, 'erasmusmc.nl');
-  assert.deepEqual(mp.body.papers.map((p) => [p.pmid, p.authors.map((a) => a.name)]), [[111, ['Bob de Vries']], [222, []]], 'papers with the other authors');
+  assert.deepEqual(mp.body.papers.map((p) => [p.pmid, p.authors.map((a) => a.name)]), [[111, ['Bob de Vries']], [222, []], [666, ['Kees Jansen']]], 'papers with the other authors');
   const INV = { action: 'invite_coauthors', pmid: 111, invites: [{ name: 'Bob de Vries', local: 'b.devries' }] };
   assert.equal((await call(s, 'tok-ann', { ...INV, invites: [{ name: 'Carl Stranger', local: 'carl' }] })).body.error, 'not_author');
   assert.equal((await call(s, 'tok-ann', { ...INV, invites: [{ name: 'Bob de Vries', local: 'bob@evil.com' }] })).body.error, 'local', 'the domain cannot be changed');
@@ -527,6 +532,19 @@ await test('corresponding authors also invite colleagues who are not co-authors;
   assert.equal(more.body.invites_left, 0);
   assert.equal((await call(s, 'tok-ann', { action: 'invite_coauthors', invites: [col(9)] })).body.message, 'You have used your 7 invites');
   assert.equal((await call(s, 'tok-bob', { action: 'invite_coauthors', invites: [col(9)] })).body.error, 'not_member', 'someone who is not a member cannot');
+  // her other papers, found by her name at another institution's address: that domain too, for co-authors and colleagues
+  const sc = await call(s, 'tok-ann', { action: 'my_papers' });
+  assert.deepEqual(sc.body.domains, ['erasmusmc.nl', 'vumc.nl'], 'the account\u2019s domain, then those on her other papers');
+  const vu = sc.body.papers.find((p) => p.pmid === 666);
+  assert.equal(vu.domain, 'vumc.nl');
+  assert.deepEqual(vu.authors.map((a) => a.name), ['Kees Jansen']);
+  assert.equal((await call(s, 'tok-ann', { action: 'invite_coauthors', domain: 'evil.com', invites: [col(20)] })).body.error, 'free_mail', 'not a domain of hers');
+  s.tables.invites = s.tables.invites.filter((x) => x.inviter_id !== 'u-ann');   // (her seven used above: start again)
+  const kv = await call(s, 'tok-ann', { action: 'invite_coauthors', domain: 'vumc.nl', pmid: 666, invites: [{ name: 'Kees Jansen', local: 'k.jansen' }] });
+  assert.deepEqual(kv.body.emails, ['k.jansen@vumc.nl'], 'a co-author on her VUmc paper, at vumc.nl');
+  const cv = await call(s, 'tok-ann', { action: 'invite_coauthors', domain: 'vumc.nl', invites: [{ name: 'Colleague 21', local: 'col21', colleague: true }] });
+  assert.deepEqual(cv.body.emails, ['col21@vumc.nl'], 'a colleague there');
+  assert.equal((await call(s, 'tok-ann', { action: 'invite_coauthors', domain: 'vumc.nl', pmid: 111, invites: [{ name: 'Bob de Vries', local: 'b' }] })).body.error, 'not_corresponding', 'a paper at another domain');
   // any member can: one who joined by an endorsement or an invite, not a corresponding author, invites colleagues
   s.tables.members.push({ id: 'u-bob', name: 'Bob de Vries', route: 'endorsed', pmids: [] });
   const bp = await call(s, 'tok-bob', { action: 'my_papers' });

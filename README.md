@@ -345,6 +345,11 @@ In this order (the functions need the migration):
 - [ ] **After the deploy, check on a phone**: sign in with a code on a new account, choose a password, sign out, sign
       in with the password. Then 11 wrong passwords for a personal address: *Too many tries*.
 
+- [ ] **Invites at your other institutions** (14 December 2026): `my_papers` also finds the member's papers by their
+      full name with another institutional address as corresponding author's, and returns `domains` (the account's
+      domain, then those); `invite_coauthors` takes `domain` (one of them; a co-author's paper must have the member as
+      corresponding author at that domain). The app shows the name field at once and the domain as a choice when there
+      are several. Deploy the three functions.
 ### Later
 
 - [ ] **Two-way sync** between phones and the web: the copy on your account is now saved only over the copy a device
