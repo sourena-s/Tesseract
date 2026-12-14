@@ -116,6 +116,9 @@
         else D.dialog({ title: 'No keyword suggestions', body: err.message, cancel: 'Close' });
         return;
       }
+      // every keyword offered is noted with the paper, whatever becomes of it (the picker notes which were added and
+      // which turned down)
+      track('keywords', S.get(id) || ref, { via: { o: tags.slice(0, 60) } });
       var cur = top();
       if (cur && cur.refId === id && !D.hasOverlay()) { openTagPicker(id, tags, vocabulary); return; }
       D.toast('Keyword suggestions are ready', 'Review', guard(function () {
@@ -150,6 +153,9 @@
     var keep = h('button.btn.btn-primary', { type: 'button', onclick: guard(function () {
       var chosen = items.filter(function (it) { return it.on; }).map(function (it) { return it.tag; });
       entry.close();
+      // which of the offered keywords were added, and which turned down (Add none: all of them)
+      track('keywords', ref, { via: { o: items.map(function (it) { return it.tag; }), a: chosen,
+        x: items.filter(function (it) { return !it.on; }).map(function (it) { return it.tag; }) } });
       if (!chosen.length) return;
       patchRef(id, function (r) { r.tags = r.tags.concat(chosen); });
       refreshLibrary(false);

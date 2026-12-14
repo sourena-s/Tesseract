@@ -59,11 +59,15 @@ them, deploy by hand (this computer is signed in and linked to the project):
 - After changing app files, run `python3 tools/build_web.py` to rebuild `docs/app` (the tests check it).
 - Font sizes: only the scale in `app.css` (`var(--fs-xs)` 12px ... `var(--fs-xxl)` 24px; `--fs-input` 16px for fields).
 - Activity notes (`app/src/main/views/06-suggestions.js`; the store's `track`, `usageRows`, the `usage` table): what is done
-  with papers is noted through `track(kind, ref, extra)` and, by the owner's decision, only kept: show nothing of it, hint
+  with papers is noted through `track(kind, ref, extra)` (with every keyword an AI service offers for a paper, added or
+  turned down) and, by the owner's decision, only kept, to be used only for suggesting keywords and search logic
+  tailored to the member: show nothing of it, hint
   at nothing, and change or order nothing from it. The Suggestions screen in that part is put away (no menu; the tests
   open it through `TESS.views.openSuggestions`; threshold 200 papers). The notes are in the device's backup file (last in
   `fullBackup`'s text) but not in the account's library copy (`backupWithoutNotes`); `keepNotes` (the keeping part) sends
   them apart, once a day, to `save_notes`, where the server encrypts them with `KEYS_SECRET` (`kept_notes`).
+  The switch is in the Account dialog (`people.js`, `.notes-switch`; without an account under Export and settings);
+  `usage_off` is in the backup's settings, so off follows the account.
 - `supabase/migrations`: one new migration per server change; a changed SQL function is redefined in full there.
 - `supabase/functions/tesseract` (and its alias `nightowl`), `_shared/core.mjs`: the server function.
 - `web-tests/mock-bridge.js`: stands in for the Java layer and the server in browser tests. Keep it in step with

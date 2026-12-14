@@ -612,10 +612,11 @@
       group('Lookups', [
         tool('search', 'OpenAlex key', S.getMeta('openalex_key', '') ? 'Ready' : 'Not set up: a few lookups a day', function () { openOpenAlexKey(render); }, true),
         tool('file', 'Free PDFs', mail ? 'Unpaywall, as ' + mail : 'Add your email to find more', function () { openUnpaywall(render); }, true)]);
-      // the activity notes (what you do with papers: S.track): on or off, and cleared. They are only kept for now
+      // the activity notes (what you do with papers: S.track): on or off, and cleared. They are only kept for now.
+      // Signed in, this is under Account (the three-stripe menu); here for a library without an account
       var noted = OWN.usageRows().length, noting = OWN.usageOn();
-      group('Activity notes', [
-        tool('chrono', noting ? 'Activity notes are on' : 'Activity notes are off', noting ? 'Which papers you open, read, save, star and swipe away; tap to switch off' : 'Tap to switch on', function () {
+      if (!accountReady()) group('Activity notes', [
+        tool('chrono', noting ? 'Activity notes are on' : 'Activity notes are off', noting ? 'Your data will only be used to suggest new keywords and search logic tailored to your scientific interests. Tap to switch off' : 'Tap to switch on', function () {
           OWN.setUsageOn(!noting);
           render();
           D.toast(noting ? 'Nothing more is noted' : 'Activity notes are on');

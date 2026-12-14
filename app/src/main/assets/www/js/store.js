@@ -1502,7 +1502,7 @@
   // settings that travel with the backup (not the device's own state: what was seen, the network session, models)
   // the switches on each author or journal you read: kept in the backup through follows, so a change to them is a change too
   var FOLLOW_META = ['read_all', 'global_off', 'notify_off', 'simple_follows'];
-  var BACKUP_META = ['label_colours', 'spare_tags', 'sort', 'unpaywall_email', 'journal_groups', 'author_groups', 'gemini_auto', 'ai_base_custom', 'msgs_deleted', 'threads_cleared', 'concepts', 'deleted_keys', 'keyword_changes', 'library_picks', 'keyword_aliases', 'simple_keywords', 'simple_off', 'simple_parked'];
+  var BACKUP_META = ['usage_off', 'label_colours', 'spare_tags', 'sort', 'unpaywall_email', 'journal_groups', 'author_groups', 'gemini_auto', 'ai_base_custom', 'msgs_deleted', 'threads_cleared', 'concepts', 'deleted_keys', 'keyword_changes', 'library_picks', 'keyword_aliases', 'simple_keywords', 'simple_off', 'simple_parked'];
 
   // the library's own state besides papers and what you read (a library of another account starts without them)
   var LIBRARY_STATE = ['public_shares', 'public_hidden', 'public_low', 'public_low_refs', 'feed_updates', 'shares_seen', 'people_seen', 'records', 'preprint_names',
@@ -1524,6 +1524,8 @@
   // at most once a day (see the keeping part). They are only kept for now: nothing is shown, changed or ordered from them.
   var USAGE_MAX = 4000, USAGE_COLS = ['key', 'title', 'journal', 'authors', 'via', 'opens', 'pdfs', 'links', 'edits', 'saved', 'stars', 'low', 'removed', 'first', 'last'];
   var usageCount = 0, USAGE_EVERY = 86400000;
+  // (usage_off is one of the settings in the backup: off, it goes with your account's copy to your other devices; a
+  // copy only fills in settings a device does not have, so it never switches the notes back on anywhere)
   function usageOn() { return getMeta('usage_off', '') !== '1'; }
   function setUsageOn(on) { setMeta('usage_off', on ? '' : '1'); }
   function usageTouched() {
@@ -1548,21 +1550,38 @@
     setMeta('usage_dirty', '');
     setMeta('usage_pulled', '1');
   }
+  // A row's lists (the via column, as JSON; an empty list is left out): f the follows that brought the paper (their
+  // keys), k the keywords of theirs it matched; then the keywords themselves: o every keyword an AI service offered for
+  // the paper, a those of them you added, x those you turned down, s the paper's own keywords (from its record).
+  var VIA = { f: 24, k: 24, o: 60, a: 60, x: 60, s: 40 };
   function viaOf(text) {
-    var o = null;
+    var o = null, out = {};
     try { o = JSON.parse(text || '{}'); } catch (e) { o = null; }
     o = o && typeof o === 'object' ? o : {};
-    return { f: Array.isArray(o.f) ? o.f.map(String) : [], k: Array.isArray(o.k) ? o.k.map(String) : [] };
+    Object.keys(VIA).forEach(function (n) { out[n] = Array.isArray(o[n]) ? o[n].map(String).filter(Boolean) : []; });
+    return out;
   }
+  function viaText(via) {
+    var o = {}, any = false;
+    Object.keys(VIA).forEach(function (n) { if (via[n] && via[n].length) { o[n] = via[n]; any = true; } });
+    return any ? JSON.stringify(o) : '';
+  }
+  function sameWord(list, w) { var k = U.fold(w); return list.some(function (y) { return U.fold(y) === k; }); }
+  /** Two rows' lists together (each list once, up to its length). A keyword added on one device and turned down on another: added. */
   function joinVia(a, b) {
-    var out = { f: a.f.slice(), k: a.k.slice() };
-    ['f', 'k'].forEach(function (n) { (b[n] || []).forEach(function (x) { x = String(x); if (x && out[n].indexOf(x) < 0 && out[n].length < 24) out[n].push(x); }); });
+    var out = {};
+    Object.keys(VIA).forEach(function (n) {
+      out[n] = (a[n] || []).slice();
+      (b[n] || []).forEach(function (x) { x = String(x); if (x && !sameWord(out[n], x) && out[n].length < VIA[n]) out[n].push(x); });
+    });
+    out.x = out.x.filter(function (w) { return !sameWord(out.a, w); });
     return out;
   }
   /**
    * Something done with a paper. kind: open, pdf, link, edit (counted), save (extra.stars), star (extra.stars), low
-   * (swiped out of scope), unlow (taken back), remove (out of your Personal library). extra.via: what brought it,
-   * { f: [the follows' keys], k: [the keywords matched] }.
+   * (swiped out of scope), unlow (taken back), remove (out of your Personal library), keywords (an AI service offered
+   * keywords for it, or you chose among them). extra.via: lists to add to the row's (see VIA): what brought it
+   * { f, k }, keywords offered { o }, added { a } and turned down { x } (your latest choice counts), its own { s }.
    */
   function track(kind, ref, extra) {
     if (!ref || !usageOn()) return;
@@ -1575,8 +1594,12 @@
     if (!row) stmts.push({ sql: 'INSERT OR IGNORE INTO usage (key, title, journal, authors, first, last) VALUES (?, ?, ?, ?, ?, ?)',
       args: [key, String(ref.title || '').slice(0, 300), String(ref.journal || '').slice(0, 120), (ref.authors || []).slice(0, 8).join('\n'), now, now] });
     if (extra.via) {
-      var via = joinVia(viaOf(row ? row.via : ''), viaOf(JSON.stringify(extra.via)));
-      stmts.push({ sql: 'UPDATE usage SET via = ? WHERE key = ?', args: [via.f.length || via.k.length ? JSON.stringify(via) : '', key] });
+      var old = viaOf(row ? row.via : ''), add = viaOf(JSON.stringify(extra.via));
+      // chosen again: what is added now is no longer turned down, and the other way round
+      old.x = old.x.filter(function (w) { return !sameWord(add.a, w); });
+      old.a = old.a.filter(function (w) { return !sameWord(add.x, w); });
+      var text = viaText(joinVia(old, add));
+      if (!row || text !== String(row.via || '')) stmts.push({ sql: 'UPDATE usage SET via = ? WHERE key = ?', args: [text, key] });
     }
     var col = { open: 'opens', pdf: 'pdfs', link: 'links', edit: 'edits' }[kind];
     if (col) stmts.push({ sql: 'UPDATE usage SET ' + col + ' = ' + col + ' + 1, last = ? WHERE key = ?', args: [now, key] });
@@ -1585,6 +1608,7 @@
     else if (kind === 'low') stmts.push({ sql: 'UPDATE usage SET low = ?, last = ? WHERE key = ?', args: [now, now, key] });
     else if (kind === 'unlow') stmts.push({ sql: 'UPDATE usage SET low = 0, last = ? WHERE key = ?', args: [now, key] });
     else if (kind === 'remove') stmts.push({ sql: 'UPDATE usage SET removed = ?, last = ? WHERE key = ?', args: [now, now, key] });
+    else if (kind === 'keywords') stmts.push({ sql: 'UPDATE usage SET last = ? WHERE key = ?', args: [now, key] });
     else return;
     batch(stmts);
     usageTouched();
@@ -1592,7 +1616,7 @@
   function usageRow(r) {
     var via = viaOf(r.via);
     return { key: String(r.key), title: String(r.title || ''), journal: String(r.journal || ''), authors: r.authors ? String(r.authors).split('\n').filter(Boolean) : [],
-      follows: via.f, words: via.k, opens: Number(r.opens) || 0, pdfs: Number(r.pdfs) || 0, links: Number(r.links) || 0, edits: Number(r.edits) || 0,
+      follows: via.f, words: via.k, offered: via.o, added: via.a, declined: via.x, own: via.s, opens: Number(r.opens) || 0, pdfs: Number(r.pdfs) || 0, links: Number(r.links) || 0, edits: Number(r.edits) || 0,
       saved: Number(r.saved) || 0, stars: priorityOf(r.stars), low: Number(r.low) || 0, removed: Number(r.removed) || 0, first: Number(r.first) || 0, last: Number(r.last) || 0 };
   }
   /** Every paper something was done with, the latest first. */
@@ -1653,7 +1677,7 @@
       var later = Number(t.last) > Number(m.last) ? t : m, via = joinVia(viaOf(m.via), viaOf(String(t.via || '')));
       function most(c) { return Math.max(Number(m[c]) || 0, Number(t[c]) || 0); }
       var next = { title: m.title || String(t.title || ''), journal: m.journal || String(t.journal || ''), authors: m.authors || String(t.authors || ''),
-        via: via.f.length || via.k.length ? JSON.stringify(via) : '', opens: most('opens'), pdfs: most('pdfs'), links: most('links'), edits: most('edits'),
+        via: viaText(via), opens: most('opens'), pdfs: most('pdfs'), links: most('links'), edits: most('edits'),
         saved: Number(later.saved) || 0, stars: priorityOf(later.stars), low: Number(later.low) || 0, removed: Number(later.removed) || 0,
         first: Math.min(Number(m.first) || Number(t.first) || 0, Number(t.first) || Number(m.first) || 0), last: most('last') };
       var same = Object.keys(next).every(function (c) { return String(next[c]) === String(m[c] === null || m[c] === undefined ? '' : m[c]); });
