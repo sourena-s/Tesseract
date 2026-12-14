@@ -124,9 +124,9 @@
 
 
     function simpleJournal(j, have) {
-      if (have && !S.simpleShaped(have)) { D.toast('Made in the Advanced version: change it there'); return; }
+      if (have && !S.isSimple(have.id)) { D.toast('In your Advanced logic: change it in the Advanced version'); return; }
       function add() {
-        S.addFollow(O.journalFollow(j, []));
+        S.addSimpleFollow(O.journalFollow(j, []));
         scheduleFeed(true);
         refreshing = true; render(); syncTabs();
         feedNow('from ' + j.name + ', which you started reading');
@@ -138,7 +138,7 @@
         D.toast('No longer reading ' + j.name, 'Undo', guard(function () { add(); refreshReading(); }));
       } else {
         add();
-        D.toast(S.journalGroups().groups.length ? 'Reading ' + j.name + ': its new papers with your keywords will come here' : 'Reading ' + j.name + ': add keywords under Journals, or nothing comes');
+        D.toast(S.simpleKeywords().length ? 'Reading ' + j.name + ': its new papers with your keywords will come here' : 'Reading ' + j.name + ': add keywords under Simple, or nothing comes');
       }
       refreshReading();
     }
@@ -148,6 +148,7 @@
       var have = S.follows().filter(function (f) { return f.oa === O.journalFollow(j, []).oa; })[0];
       // the Simple version: read at once, with the keywords for all journals; Reading tapped: no longer (with Undo)
       if (simple()) { simpleJournal(j, have); return; }
+      if (have && S.isSimple(have.id)) { D.toast('In your Simple logic: change it in the Simple version'); return; }
       if (have) { manageFollow(have); return; }
       var hasGlobal = S.journalGroups().groups.length > 0;
       groupSheet({ title: 'Read ' + j.name, groups: [], confirm: 'Read',

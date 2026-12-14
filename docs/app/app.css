@@ -2835,16 +2835,20 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .mode-note { font-size: var(--fs-s); color: var(--text-3); }
 .mode-ask .dialog-buttons { display: none; }
 .mode-ask .dialog { padding-bottom: 20px; max-height: 100%; overflow-y: auto; box-sizing: border-box; }
-/* the Simple version's search logic: an x to stop reading; what was made in Advanced greyed out, with a lock */
+/* the other version's logic (Search tab): its subtabs marked (Advanced) or (Simple), its pane frozen and greyed */
+.search-tabs button.is-frozen { color: var(--text-3); }
+/* five subtabs (two logics): each a fifth of the width, the words smaller */
+.segment.search-tabs button { flex: 1 1 0; min-width: 0; padding: 4px 2px 3px; font-size: var(--fs-s); }
+.segment.search-tabs { margin-left: 10px; margin-right: 10px; }
+.search-tabs button .sub-of { display: block; font-size: var(--fs-xs); line-height: 1.1; color: var(--text-3); font-weight: 400; }
+.reading-body.is-frozen-pane .reading-view, .reading-body.is-frozen-pane .org-inline { pointer-events: none; opacity: 0.5; user-select: none; }
+.frozen-note { color: var(--text-3); }
+.simple-sec { margin-top: 10px; }
+/* the Simple logic: an x to stop reading */
 .simple-row .logic-head { display: flex; align-items: center; padding-top: 6px; padding-bottom: 0; }
 .simple-row .logic-head > .logic-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .simple-row.logic-row { padding-bottom: 6px; }
 .simple-remove { margin-left: auto; flex: none; color: var(--text-3); }
-.logic-row.is-frozen, .simple-kw.is-frozen { opacity: 0.55; }
-.logic-row.is-frozen { padding-bottom: 10px; }
-.simple-frozen-what { display: block; padding: 2px 16px 0 20px; }
-.simple-frozen-note { display: flex; align-items: flex-start; gap: 6px; color: var(--text-3); }
-.simple-frozen-note > svg { flex: none; margin-top: 3px; }
 .simple-keywords { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 20px 10px; }
 .simple-kw-add { margin: 0 20px 8px; }
 .simple-kw { display: inline-flex; align-items: center; gap: 4px; }

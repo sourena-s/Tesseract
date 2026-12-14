@@ -50,7 +50,9 @@
     var readLead = h('p.note-line.reading-lead');
     var orgHost = h('div.org-inline', { hidden: true });
     var readView = h('div.reading-view', readLead, readHost);
-    var readBody = h('div.view-body.reading-body', { hidden: true }, readView, orgHost);
+    // the other version's logic: shown, frozen (it still brings papers), with this note above it
+    var frozenNote = h('p.note-line.frozen-note', { hidden: true });
+    var readBody = h('div.view-body.reading-body', { hidden: true }, frozenNote, readView, orgHost);
     var sub = 'search';
     var seg = h('div.segment.search-tabs', { role: 'tablist' });
     function drawSeg() {
@@ -58,11 +60,14 @@
       lib.hintText.textContent = simple() ? 'Papers, authors, journals and people on the network. Tap a paper to add it to your Personal library; tap Read beside an author or a journal for their new papers.'
         : 'Papers, authors, journals and people on the network. Your own papers are in the Personal library.';
       // the search box above is for searching; the subtabs are the Search logic: the keywords and Concepts it is written
-      // with, the authors and the journals you read (tapped again: back to the search). The Simple version: only the
-      // authors and the journals (no keywords, Concepts or Tree)
-      (simple() ? [['authors', 'Authors'], ['journals', 'Journals']] : [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']]).forEach(function (t) {
-        seg.appendChild(h('button', { type: 'button', role: 'tab', 'data-sub': t[0], 'class': sub === t[0] ? 'is-on' : '', 'aria-selected': sub === t[0] ? 'true' : 'false',
-          onclick: guard(function () { showSub(sub === t[0] ? 'search' : t[0]); }) }, t[1]));
+      // with, the authors and the journals you read (tapped again: back to the search). Two logics, both bringing
+      // papers: Advanced's (Keywords, Tree, Authors, Journals) and Simple's (one subtab, its authors and journals). Each
+      // is changed in its own version, and shown frozen in the other, marked (Advanced) or (Simple)
+      var adv = [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']];
+      (simple() ? [['simple', 'Simple']].concat(adv.map(function (t) { return [t[0], t[1], 'Advanced']; })) : adv.concat([['simple', 'Simple', 'Simple']])).forEach(function (t) {
+        seg.appendChild(h('button', { type: 'button', role: 'tab', 'data-sub': t[0], 'class': (sub === t[0] ? 'is-on' : '') + (t[2] ? ' is-frozen' : ''), 'aria-selected': sub === t[0] ? 'true' : 'false',
+          'aria-label': t[2] ? t[1] + ' (' + t[2] + ', frozen)' : t[1],
+          onclick: guard(function () { showSub(sub === t[0] ? 'search' : t[0]); }) }, t[1], t[2] && t[2] !== t[1] ? h('span.sub-of', '(' + t[2] + ')') : null));
       });
     }
     var bar = h('div.bar.ribbon', h('div.search.ribbon-search', icon('search', 20), lib.input, lib.clear), helpButton(),
@@ -73,7 +78,6 @@
     lib.fab = h('button.fab', { type: 'button', 'aria-label': 'Add references', onclick: guard(openAddSheet) }, icon('plus', 28));
     function showSub(name) {
       if (name === 'reading') name = 'authors';
-      if (simple() && name !== 'authors' && name !== 'journals') name = 'search';
       if (name !== 'concepts') Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
       sub = name;
       drawSeg();
@@ -96,6 +100,18 @@
       modeChanged: function () { showSub('search'); lib.lastFind = ''; if (onlineQuery()) findSoon(0); },
       refresh: function () {
         D.clear(readHost);
+        // the other version's logic: frozen (nothing in it can be tapped), with a note
+        var frozen = simple() ? sub !== 'simple' : sub === 'simple';
+        readBody.classList.toggle('is-frozen-pane', frozen);
+        frozenNote.hidden = !frozen;
+        frozenNote.textContent = simple() ? 'The Advanced logic: it still brings papers. Frozen here; change it in the Advanced version (menu).'
+          : 'The Simple logic: it still brings papers. Frozen here; change it in the Simple version (menu).';
+        if (sub === 'simple') {
+          readView.hidden = false; orgHost.hidden = true; D.clear(orgHost);
+          readLead.textContent = 'Authors whose new papers all come to your Public library, and journals whose new papers come when they mention one of the keywords below. Find more with the search above and tap Read.';
+          TESS.people.simplePane(readHost);
+          return;
+        }
         // Keywords and Concepts: made, merged and renamed here (by hand or with AI), drawn afresh on each visit
         var concepts = sub === 'concepts';
         readView.hidden = concepts; orgHost.hidden = !concepts;
@@ -104,10 +120,7 @@
         // Tree (an experiment): Concepts, their keywords and their aliases as a tree, each level added to in place
         if (sub === 'tree') { readView.hidden = true; orgHost.hidden = false; openKeywordTree(orgHost); return; }
         Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
-        readLead.textContent = simple() ? (sub === 'journals'
-          ? 'Journals whose new papers come to your Public library when they mention one of your keywords. Find more with the search above and tap Read.'
-          : 'Authors whose new papers all come to your Public library (nobody is told). Find more with the search above and tap Read.')
-          : sub === 'journals'
+        readLead.textContent = sub === 'journals'
           ? 'The journals whose new papers come to your Public library, and the keywords they must have. Find more with the search above.'
           : 'The authors whose new papers come to your Public library (nobody is told), and the keywords they must have. Find more with the search above.';
         TESS.people.readingPane(readHost, sub === 'journals' ? 'journal' : 'author', demo ? S : null);
@@ -799,6 +812,7 @@
       var id = S.findFollow(f.kind, f.label, f.oa);
       var who = f.kind === 'author' ? f.label : '\u201c' + f.label + '\u201d';
       if (f.kind === 'author' && simple()) { simpleRead(f, id, make, sync); return; }
+      if (id !== null && S.isSimple(id)) { D.toast('In your Simple logic: change it in the Simple version'); return; }
       if (f.kind === 'author') {
         var cur = id === null ? null : S.follows().filter(function (x) { return x.id === id; })[0];
         readSheet({ title: (cur ? 'Reading ' : 'Read ') + who, papers: cur && cur.senior ? 'senior' : 'all', private: true,
@@ -865,12 +879,12 @@
   function simpleRead(f, id, make, sync) {
     var name = displayName(f.label);
     var cur = id === null ? null : S.follows().filter(function (x) { return x.id === id; })[0];
-    if (cur && !S.simpleShaped(cur)) { D.toast('Made in the Advanced version: change it there'); return; }
+    if (cur && !S.isSimple(cur.id)) { D.toast('In your Advanced logic: change it in the Advanced version'); return; }
     if (cur) {
       var senior = cur.senior;
       S.removeFollow(cur.id);
       if (!S.follows().length) scheduleFeed(false);
-      D.toast('No longer reading ' + name, 'Undo', guard(function () { simpleAddAuthor(make, senior, name); sync(); syncTabs(); }));
+      D.toast('No longer reading ' + name, 'Undo', guard(function () { simpleAddAuthor(make, senior, name); sync(); syncTabs(); if (lib.view && lib.view.isReading) lib.view.refresh(); }));
     } else {
       simpleAddAuthor(make, false, name);
       D.toast('All new papers by ' + name + ' will come to your Public library');
@@ -879,8 +893,7 @@
     if (lib.view && lib.view.isReading) lib.view.refresh();
   }
   function simpleAddAuthor(make, senior, name) {
-    var fid = S.addFollow(make([], senior));
-    S.setReadsAll(fid, true);
+    var fid = S.addSimpleFollow(make([], senior)).id;
     scheduleFeed(true);
     feedNow('from ' + name + ', whom you started reading');
     return fid;

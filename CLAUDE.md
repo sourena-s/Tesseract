@@ -38,8 +38,8 @@ them, deploy by hand (this computer is signed in and linked to the project):
 - Keywords and Concepts start with a capital letter. Text in the app is short and plain.
 - Two versions, Simple and Advanced (meta `app_mode`, device only; `simple()` in the views, `ui.simple()` in
   `people.js`, `body.is-simple` in `app.css`). Advanced is everything. Simple only searches papers, keeps them in the
-  Personal library and sends or shares them on the network, plus a simple search logic (authors with all their papers,
-  journals with OR keywords: `S.simpleShaped`, `S.plainGroup`; anything else made in Advanced is shown frozen there):
+  Personal library and sends or shares them on the network, plus a search logic of its own (the Simple subtab:
+  `S.isSimple`, `S.addSimpleFollow`, `S.simpleKeywords`). Each version's logic is frozen in the other (Search tab):
   anything new that is about keywords, Concepts, the search logic, AI, the reading network or other people's
   libraries must be put away in Simple (never deleted), and a tour
   step shows there only with a `simple` text. Tests: no first-start question unless `openApp({ firstRun: true })`.
