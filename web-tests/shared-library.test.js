@@ -114,7 +114,7 @@ function oa(id, title, date) {
   ok(await page.$$eval('.view-network .profile-switches .switch-row .switch-what', (n) => n.length) === 3, 'a ? after each of the three switches');
   const net = () => page.locator('.view-network .net-toggle');
   const netLabel = () => page.locator('.view-network .net-toggle .net-label').textContent();
-  ok(await page.$eval('.view-network .net-toggle', (x) => !!x.closest('.profile-switches') && x.closest('.switch-row') === x.closest('.profile-switches').lastElementChild), 'the network switch is the last of the three');
+  ok(await page.$eval('.view-network .net-toggle', (x) => !!x.closest('.profile-switches') && x.closest('.switch-row') === x.closest('.profile-switches').firstElementChild), 'the network switch is the first of the three');
   ok(await page.$$eval('.view-network .profile-switches .switch-track', (n) => new Set(n.map((x) => Math.round(x.getBoundingClientRect().left))).size) === 1, 'the three switches lined up');
   ok(await net().getAttribute('aria-checked') === 'true' && await netLabel() === 'Tesseract network is active', 'network on: Tesseract network is active');
   ok(await page.$('.view-network .net-toggle .switch-track'), 'on: a small switch');

@@ -1400,8 +1400,8 @@
       // with, the authors and the journals you read (tapped again: back to the search). Two searches, both bringing
       // papers: Advanced's (Keywords, Tree, Authors, Journals) and Simple's (its subtab; a switch turns it off). In the
       // Simple version Advanced's subtabs are frozen; in Advanced, Simple's subtab comes last and can be changed
-      // (Graph: the reading network, the graph of the authors you read and those to read, with its deep scans)
-      var adv = [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals'], ['graph', 'Graph']];
+      // (the reading network, the graph of the authors you read, is My network's last subtab: Graph)
+      var adv = [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']];
       (simple() ? [['simple', 'Simple']].concat(adv.map(function (t) { return [t[0], t[1], true]; })) : adv.concat([['simple', 'Simple']])).forEach(function (t) {
         seg.appendChild(h('button', { type: 'button', role: 'tab', 'data-sub': t[0], 'class': (sub === t[0] ? 'is-on' : '') + (t[2] ? ' is-frozen' : ''), 'aria-selected': sub === t[0] ? 'true' : 'false',
           onclick: guard(function () { showSub(sub === t[0] ? 'search' : t[0]); }) }, t[1]));
@@ -1453,8 +1453,6 @@
         readView.hidden = concepts; orgHost.hidden = !concepts;
         if (concepts) { openOrganise(orgHost); return; }
         D.clear(orgHost);
-        // Graph: the reading network in place
-        if (sub === 'graph') { readView.hidden = true; orgHost.hidden = false; openReadingNetwork(null, orgHost); return; }
         // Tree (an experiment): Concepts, their keywords and their aliases as a tree, each level added to in place
         if (sub === 'tree') { readView.hidden = true; orgHost.hidden = false; openKeywordTree(orgHost); return; }
         Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
@@ -3766,7 +3764,7 @@
    * from as often as you like. It is not kept, and your own deep scan stays as it was.
    */
   function openReadingNetwork(seed, host) {
-    // host: drawn in place there (the Search tab's Graph subtab), not as a screen of its own
+    // host: drawn in place there (My network's Graph subtab), not as a screen of its own
     seed = seed && seed.name ? seed : null;
     if (seed) host = null;
     var R = TESS.reading;
@@ -10780,7 +10778,7 @@
     roots.feed = buildFeed();
     if (TESS.people) {
       var built = TESS.people.build({
-        openMenu: openMainMenu, push: push, pop: pop, frame: frame, guard: guard, keepBeforeSignOut: keepBeforeSignOut, helpButton: helpButton, tourItem: tourItem, afterTour: afterTour, top: top, syncTabs: syncTabs, openPickList: openPickList, openPerson: openPerson, simple: simple, scanNetwork: function (seed) { openReadingNetwork(seed); },
+        openMenu: openMainMenu, push: push, pop: pop, frame: frame, guard: guard, keepBeforeSignOut: keepBeforeSignOut, helpButton: helpButton, tourItem: tourItem, afterTour: afterTour, top: top, syncTabs: syncTabs, openPickList: openPickList, openPerson: openPerson, simple: simple, scanNetwork: function (seed) { openReadingNetwork(seed); }, graphPane: function (host) { openReadingNetwork(null, host); },
         readSheet: readSheet, openDetail: openDetail, paperBox: paperBox, noteSheet: noteSheet, labelColour: labelColour, refreshLibrary: refreshLibrary, chooseOnline: chooseOnline, sourceNode: sourceNode,
         depth: function () { return stack.length; }, rootName: function () { return rootName; }, bridge: function () { return bridge; },
         displayName: displayName, readButton: readButton, openTagSetup: openTagSetup, manageFollow: function (f) { roots.feed.manageFollow(f); }, followJournal: function () { roots.feed.followJournal(); }, journalList: function () { roots.feed.journalList(); }, followSource: function (j) { roots.feed.followSource(j); }, shortJournal: shortJournal, feedChanged: function () { if (roots.feed && roots.feed.render) roots.feed.render(); }, feedNow: feedNow, askNotify: askNotifyNow, editJournalGroups: editJournalGroups, editAuthorGroups: editAuthorGroups, groupNode: groupNode, groupsLine: groupsLine, conceptTag: conceptTag, journalFollowing: function (j) { return S.follows().some(function (f) { return f.oa === O.journalFollow(j, []).oa; }); }

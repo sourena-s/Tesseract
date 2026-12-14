@@ -76,7 +76,7 @@
    * from as often as you like. It is not kept, and your own deep scan stays as it was.
    */
   function openReadingNetwork(seed, host) {
-    // host: drawn in place there (the Search tab's Graph subtab), not as a screen of its own
+    // host: drawn in place there (My network's Graph subtab), not as a screen of its own
     seed = seed && seed.name ? seed : null;
     if (seed) host = null;
     var R = TESS.reading;

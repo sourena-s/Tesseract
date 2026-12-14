@@ -83,3 +83,17 @@ async function dragFold(page, v, dir) {
   await page.mouse.up();
 }
 module.exports.dragFold = dragFold;
+
+/** A member signed in to the network (for openApp: Object.assign({ ... }, MEMBER)), and the way to My network's Graph subtab. */
+const MEMBER = {
+  cloudScript: "window.__netFn = Object.assign(window.__netFn || {}, { status: function (b, net) { return [200, { email: net.session.email, member: net.members[net.session.user], terms: { version: '2026-12-09', accepted: true } }]; } });",
+  cloud: { code: '123456', session: { email: 'a.muller@erasmusmc.nl', user: 'u-ann' },
+    members: { 'u-ann': { name: 'Ann Muller', route: 'author', pmids: [111], domain: 'erasmusmc.nl', messages_on: true } } }
+};
+module.exports.MEMBER = MEMBER;
+async function openGraph(page) {
+  await page.click('.tab[data-root=network]'); await page.waitForTimeout(1200);
+  while (await page.$('.overlay-dialog')) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
+  await page.click('.view-network .net-tabs [data-section=graph]'); await page.waitForTimeout(900);
+}
+module.exports.openGraph = openGraph;
