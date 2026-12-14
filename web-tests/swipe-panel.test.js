@@ -48,7 +48,7 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   // ---- right (Personal library): the share box at once, with the paper's note; the abstract stays closed
   await page.evaluate(() => { const S = TESS.store; const r = S.all({}).find((x) => x.doi === '10.7777/owl'); r.notes = 'Read with the lab.'; S.update(r.id, r); });
   // the pen to edit: always on the paper, not only while choosing
-  ok(await card('Owl sight').locator('.pcard-edit').isVisible(), 'the pen is always on the paper');
+  ok(await card('Owl sight').locator(':scope > .pcard-dots').isVisible(), 'the dots (pen, PDF, link) are always on the paper');
   await swipe('Owl sight', 160);
   ok(!(await page.$('.sheet')) && await card('Owl sight').locator('.pcard-tags .pcard-share-chip').isVisible(), 'swiped right: a Share chip with the keywords (no box yet)');
   const chipH = await card('Owl sight').locator('.pcard-share-chip').evaluate((c) => [c.offsetHeight, c.parentNode.querySelector('.ltag') ? c.parentNode.querySelector('.ltag').offsetHeight : 18]);
@@ -178,7 +178,7 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   const hb = await card('Sleep and clearance').locator('.pcard-head').boundingBox();
   await page.mouse.move(hb.x + 30, hb.y + 15); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(400);
   ok(await page.$('.view-folders.is-picking') && /Delete/.test(await page.textContent('.pick-bar')), 'held: chosen, the bar deletes the chosen papers');
-  ok(await card('Sleep and clearance').locator('.pcard-edit').isVisible(), 'and a pen on the held paper');
+  ok(await card('Sleep and clearance').locator(':scope > .pcard-dots').isVisible(), 'and its dots on the held paper');
   await page.click('.pick-bar .icon-btn'); await wait(300);
   // the open paper: the pen (always there), no quill; its note shows by itself; a swipe on the abstract works
   await card('Owl sight').locator('.pcard-title').click(); await wait(500);
@@ -197,6 +197,7 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   const hb2 = await card('Sleep and clearance').locator('.pcard-head').boundingBox();
   await page.mouse.move(hb2.x + 30, hb2.y + 15); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(400);
   ok(await page.$('.view-folders.is-picking'), 'held again: choosing');
+  await card('Sleep and clearance').locator(':scope > .pcard-dots').click(); await wait(150);
   await card('Sleep and clearance').locator('.pcard-edit').click({ timeout: 3000 }); await wait(500);
   ok(/Edit reference/.test(await page.textContent('.view:not(.is-hidden)')), 'the pen opens the form');
 

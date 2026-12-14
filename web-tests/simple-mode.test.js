@@ -70,13 +70,16 @@ async function firstStart() {
   ok(await shown(page, '.view-folders .pcard') === 2 && await shown(page, '.view-folders .shelf-box') === 0, 'its papers one by one');
   const first = page.locator('.view-folders .pcard', { hasText: 'Owl sight' }).first();
   ok(await first.evaluate((c) => [...c.querySelectorAll('.pcard-tags > .ltag')].every((k) => getComputedStyle(k).display === 'none')), 'a paper\u2019s keywords are not shown');
-  ok(await first.locator('.pcard-link').isVisible() && await first.locator('.pcard-edit').isVisible(), 'its link and its pen are');
-  ok(await first.evaluate((c) => { const m = c.querySelector('.pcard-meta').getBoundingClientRect(), p = c.querySelector('.pcard-edit').getBoundingClientRect(), r = c.getBoundingClientRect(); return r.right - p.right < 80 && p.top < m.bottom + 4; }), 'at the right of the citation\u2019s last line, where they fit (as in the Public library)');
+  ok(await first.locator(':scope > .pcard-dots').isVisible() && !(await first.locator('.pcard-link').isVisible()), 'its tools behind the corner\u2019s dots');
+  await first.locator(':scope > .pcard-dots').click(); await wait(150);
+  ok(await first.locator('.pcard-toolwin .pcard-link').isVisible() && await first.locator('.pcard-toolwin .pcard-edit').isVisible(), 'tapped: its link and its pen');
+  await page.mouse.click(200, 40); await wait(200);
   await first.click(); await wait(700);
   ok(/Owls see well/.test(await first.textContent()) && await first.locator('.pcard-pdf').isVisible(), 'tapped: its abstract, and Find PDF');
-  await first.click(); await wait(500);
+  await first.locator('.pcard-title').click(); await wait(500);
   // the pen: the record, without AI, Concepts or keywords; what the paper has is kept
   await page.evaluate(() => { window.__asked = []; window.Android.__ai = (u, b) => { window.__asked.push(b); return { status: 200, body: '{}' }; }; window.Android.secretSet('gemini_key', 'K'); });
+  await first.locator(':scope > .pcard-dots').click(); await wait(150);
   await first.locator('.pcard-edit').click(); await wait(800);
   const labels = await page.$$eval(vis + '.field-label', (l) => l.map((x) => x.textContent).join('|'));
   ok(/^Title\|Kind\|Authors/.test(labels) && !/Concepts|Keywords/.test(labels), 'the form: no Concepts, no keywords: ' + labels.slice(0, 40));

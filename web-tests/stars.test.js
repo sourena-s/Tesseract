@@ -85,6 +85,7 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   const owl = await ref('10.7777/owl');
   await page.evaluate((id) => TESS.views.openEdit ? TESS.views.openEdit(id) : null, owl.id);
   if (!(await page.$('.edit-stars'))) {
+    await card('Owl sight', '.view-folders').locator(':scope > .pcard-dots').click(); await wait(150);
     await card('Owl sight', '.view-folders').locator('.pcard-edit').click(); await wait(500);
   }
   ok(await page.$$eval('.edit-stars .edit-star', (b) => b.length) === 3, 'three small stars in the form');
@@ -96,6 +97,7 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   await page.locator('button', { hasText: 'Save changes' }).click(); await wait(500);
   ok((await ref('10.7777/owl')).priority === 2, 'saved with two stars');
   // the label names its field: tapping the word Title does not set a star
+  await card('Owl sight', '.view-folders').locator(':scope > .pcard-dots').click(); await wait(150);
   await card('Owl sight', '.view-folders').locator('.pcard-edit').click(); await wait(500);
   await page.locator('.edit-stars').locator('..').locator('text=Title').first().click({ force: true }).catch(() => {}); await wait(100);
   ok(await page.$$eval('.edit-star.is-on', (b) => b.length) === 2, 'tapping Title leaves the stars');

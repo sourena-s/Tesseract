@@ -40,27 +40,44 @@ const NEURON = { id: 'https://openalex.org/W4414671868', doi: 'https://doi.org/1
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(800);
   await page.locator('.view-folders .shelf-head', { hasText: 'Tau' }).first().click(); await wait(800);
   const card = (t) => page.locator('.view-folders .pcard', { hasText: t }).first();
-  const rows = await card('Plaques and tangles').evaluate((c) => {
-    const acts = c.querySelector('.pcard-acts'), meta = c.querySelector('.pcard-meta'), box = c.querySelector('.pcard-head').getBoundingClientRect();
-    const pen = acts.querySelector('.pcard-edit').getBoundingClientRect(), link = acts.querySelector('.pcard-link').getBoundingClientRect();
-    const lines = meta.querySelector('.pcard-cite').getClientRects(), last = lines[lines.length - 1];
-    return { up: acts.parentNode === meta, onLast: Math.abs((pen.top + pen.bottom) / 2 - (last.top + last.bottom) / 2) < 4, clear: pen.left > last.right,
-      order: pen.left < link.left, right: Math.round(box.right - link.right), metaLines: lines.length };
+  // a closed paper: three dots in its bottom right corner, no tools; tapped, a small window there with pen, PDF, link
+  const dots = async (cd) => { await cd.locator(':scope > .pcard-dots').click(); await wait(150); };
+  const pc = card('Plaques and tangles');
+  ok(await pc.locator(':scope > .pcard-dots').isVisible() && !(await pc.locator('.pcard-link').isVisible()) && !(await pc.locator('.pcard-edit').isVisible()), 'closed: three dots, no tools');
+  const corner = await pc.evaluate((c) => { const b = c.getBoundingClientRect(), d = c.querySelector(':scope > .pcard-dots').getBoundingClientRect(); return [Math.round(b.right - d.right), Math.round(b.bottom - d.bottom)]; });
+  ok(corner[0] <= 4 && corner[1] <= 4, 'in the bottom right corner: ' + corner);
+  await dots(pc);
+  const rows = await pc.evaluate((c) => {
+    const win = c.querySelector(':scope > .pcard-toolwin'), b = c.getBoundingClientRect(), w = win.getBoundingClientRect();
+    const x = (s) => win.querySelector(s).getBoundingClientRect().left;
+    return { shown: getComputedStyle(win).display === 'flex', corner: [Math.round(b.right - w.right), Math.round(b.bottom - w.bottom)], order: x('.pcard-edit') < x('.pcard-link'), open: c.classList.contains('is-open') };
   });
-  ok(rows.up && rows.onLast && rows.clear, 'pen and link on the citation\u2019s last line, at its right, when they fit: ' + JSON.stringify(rows));
+  ok(rows.shown && rows.corner[0] <= 8 && rows.corner[1] <= 8, 'tapped: a small window in that corner: ' + JSON.stringify(rows));
   ok(rows.order, 'the pen first, then the link');
-  ok(rows.right <= 16, 'at the right: ' + rows.right);
+  ok(!rows.open, 'the paper does not open');
+  await page.mouse.click(200, 40); await wait(200);
+  ok(!(await pc.locator(':scope > .pcard-toolwin').isVisible()) && await pc.locator('.pcard-acts').count() === 1, 'a tap elsewhere: it folds away');
+  await dots(pc); await pc.locator('.pcard-title').click(); await wait(300);
+  ok(!(await pc.evaluate((c) => c.classList.contains('is-open'))) && !(await pc.locator(':scope > .pcard-toolwin').isVisible()), 'a tap on the paper itself only folds it (the paper stays closed)');
+  await pc.locator('.pcard-title').click(); await wait(500);
+  ok(await pc.evaluate((c) => c.classList.contains('is-open')) && await pc.locator('.pcard-link').isVisible() && !(await pc.locator(':scope > .pcard-dots').isVisible()), 'an open paper: the tools as before, no dots');
+  await pc.locator('.pcard-title').click(); await wait(500);
+  await dots(pc);
   const calls = () => page.evaluate(() => window.Android.__calls.filter((c) => c[0] === 'openUrl' || c[0] === 'downloadPdf' || c[0] === 'openPdf').map((c) => c[0] + ' ' + (Array.isArray(c[2]) ? c[2].join(',') : c[1])));
   await card('Plaques and tangles').locator('.pcard-link').click(); await wait(200);
   ok((await calls()).pop() === 'openUrl https://academic.oup.com/brain/article/1', 'the link: the publisher\u2019s page');
   ok(!(await card('Plaques and tangles').evaluate((c) => c.classList.contains('is-open'))), 'and the paper did not open');
+  ok(!(await pc.locator(':scope > .pcard-toolwin').isVisible()), 'and the window folded away');
+  await dots(card('Only a DOI'));
   await card('Only a DOI').locator('.pcard-link').click(); await wait(200);
   ok((await calls()).pop() === 'openUrl https://doi.org/10.4444/t2', 'a PubMed address only: its DOI (which leads to the publisher)');
   ok(!(await card('Only a PMID').locator('.pcard-link').count()), 'only a PMID: no link');
   // ---- the Public library
   await page.click('.tab[data-root=feed]'); await wait(2500);
   const pub = page.locator('.view-feed .pcard', { hasText: TITLE }).first();
-  ok(await pub.locator('.pcard-acts .pcard-read').isVisible() && await pub.locator('.pcard-acts .pcard-link').isVisible(), 'a Public library paper: PDF and link at the bottom right');
+  ok(await pub.locator(':scope > .pcard-dots').isVisible() && !(await pub.locator('.pcard-acts .pcard-link').isVisible()), 'a Public library paper: the dots too');
+  await dots(pub);
+  ok(await pub.locator('.pcard-toolwin .pcard-read').isVisible() && await pub.locator('.pcard-toolwin .pcard-link').isVisible(), 'and its window: PDF and link');
   // the citation: the author you read in yellow, after the first author; no line naming who brought it in
   const cite = await pub.evaluate((c) => ({ meta: c.querySelector('.pcard-meta').textContent, hit: [...c.querySelectorAll('.pcard-meta .cite-hit')].map((x) => x.textContent + ':' + getComputedStyle(x).color).join('|'), src: c.querySelector('.pcard-tags').textContent }));
   ok(/^Keller, Alba et al\. \(2026\) Neuron/.test(cite.meta) && cite.hit === 'Alba:rgb(255, 212, 0)', 'the citation: Keller, Alba (yellow) et al.: ' + JSON.stringify(cite));
@@ -68,12 +85,14 @@ const NEURON = { id: 'https://openalex.org/W4414671868', doi: 'https://doi.org/1
   const n0 = await page.evaluate(() => TESS.store.all({}).length);
   await pub.locator('.pcard-link').click(); await wait(200);
   ok((await calls()).pop() === 'openUrl https://www.cell.com/neuron/fulltext/S0896-6273(26)00512-3', 'its link: the page at Cell, not the DOI or PubMed');
+  await dots(pub);
   await pub.locator('.pcard-read').click(); await wait(1500);
   const c = await calls();
   ok(c.some((x) => x === 'downloadPdf ' + PDF) && /^openPdf dl/.test(c[c.length - 1]), 'PDF: found, fetched and opened: ' + c.slice(-2).join(' | '));
   ok(await page.evaluate(() => TESS.store.all({}).length) === n0 && !(await pub.evaluate((x) => x.classList.contains('is-copied'))), 'and the paper is not in your Personal library');
   ok(await pub.locator('.pcard-read').textContent() === 'PDF', 'the button as it was');
   // the same three tools as in the Personal library, left to right: pen, PDF, link; the PDF's word in the citation's type
+  await dots(pub);
   const pt = await pub.evaluate((c) => { const x = (s) => c.querySelector('.pcard-acts ' + s).getBoundingClientRect().left;
     const pdf = getComputedStyle(c.querySelector('.pcard-read')), meta = getComputedStyle(c.querySelector('.pcard-meta'));
     return { order: x('.pcard-edit') < x('.pcard-read') && x('.pcard-read') < x('.pcard-link'), size: pdf.fontSize === meta.fontSize, sizes: pdf.fontSize + '/' + meta.fontSize + '/' + getComputedStyle(c.querySelector('.pcard-read .pdf-read-text')).fontSize, family: pdf.fontFamily === meta.fontFamily, border: c.querySelector('.pcard-edit') && getComputedStyle(c.querySelector('.pcard-edit')).borderTopWidth }; });

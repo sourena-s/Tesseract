@@ -2894,3 +2894,20 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .pcard-meta.has-acts-up { position: relative; }
 .pcard-meta.has-acts-up > .pcard-acts { position: absolute; right: 0; bottom: 0; height: 16.8px; margin: 0; display: inline-flex; align-items: center; }
 .pcard-meta.has-acts-up > .pcard-acts > button, .pcard-meta.has-acts-up > .pcard-acts .pcard-edit { margin-top: -4px; margin-bottom: -4px; }
+
+/* ---- a closed paper: its tools (PDF, pen, link) behind three dots in the bottom right corner; tapped, a small window
+   there with the three (the next tap elsewhere folds it). An open paper shows them as before. */
+.pcard.has-dots { position: relative; }
+.pcard-dots { display: none; position: absolute; right: 2px; bottom: 2px; width: 28px; height: 28px; align-items: center; justify-content: center;
+  padding: 0; border: 0; background: none; color: var(--text-3); cursor: pointer; z-index: 2; }
+.pcard-dots .icon { width: 18px; height: 18px; }
+.pcard.has-dots:not(.is-open) > .pcard-dots { display: flex; }
+.pcard.has-dots:not(.is-open) > .pcard-head { padding-right: 30px; }
+.pcard.has-dots:not(.is-open) .pcard-head .pcard-acts { display: none !important; }
+.pcard.has-dots:not(.is-open) .pcard-tags.has-acts:empty { display: none; }
+.pcard.tools-open > .pcard-dots, .pcard.is-swiping > .pcard-dots { visibility: hidden; }
+.pcard-toolwin { display: none; position: absolute; right: 6px; bottom: 6px; z-index: 3; padding: 2px 4px; background: var(--raised);
+  border: 1px solid var(--line); border-radius: 8px; cursor: default; }
+.pcard.tools-open:not(.is-open) > .pcard-toolwin { display: flex; }
+.pcard-toolwin > .pcard-acts { display: flex !important; position: static !important; align-items: center; gap: 2px; height: auto !important; margin: 0 !important; }
+.pcard-toolwin .pcard-acts > * { min-height: 30px; display: inline-flex; align-items: center; }
