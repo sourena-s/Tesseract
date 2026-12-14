@@ -253,6 +253,9 @@ html[data-theme="day"] .btn-danger { color: #FFFFFF; }
 .input { display: block; width: 100%; min-height: 46px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: var(--fs-input); line-height: 1.35; -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; }
 textarea.input { resize: none; font-family: var(--sans); }
 textarea.input.is-serif { font-family: var(--serif); font-size: var(--fs-l); }
+/* the reference's form: the app's own type, as everywhere else (fields at the field size; the title as a paper's) */
+.form textarea.input { font-family: var(--sans); font-size: var(--fs-input); line-height: 1.4; }
+.form textarea.input.edit-title { font-weight: 500; }
 .input:focus { outline: none; border-color: var(--amber); }
 select.input { background-image: none; padding-right: 30px; }
 .field-row { display: flex; }
@@ -790,7 +793,9 @@ body.is-visiting .lib-fab { display: none; }
 
 
 
-.pcard-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the authors, year and journal always in full: on more lines when they need them, never cut with ... */
+.pcard-meta { display: block; overflow: visible; white-space: normal; }
+.pcard-meta.has-corner > .pcard-cite { flex: 0 1 auto; min-width: 0; }
 
 /* a paper box opens downwards to a preview, and closes again */
 .pcard { transition: border-color .2s; }

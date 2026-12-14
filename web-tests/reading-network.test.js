@@ -28,8 +28,10 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
     S.addFollow({ kind: 'author', label: 'Ninox Solitaria', oa: 'filter=author.id:A10', keywords: [] });
   });
   await page.click('.view-folders .ribbon-menu'); await wait();
-  ok(await page.locator('.action', { hasText: 'Reading network' }).count() === 1, 'in the three-stripe menu');
-  await page.locator('.action', { hasText: 'Reading network' }).click(); await wait(800);
+  ok(await page.locator('.action', { hasText: 'Reading network' }).count() === 0, 'no longer in the three-stripe menu');
+  await page.keyboard.press('Escape'); await wait(300);
+  await page.click('.tab[data-root=library]'); await page.waitForTimeout(300); await page.click('.view-library .search-tabs [data-sub=graph]'); await wait(800);
+  ok(await page.$eval('.view-library .search-tabs .is-on', (b) => b.textContent) === 'Graph', 'the Search tab\u2019s Graph subtab');
   const text = await page.textContent('.reading');
   ok(/You read 4 authors; 4 of them are in these papers/.test(text), 'the summary');
   const nodes = await page.$$eval('.rg-node', (n) => n.map((x) => x.getAttribute('class') + ':' + x.textContent));

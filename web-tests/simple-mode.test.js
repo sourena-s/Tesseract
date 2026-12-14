@@ -91,7 +91,7 @@ async function firstStart() {
 
   // ---- Search: papers, authors and journals online, with Read; two subtabs (Authors, Journals); no Follow this search
   await page.click('.tab[data-root=library]'); await wait(600);
-  ok(await page.$$eval('.view-library .search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Simple|Keywords|Tree|Authors|Journals' && await page.isVisible('.view-library .search-hint'), 'Search: the search, with Simple and the Advanced subtabs');
+  ok(await page.$$eval('.view-library .search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Simple|Keywords|Tree|Authors|Journals|Graph' && await page.isVisible('.view-library .search-hint'), 'Search: the search, with Simple and the Advanced subtabs');
   ok(/Tap a paper to add it to your Personal library/.test(await page.textContent('.view-library .search-hint-text')), 'it says what a tap does');
   await page.fill('.view-library .search-input', 'tau'); await page.waitForSelector('.view-library .online-list .row', { timeout: 8000 }); await wait(600);
   const found = await page.textContent('.view-library .search-online');
@@ -117,10 +117,10 @@ async function firstStart() {
   ok(await shown(page, '.view-folders .shelf-box') > 0, 'and the boxes, as they were set');
   ok(await page.evaluate(() => TESS.store.concepts().length === 1 && TESS.store.tagCounts().length === 3), 'the keywords and the Concept were kept');
   const adv = await menu(page, 'folders');
-  ok(/^Add papers\|Libraries\|AI services\|Export and settings\|Reading network\|.*Simple version\|Tour\|Terms and privacy$/.test(adv), 'its menu: ' + adv);
+  ok(/^Add papers\|Libraries\|AI services\|Export and settings\|.*Simple version\|Tour\|Terms and privacy$/.test(adv), 'its menu: ' + adv);
   await page.keyboard.press('Escape'); await wait(300);
   await page.click('.tab[data-root=library]'); await wait(700);
-  ok(await shown(page, '.view-library .search-tabs button') === 5, 'Search logic: its four subtabs and Simple');
+  ok(await shown(page, '.view-library .search-tabs button') === 6, 'Search logic: its four subtabs and Simple');
   await page.click('.tab[data-root=folders]'); await wait(500);
   await menu(page, 'folders');
   await page.locator('.sheet .action', { hasText: 'Simple version' }).click(); await wait(900);
@@ -133,14 +133,14 @@ async function firstStart() {
   ok(await page.$eval('.view-library .search-tabs .is-on', (b) => b.textContent) === 'Keywords' && await page.isVisible('.view-library .reading-body'), 'Search logic opens on Keywords');
   await menu(page, 'library');
   await page.locator('.sheet .action', { hasText: 'Simple version' }).click(); await wait(900);
-  ok(await page.isVisible('.view-library') && await shown(page, '.view-library .search-tabs button') === 5 && !(await page.isVisible('.view-library .reading-body')),
+  ok(await page.isVisible('.view-library') && await shown(page, '.view-library .search-tabs button') === 6 && !(await page.isVisible('.view-library .reading-body')),
     'switched on the Search tab: still there, the search');
   await page.waitForSelector('.view-library .online-list .row', { timeout: 8000 });
   ok(await page.inputValue('.view-library .search-input') === 'tau' && await shown(page, '.view-library .follow-btn') === 0, 'what was searched for is found again, the Simple way');
   ok(await page.$eval('.tab.is-on .tab-label', (l) => l.textContent) === 'Search', 'its tab is on');
   await menu(page, 'library');
   await page.locator('.sheet .action', { hasText: 'Advanced version' }).click(); await wait(900);
-  ok(await page.isVisible('.view-library') && await shown(page, '.view-library .search-tabs button') === 5, 'and back: the subtabs again');
+  ok(await page.isVisible('.view-library') && await shown(page, '.view-library .search-tabs button') === 6, 'and back: the subtabs again');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
 }
