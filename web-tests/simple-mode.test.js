@@ -71,7 +71,7 @@ async function firstStart() {
   const first = page.locator('.view-folders .pcard', { hasText: 'Owl sight' }).first();
   ok(await first.evaluate((c) => [...c.querySelectorAll('.pcard-tags > .ltag')].every((k) => getComputedStyle(k).display === 'none')), 'a paper\u2019s keywords are not shown');
   ok(await first.locator('.pcard-link').isVisible() && await first.locator('.pcard-edit').isVisible(), 'its link and its pen are');
-  ok(await first.evaluate((c) => { const m = c.querySelector('.pcard-meta').getBoundingClientRect(), p = c.querySelector('.pcard-edit').getBoundingClientRect(), r = c.getBoundingClientRect(); return p.top >= m.bottom - 6 && r.right - p.right < 30; }), 'at the bottom right, under the citation (as in the Public library)');
+  ok(await first.evaluate((c) => { const m = c.querySelector('.pcard-meta').getBoundingClientRect(), p = c.querySelector('.pcard-edit').getBoundingClientRect(), r = c.getBoundingClientRect(); return r.right - p.right < 80 && p.top < m.bottom + 4; }), 'at the right of the citation\u2019s last line, where they fit (as in the Public library)');
   await first.click(); await wait(700);
   ok(/Owls see well/.test(await first.textContent()) && await first.locator('.pcard-pdf').isVisible(), 'tapped: its abstract, and Find PDF');
   await first.click(); await wait(500);
