@@ -485,12 +485,15 @@ async function sendEndorsementMail(deps, m) {
   await sendMail(deps, { to: m.to, toName: m.toName, subject: m.name + ' asks you to confirm they are a co-author', text, html });
 }
 
-// ------------------------------------------------------------------ a corresponding author invites co-authors
+// ------------------------------------------------------------------ a member invites co-authors and colleagues
 
-/** The papers on which the member's own address is the corresponding author's, with the other authors. */
+/**
+ * The papers on which the member's own address is the corresponding author's, with the other authors (none for a
+ * member who is not a corresponding author: they invite colleagues at their institution). Any member can invite.
+ */
 async function myPapers(rest, user, deps) {
   const me = (await rest('members?select=route&id=eq.' + user.id))[0];
-  if (!me || me.route !== 'author') return fail('not_corresponding', 'Only corresponding authors can invite co-authors');
+  if (!me) return fail('not_member', 'Only members of the network can invite');
   if (freeMail(emailDomain(user.email))) return fail('free_mail', 'Invites go to your own institution\u2019s addresses; sign in with your institutional address to invite');
   const matches = await papersWithEmail(deps.fetch, user.email, deps.env.NCBI_API_KEY);
   const papers = matches.filter((m) => paperContacts(m.paper).some((c) => c.email === user.email)).slice(0, 12).map((m) => ({
@@ -508,11 +511,11 @@ async function invitesSent(rest, user) {
 
 /**
  * Records invites at the inviter's own domain and emails each one: co-authors of one of their papers (named as on the
- * paper), or other researchers at their institution. Seven invites per corresponding author in all.
+ * paper), or other researchers at their institution. Seven invites per member in all.
  */
 async function inviteCoauthors(rest, user, input, deps) {
   const me = (await rest('members?select=name,route&id=eq.' + user.id))[0];
-  if (!me || me.route !== 'author') return fail('not_corresponding', 'Only corresponding authors can invite');
+  if (!me) return fail('not_member', 'Only members of the network can invite');
   const domain = emailDomain(user.email);
   if (freeMail(domain)) return fail('free_mail', 'Invites go to your own institution\u2019s addresses');
   const list = Array.isArray(input.invites) ? input.invites.slice(0, MAX_INVITES) : [];

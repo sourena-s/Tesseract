@@ -477,7 +477,7 @@ await test('decline creates no member; links expire; bad tokens refused', async 
 
 await test('a corresponding author invites co-authors at their own domain; signing in with that address joins', async () => {
   const s = services();
-  assert.equal((await call(s, 'tok-ann', { action: 'my_papers' })).body.error, 'not_corresponding', 'members only');
+  assert.equal((await call(s, 'tok-ann', { action: 'my_papers' })).body.error, 'not_member', 'members only');
   await call(s, 'tok-ann', { action: 'check_author' });
   const mp = await call(s, 'tok-ann', { action: 'my_papers' });
   assert.equal(mp.body.domain, 'erasmusmc.nl');
@@ -526,7 +526,14 @@ await test('corresponding authors also invite colleagues who are not co-authors;
   const more = await call(s, 'tok-ann', { action: 'invite_coauthors', invites: [col(3), col(4), col(5), col(6), col(7)] });
   assert.equal(more.body.invites_left, 0);
   assert.equal((await call(s, 'tok-ann', { action: 'invite_coauthors', invites: [col(9)] })).body.message, 'You have used your 7 invites');
-  assert.equal((await call(s, 'tok-bob', { action: 'invite_coauthors', invites: [col(9)] })).body.error, 'not_corresponding', 'members who are not corresponding authors cannot');
+  assert.equal((await call(s, 'tok-bob', { action: 'invite_coauthors', invites: [col(9)] })).body.error, 'not_member', 'someone who is not a member cannot');
+  // any member can: one who joined by an endorsement or an invite, not a corresponding author, invites colleagues
+  s.tables.members.push({ id: 'u-bob', name: 'Bob de Vries', route: 'endorsed', pmids: [] });
+  const bp = await call(s, 'tok-bob', { action: 'my_papers' });
+  assert.equal(bp.body.invites_left, 7, 'seven for any member');
+  assert.deepEqual(bp.body.papers, [], 'no papers of their own as corresponding author: colleagues only');
+  const br = await call(s, 'tok-bob', { action: 'invite_coauthors', invites: [{ name: 'Colleague 10', local: 'col10', colleague: true }] });
+  assert.deepEqual(br.body, { sent: 1, emails: ['col10@erasmusmc.nl'], invites_left: 6, failed: 0 });
 });
 
 await test('API keys are kept encrypted for their owner only', async () => {
