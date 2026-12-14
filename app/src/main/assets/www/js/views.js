@@ -147,6 +147,7 @@
 
   /** Android back button. Returns false when there is nothing left to close (the app then exits). */
   function back() {
+    if (modeAsking) return false;   // the first start's question (Simple or Advanced?): Back leaves the app, and it is asked again
     if (tourOn) { tourOn.end(); return true; }   // back ends the tour
     if (D.closeTopOverlay()) return true;
     if (pick) { endPick(); return true; }

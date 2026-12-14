@@ -40,9 +40,10 @@ async function firstStart() {
   ok(/switch at any time in the menu/.test(asked) && await shown(page, '.mode-ask .dialog-buttons .btn') === 0, 'it says where to switch, and has no Cancel');
   ok(await page.evaluate(() => TESS.views.mode()) === 'advanced' && await tabs(page) === 'Personal library|Public library|Search logic|My network', 'Advanced behind it until one is tapped');
   await page.keyboard.press('Escape'); await wait(300);
-  await page.evaluate(() => window.__tessBack()); await wait(300);
+  const backed = await page.evaluate(() => window.__tessBack()); await wait(300);
   await page.mouse.click(10, 10); await wait(300);
   ok(await page.$('.mode-ask'), 'Esc, Back and a tap beside it leave it open: one of the two is tapped');
+  ok(backed === false, 'the phone\u2019s Back leaves the app there (asked again at the next start)');
   await wait(5200);
   ok(await page.$$eval('.overlay-dialog', (n) => n.length) === 1, 'the tour\u2019s offer waits for the answer');
   await page.click('.mode-choice[data-mode=simple]'); await wait(700);
