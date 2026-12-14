@@ -426,6 +426,9 @@
     Array.prototype.slice.call(meta.childNodes).forEach(function (n) { if (n !== cite) cite.appendChild(n); });
     if (cite.parentNode !== meta) meta.appendChild(cite);
     if (acts) cornerDots(card);
+    // the dots share the last row: the keywords' row (its keywords that would reach them go to a new line), or, with no
+    // keywords shown, the citation's last line (it keeps room for them)
+    if (acts) card.classList.toggle('dots-on-cite', !Array.prototype.some.call(tags.children, function (n) { return n !== acts && n.offsetWidth > 0; }));
     // closed: the tools are in the dots' window; open: in the keywords' row (the Public library: on the citation's last
     // line when they fit)
     if (!acts || !card.classList.contains('is-open') || !acts.classList.contains('is-public')) return;
@@ -551,8 +554,8 @@
         h('span.pdf-bar', { 'aria-hidden': 'true' }), h('span.pdf-bar-text', pc >= 0 ? 'PDF ' + pc + '%' : job.text)));
     }
     if (r.pdf) return quiet(h('button.ltag.pcard-pdf.is-have', { type: 'button', onclick: guard(function () { openOrRefind(r.id); }) }, icon('file', 12), 'PDF'));
-    if (r.doi || r.pmid || r.pmcid || r.url) return quiet(h('button.ltag.pcard-pdf.when-open', { type: 'button', onclick: guard(function () { getPdf(r.id, []); }) }, icon('import', 12), 'Find PDF'));
-    return quiet(h('button.ltag.pcard-pdf.when-open', { type: 'button', onclick: guard(function () { bridge.pickPdf(String(r.id)); }) }, icon('file', 12), 'Attach PDF'));
+    if (r.doi || r.pmid || r.pmcid || r.url) return quiet(h('button.ltag.pcard-pdf.when-open', { type: 'button', onclick: guard(function () { getPdf(r.id, []); }) }, icon('import', 12), h('span.pdf-pre', 'Find '), 'PDF'));
+    return quiet(h('button.ltag.pcard-pdf.when-open', { type: 'button', onclick: guard(function () { bridge.pickPdf(String(r.id)); }) }, icon('file', 12), h('span.pdf-pre', 'Attach '), 'PDF'));
   }
 
   /** The paper on its publisher's site, one tap away (an icon; none when there is no address for it). */
