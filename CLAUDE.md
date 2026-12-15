@@ -7,7 +7,7 @@ server to-do list. Owner: Sourena Soheili-Nezhad (GitHub `sourena-s`).
 ## Deploying the server
 
 Deployed by hand on 15 December 2026 (every migration through `20261214100000`, functions `tesseract`, `nightowl` and `endorse`).
-Waiting to be deployed: nothing.
+Waiting to be deployed: functions `tesseract` and `nightowl` (the Radboudumc address added to the default developers).
 *Deploy the network* (`.github/workflows/network.yml`) still skips every step and shows success: the repository lacks
 `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` (secrets) and `SUPABASE_PROJECT_REF` (variable). Until the owner adds
 them, deploy by hand (this computer is signed in and linked to the project):

@@ -774,6 +774,7 @@ await test('the developer invites anyone, at any address, without a limit', asyn
     return f(url, init);
   })(s.deps.fetch);
   assert.equal(developer({}, 'Sourena.Soheili@gmail.com'), true);
+  assert.equal(developer({}, 'sourena.soheilinezhad@radboudumc.nl'), true, 'the Radboudumc address is a developer too');
   assert.equal(developer({ DEVELOPERS: 'a@b.org' }, 'sourena.soheili@gmail.com'), false, 'the setting replaces the default');
   assert.equal((await call(s, 'tok-dev', { action: 'status' })).body.developer, true);
   const many = Array.from({ length: 12 }, (_, i) => ({ email: 'person' + i + '@gmail.com' }));
