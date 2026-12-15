@@ -6186,10 +6186,16 @@
     var list = authors || [];
     var line = h('p.pv-authors.selectable');
     var af = paper && paper.affil ? paper.affil : null;
-    var sups = {};
+    // one number per institution: the first author's 1; the corresponding author's 2 only when it is someone else at
+    // another institution (the first author corresponding, or the same institution: 1, and that line once)
+    var sups = {}, insts = [];
     if (af) {
-      if (af.first) sups[0] = ['1'];
-      if (af.corr && af.corrAt >= 0 && af.corrAt < list.length) (sups[af.corrAt] = sups[af.corrAt] || []).push('2');
+      var same = af.corr && af.first && U.fold(af.corr) === U.fold(af.first);
+      if (af.first) { sups[0] = ['1']; insts.push(af.first); }
+      if (af.corr && af.corrAt > 0 && af.corrAt < list.length) {
+        if (same) sups[af.corrAt] = ['1'];
+        else { sups[af.corrAt] = [String(insts.length + 1)]; insts.push(af.corr); }
+      } else if (af.corr && !af.first && af.corrAt === 0) { sups[0] = ['1']; insts.push(af.corr); }
     }
     var known = list.map(function (a) { return knownAuthor(a); });
     var keep = list.map(function (a, i) { return list.length <= MAX_AUTHORS || i === list.length - 1 || known[i]; });
@@ -6212,11 +6218,10 @@
         onclick: guard(function (e) { e.stopPropagation(); bridge.openUrl('https://orcid.org/' + orcid); }) }, 'iD'));
     });
     if (hidden) line.appendChild(h('span.pv-more', ' and ' + plural(hidden, 'other')));
-    if (!af || (!af.first && !af.corr)) return line;
-    // under the names: 1 the first author's institution, 2 the corresponding author's (once when it is the same author)
+    if (!insts.length) return line;
+    // under the names: each institution once, with its number
     var wrap = h('div.pv-authors-block', line);
-    if (af.first) wrap.appendChild(h('p.pv-affil.selectable', h('sup.pv-sup', af.corr && af.corrAt === 0 ? '1,2' : '1'), ' ' + af.first));
-    if (af.corr && af.corrAt !== 0) wrap.appendChild(h('p.pv-affil.selectable', h('sup.pv-sup', '2'), ' ' + af.corr));
+    insts.forEach(function (t, i) { wrap.appendChild(h('p.pv-affil.selectable', h('sup.pv-sup', String(i + 1)), ' ' + t)); });
     return wrap;
   }
 
@@ -6946,7 +6951,8 @@
           var row = cons.map(function (c) {
             var leaves = (words[c.key] || []).filter(function (w) { return U.fold(w) !== U.fold(c.name); })
               .map(function (w) { return tagAt['t:' + U.fold(w)] || { key: 't:' + U.fold(w), name: w }; });
-            var open = isOn(c.key, 0) || leaves.some(function (t) { return isOn(t.key, 0); });
+            // (a keyword on as a leaf of another Concept that is on does not open this one: only one on alone does)
+            var open = isOn(c.key, 0) || leaves.some(function (t) { return isOn(t.key, 0) && !absorbedP(t.key); });
             if (!open) return chipsOf([c], 0)[0];
             var tree = h('div.chip-tree', { role: 'group', 'aria-label': 'Keywords of ' + c.name });
             chipsOf(leaves, 0).forEach(function (chip, i) {
@@ -6954,6 +6960,8 @@
             });
             return h('div.chip-tree-box.is-on-tree', chipsOf([c], 0), tree);
           });
+          // the trees first, each a row of its own; the other Concepts below them
+          row = row.filter(function (n) { return n.classList.contains('chip-tree-box'); }).concat(row.filter(function (n) { return !n.classList.contains('chip-tree-box'); }));
           var out = [h('div.label-cloud.words-concepts', cons.length ? row : h('p.kw-hint', 'No Concepts here. Hold a keyword to make one.'))];
           out.push(h('div.label-cloud.words-keywords', chipsOf(free, 0), free.length ? null : h('p.kw-hint', tags.length ? 'Every keyword here is in a Concept.' : 'No keywords on these papers.')));
           return out;
@@ -8051,9 +8059,10 @@
     var acts = card.querySelector('.pcard-acts');
     if (!meta || !tags || !card.isConnected) return;
     var head = card.querySelector('.pcard-head');
-    // open (its abstract shown): the tools stand in a column at the right of the title's block, top to bottom the
-    // link, the PDF and the pen, over its whole height (no dots); closed: in the keywords' row, behind the dots
-    var side = !!(acts && head && card.classList.contains('is-open') && card.querySelector(':scope > .pcard-dots, :scope > .pcard-toolwin'));
+    // open or closed, the tools stay behind the three dots (the owner's call: an open abstract no longer shows them in a
+    // column of their own; that code is kept, switched off)
+    var SIDE_COLUMN = false;
+    var side = !!(SIDE_COLUMN && acts && head && card.classList.contains('is-open') && card.querySelector(':scope > .pcard-dots, :scope > .pcard-toolwin'));
     if (card.classList.contains('tools-open') && side) closeCornerTools();
     card.classList.toggle('tools-side', side);
     if (acts) acts.classList.toggle('acts-side', side);
@@ -8914,7 +8923,8 @@
      * three letters or more: the Concepts that match (by name or by one of their keywords), each with the tree of its
      * keywords under it, then the keywords that match (by name or alias).
      */
-    function conceptOpen(c) { return isOn(c.key, 0) || c.words.some(function (w) { return isOn(w, 0); }); }
+    // (a keyword on as a leaf of another Concept that is on does not open this one: only one on alone does)
+    function conceptOpen(c) { return isOn(c.key, 0) || c.words.some(function (w) { return isOn(w, 0) && !absorbed(w); }); }
     function openSig(ix) { return ix.concepts.filter(conceptOpen).map(function (c) { return c.key; }).join('|'); }
     function drawWords(ix, counts, byCount, q) {
       var names = ix.names;
@@ -8926,10 +8936,12 @@
       cloudC.classList.toggle('is-grid', !!q);
       cloudC.classList.toggle('is-found', !!q);
       if (!q) {
-        // a Concept on (or one of its keywords): its tree, the leaves under it; the others one chip each
+        // a Concept on (or one of its keywords): its tree, the leaves under it, first and a row of its own; the other
+        // Concepts below, one chip each
+        var shut = [];
         ix.concepts.forEach(function (c) {
           var cc = chip(c.name, c.key, isOn(c.key, 0), 'concept');
-          if (!conceptOpen(c)) { cloudC.appendChild(cc); return; }
+          if (!conceptOpen(c)) { shut.push(cc); return; }
           var words = c.words.filter(function (w) { return counts[w] !== undefined || isOn(w, 0); });
           var tree = h('div.chip-tree', { role: 'group', 'aria-label': 'Keywords of ' + c.name });
           words.forEach(function (k, i) {
@@ -8938,6 +8950,7 @@
           });
           cloudC.appendChild(h('div.chip-tree-box.is-on-tree', cc, tree));
         });
+        shut.forEach(function (cc) { cloudC.appendChild(cc); });
         if (!ix.concepts.length) cloudC.appendChild(h('p.kw-hint', 'No Concepts yet. Hold a keyword to make one.'));
         // under the line: only the keywords in no Concept (the others are in their Concept's tree)
         var free = kws.filter(function (k) { return !inConcept[k]; });

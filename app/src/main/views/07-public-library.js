@@ -582,7 +582,8 @@
           var row = cons.map(function (c) {
             var leaves = (words[c.key] || []).filter(function (w) { return U.fold(w) !== U.fold(c.name); })
               .map(function (w) { return tagAt['t:' + U.fold(w)] || { key: 't:' + U.fold(w), name: w }; });
-            var open = isOn(c.key, 0) || leaves.some(function (t) { return isOn(t.key, 0); });
+            // (a keyword on as a leaf of another Concept that is on does not open this one: only one on alone does)
+            var open = isOn(c.key, 0) || leaves.some(function (t) { return isOn(t.key, 0) && !absorbedP(t.key); });
             if (!open) return chipsOf([c], 0)[0];
             var tree = h('div.chip-tree', { role: 'group', 'aria-label': 'Keywords of ' + c.name });
             chipsOf(leaves, 0).forEach(function (chip, i) {
@@ -590,6 +591,8 @@
             });
             return h('div.chip-tree-box.is-on-tree', chipsOf([c], 0), tree);
           });
+          // the trees first, each a row of its own; the other Concepts below them
+          row = row.filter(function (n) { return n.classList.contains('chip-tree-box'); }).concat(row.filter(function (n) { return !n.classList.contains('chip-tree-box'); }));
           var out = [h('div.label-cloud.words-concepts', cons.length ? row : h('p.kw-hint', 'No Concepts here. Hold a keyword to make one.'))];
           out.push(h('div.label-cloud.words-keywords', chipsOf(free, 0), free.length ? null : h('p.kw-hint', tags.length ? 'Every keyword here is in a Concept.' : 'No keywords on these papers.')));
           return out;

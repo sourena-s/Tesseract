@@ -843,10 +843,16 @@
     var list = authors || [];
     var line = h('p.pv-authors.selectable');
     var af = paper && paper.affil ? paper.affil : null;
-    var sups = {};
+    // one number per institution: the first author's 1; the corresponding author's 2 only when it is someone else at
+    // another institution (the first author corresponding, or the same institution: 1, and that line once)
+    var sups = {}, insts = [];
     if (af) {
-      if (af.first) sups[0] = ['1'];
-      if (af.corr && af.corrAt >= 0 && af.corrAt < list.length) (sups[af.corrAt] = sups[af.corrAt] || []).push('2');
+      var same = af.corr && af.first && U.fold(af.corr) === U.fold(af.first);
+      if (af.first) { sups[0] = ['1']; insts.push(af.first); }
+      if (af.corr && af.corrAt > 0 && af.corrAt < list.length) {
+        if (same) sups[af.corrAt] = ['1'];
+        else { sups[af.corrAt] = [String(insts.length + 1)]; insts.push(af.corr); }
+      } else if (af.corr && !af.first && af.corrAt === 0) { sups[0] = ['1']; insts.push(af.corr); }
     }
     var known = list.map(function (a) { return knownAuthor(a); });
     var keep = list.map(function (a, i) { return list.length <= MAX_AUTHORS || i === list.length - 1 || known[i]; });
@@ -869,11 +875,10 @@
         onclick: guard(function (e) { e.stopPropagation(); bridge.openUrl('https://orcid.org/' + orcid); }) }, 'iD'));
     });
     if (hidden) line.appendChild(h('span.pv-more', ' and ' + plural(hidden, 'other')));
-    if (!af || (!af.first && !af.corr)) return line;
-    // under the names: 1 the first author's institution, 2 the corresponding author's (once when it is the same author)
+    if (!insts.length) return line;
+    // under the names: each institution once, with its number
     var wrap = h('div.pv-authors-block', line);
-    if (af.first) wrap.appendChild(h('p.pv-affil.selectable', h('sup.pv-sup', af.corr && af.corrAt === 0 ? '1,2' : '1'), ' ' + af.first));
-    if (af.corr && af.corrAt !== 0) wrap.appendChild(h('p.pv-affil.selectable', h('sup.pv-sup', '2'), ' ' + af.corr));
+    insts.forEach(function (t, i) { wrap.appendChild(h('p.pv-affil.selectable', h('sup.pv-sup', String(i + 1)), ' ' + t)); });
     return wrap;
   }
 

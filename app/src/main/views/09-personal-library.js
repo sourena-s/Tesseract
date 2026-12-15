@@ -653,7 +653,8 @@
      * three letters or more: the Concepts that match (by name or by one of their keywords), each with the tree of its
      * keywords under it, then the keywords that match (by name or alias).
      */
-    function conceptOpen(c) { return isOn(c.key, 0) || c.words.some(function (w) { return isOn(w, 0); }); }
+    // (a keyword on as a leaf of another Concept that is on does not open this one: only one on alone does)
+    function conceptOpen(c) { return isOn(c.key, 0) || c.words.some(function (w) { return isOn(w, 0) && !absorbed(w); }); }
     function openSig(ix) { return ix.concepts.filter(conceptOpen).map(function (c) { return c.key; }).join('|'); }
     function drawWords(ix, counts, byCount, q) {
       var names = ix.names;
@@ -665,10 +666,12 @@
       cloudC.classList.toggle('is-grid', !!q);
       cloudC.classList.toggle('is-found', !!q);
       if (!q) {
-        // a Concept on (or one of its keywords): its tree, the leaves under it; the others one chip each
+        // a Concept on (or one of its keywords): its tree, the leaves under it, first and a row of its own; the other
+        // Concepts below, one chip each
+        var shut = [];
         ix.concepts.forEach(function (c) {
           var cc = chip(c.name, c.key, isOn(c.key, 0), 'concept');
-          if (!conceptOpen(c)) { cloudC.appendChild(cc); return; }
+          if (!conceptOpen(c)) { shut.push(cc); return; }
           var words = c.words.filter(function (w) { return counts[w] !== undefined || isOn(w, 0); });
           var tree = h('div.chip-tree', { role: 'group', 'aria-label': 'Keywords of ' + c.name });
           words.forEach(function (k, i) {
@@ -677,6 +680,7 @@
           });
           cloudC.appendChild(h('div.chip-tree-box.is-on-tree', cc, tree));
         });
+        shut.forEach(function (cc) { cloudC.appendChild(cc); });
         if (!ix.concepts.length) cloudC.appendChild(h('p.kw-hint', 'No Concepts yet. Hold a keyword to make one.'));
         // under the line: only the keywords in no Concept (the others are in their Concept's tree)
         var free = kws.filter(function (k) { return !inConcept[k]; });

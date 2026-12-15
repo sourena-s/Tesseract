@@ -480,9 +480,10 @@
     var acts = card.querySelector('.pcard-acts');
     if (!meta || !tags || !card.isConnected) return;
     var head = card.querySelector('.pcard-head');
-    // open (its abstract shown): the tools stand in a column at the right of the title's block, top to bottom the
-    // link, the PDF and the pen, over its whole height (no dots); closed: in the keywords' row, behind the dots
-    var side = !!(acts && head && card.classList.contains('is-open') && card.querySelector(':scope > .pcard-dots, :scope > .pcard-toolwin'));
+    // open or closed, the tools stay behind the three dots (the owner's call: an open abstract no longer shows them in a
+    // column of their own; that code is kept, switched off)
+    var SIDE_COLUMN = false;
+    var side = !!(SIDE_COLUMN && acts && head && card.classList.contains('is-open') && card.querySelector(':scope > .pcard-dots, :scope > .pcard-toolwin'));
     if (card.classList.contains('tools-open') && side) closeCornerTools();
     card.classList.toggle('tools-side', side);
     if (acts) acts.classList.toggle('acts-side', side);
