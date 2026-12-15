@@ -42,8 +42,16 @@
       btns[i].classList[on ? 'add' : 'remove']('is-on');
       btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
     }
+    if (leftBar) {
+      var lb = leftBar.querySelectorAll('.tab');
+      for (var k = 0; k < lb.length; k++) {
+        var lon = wide && lb[k].getAttribute('data-root') === leftName;
+        lb[k].classList[lon ? 'add' : 'remove']('is-on');
+        lb[k].setAttribute('aria-selected', lon ? 'true' : 'false');
+      }
+    }
     var counts = { feed: OWN.feedUnseen() + (TESS.people ? TESS.people.sharedUnseen() : 0), network: TESS.people ? TESS.people.badge() : 0 };
-    var badges = tabbar.querySelectorAll('.tab-badge');
+    var badges = doc.querySelectorAll('.tabbar .tab-badge');
     for (var j = 0; j < badges.length; j++) {
       var n = counts[badges[j].getAttribute('data-for')] || 0;
       badges[j].textContent = n > 99 ? '99+' : String(n);
@@ -51,34 +59,81 @@
     }
   }
 
-  // ---- a wide desktop (a computer's browser, not a phone or tablet): the Public library stays on the left, the rest opens on the right
-  var wide = false;
+  // ---- a wide desktop (a computer's browser, not a phone or tablet): two columns, each with the four tabs under it.
+  // The left column holds one tab (the Personal library at first); the right one the rest as on a phone (its tab and
+  // the screens opened from it). At first the right column shows the Public library, or what was on screen when the
+  // window became wide if that was neither library. A tab chosen in one column that the other shows: the two swap.
+  var wide = false, leftName = 'folders', leftBar = null;
   function wideScreen() {
     if (!WEB || !root.matchMedia) return false;
     var nav = root.navigator || {};
     var tablet = nav.maxTouchPoints > 1 && /iPad|Macintosh|Android|Tablet|Mobile/i.test(nav.userAgent || '');
     return !tablet && root.matchMedia('(min-width: 1180px) and (hover: hover) and (pointer: fine)').matches;
   }
+  function pinned() { return wide ? roots[leftName] : null; }
+  function pinLeft(name) {
+    var old = pinned();
+    leftName = name;
+    var v = roots[name];
+    if (old && old !== v) { old.el.classList.remove('is-pinned'); if (old !== stack[0]) { old.el.classList.add('is-hidden'); if (old.onHide) old.onHide(); } }
+    if (!v.el.parentNode) doc.getElementById('views').insertBefore(v.el, doc.getElementById('views').firstChild);
+    v.el.classList.add('is-pinned');
+    v.el.classList.remove('is-hidden');
+    if (v.onEnter && old !== v) v.onEnter();
+    if (v.onShow) v.onShow();
+    syncTabs();
+  }
+  /** A tab chosen under the left column. */
+  function showLeft(name) {
+    if (!roots[name]) return;
+    if (name === leftName) { if (roots[name].onReselect) roots[name].onReselect(); return; }
+    if (name === rootName) {
+      // the right column shows it: the two swap (the right column's own screens close)
+      var was = leftName;
+      while (stack.length > 1) pop();
+      roots[name].el.classList.remove('is-pinned');
+      roots[was].el.classList.remove('is-pinned');
+      leftName = '';
+      showRoot(was, true);
+      pinLeft(name);
+      return;
+    }
+    pinLeft(name);
+  }
   function syncWide() {
     var w = wideScreen();
     if (w === wide || !roots.feed) return;
     wide = w;
     doc.body.classList.toggle('is-wide', wide);
-    var f = roots.feed;
     if (wide) {
-      if (stack[0] === f) showRoot('folders');   // the right side shows the Personal library
-      if (!f.el.parentNode) doc.getElementById('views').insertBefore(f.el, doc.getElementById('views').firstChild);
-      f.el.classList.add('is-pinned');
-      f.el.classList.remove('is-hidden');
-      if (f.onShow) f.onShow();
+      // the right column: the Public library, or what is on screen when it is neither library (its screens stay open)
+      var cur = rootName, onTop = stack.length > 1;
+      var right = onTop || (cur !== 'folders' && cur !== 'feed') ? cur : 'feed';
+      var left = right === 'folders' ? 'feed' : 'folders';
+      if (right !== cur) showRoot(right, true);
+      leftName = '';
+      pinLeft(left);
+      if (!leftBar) leftBar = buildTabbar(true);
+      leftBar.hidden = false;
     } else {
-      f.el.classList.remove('is-pinned');
-      if (stack[0] !== f) { f.el.classList.add('is-hidden'); if (f.onHide) f.onHide(); }
+      var v = roots[leftName];
+      if (v) { v.el.classList.remove('is-pinned'); if (v !== stack[0]) { v.el.classList.add('is-hidden'); if (v.onHide) v.onHide(); } }
+      if (leftBar) leftBar.hidden = true;
     }
+    syncTabs();
   }
 
-  function showRoot(name) {
-    if (wide && name === 'feed') { if (roots.feed.onReselect) roots.feed.onReselect(); return; }   // always in view on the left
+  function showRoot(name, keepLeft) {
+    // (a wide screen: a tab the left column shows, chosen on the right: the two swap)
+    if (wide && !keepLeft && name === leftName) {
+      var was = rootName;
+      while (stack.length > 1) pop();
+      roots[name].el.classList.remove('is-pinned');
+      leftName = '';
+      showRoot(name, true);
+      pinLeft(was);
+      return;
+    }
     endPick();
     while (stack.length > 1) pop();
     var next = roots[name];
@@ -87,7 +142,7 @@
     if (cur !== next) {
       if (cur.onHide) cur.onHide();
       cur.scroll = cur.body ? cur.body.scrollTop : 0;
-      if (!(wide && cur === roots.feed)) cur.el.classList.add('is-hidden');
+      if (cur !== pinned()) cur.el.classList.add('is-hidden');
       if (!next.el.parentNode) doc.getElementById('views').appendChild(next.el);
       next.el.classList.remove('is-hidden');
       stack[0] = next;
@@ -102,15 +157,21 @@
     syncTabs();
   }
 
-  function buildTabbar() {
+  function buildTabbar(left) {
     function tab(name, ic, label) {
-      return h('button.tab', { type: 'button', role: 'tab', 'data-root': name, onclick: guard(function () { showRoot(name); }) },
+      return h('button.tab', { type: 'button', role: 'tab', 'data-root': name, onclick: guard(function () { if (left) showLeft(name); else showRoot(name); }) },
         h('span.tab-icon', icon(ic, 22), name === 'feed' || name === 'network' ? h('span.tab-badge', { hidden: true, 'data-for': name }) : null), h('span.tab-label', label));
     }
     // the Simple version: the third tab only searches (no search logic under it)
-    var bar = h('nav.tabbar', { role: 'tablist' }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
+    var bar = h(left ? 'nav.tabbar.tabbar-left' : 'nav.tabbar', { role: 'tablist', 'aria-label': left ? 'Left column' : null }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
       simpleMode ? tab('library', 'search', 'Search') : tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
-    // (drawn again when the version changes: in the same place)
+    if (left) {
+      if (leftBar && leftBar.parentNode) leftBar.parentNode.replaceChild(bar, leftBar); else doc.getElementById('app').appendChild(bar);
+      leftBar = bar;
+      return bar;
+    }
+    // (drawn again when the version changes: in the same place; the left column's too)
+    if (leftBar) buildTabbar(true);
     if (tabbar && tabbar.parentNode) tabbar.parentNode.replaceChild(bar, tabbar);
     else doc.getElementById('app').appendChild(bar);
     tabbar = bar;
@@ -122,7 +183,7 @@
     var cur = top();
     if (cur) {
       cur.scroll = cur.body ? cur.body.scrollTop : 0;
-      if (!(wide && cur === roots.feed)) cur.el.classList.add('is-hidden');
+      if (cur !== pinned()) cur.el.classList.add('is-hidden');
     }
     stack.push(view);
     doc.getElementById('views').appendChild(view.el);
@@ -5876,11 +5937,12 @@
   /** Share for a paper's dots: a paper swiped right, or saved to your Personal library by a swipe. */
   function shareLead(card) {
     var w = card.swipeOf;
-    if (!w || !(swipedRight[swipeKey(w.x)] || card.classList.contains('is-copied'))) return null;
+    if (!w || !(!w.ctx.saveBySwipe || swipedRight[swipeKey(w.x)] || card.classList.contains('is-copied'))) return null;
     return shareButton(card, w.x, w.ctx);
   }
   function swipeTools(card, x, ctx) {
     swipedRight[swipeKey(x)] = true;
+    placeCorner(card);   // (an open paper just closed by the swipe: its tools back from the title's side, behind the dots)
     if (!card.querySelector(':scope > .pcard-dots')) { toggleShareButton(card, x, ctx); return; }
     if (card.classList.contains('tools-open')) { closeCornerTools(); return; }
     var line = card.querySelector('.pcard-copied .copied-share');
@@ -6341,6 +6403,14 @@
     fold.below(feedSpan.node);
     var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)
+    picksFirst(body, function () {
+      var p = {};
+      picked.forEach(function (k) {
+        if (k.indexOf('c:') === 0) conceptWords(k.slice(2)).forEach(function (w) { p[U.fold(w)] = 1; });
+        else if (k.indexOf('t:') === 0) p[k.slice(2)] = 1;
+      });
+      return p;
+    });
     var feedPage = -1;     // the filter page shown: 0 Concepts, 1 Keywords, 2 Journals, 3 Authors (-1: not chosen yet)
     var within = 0;        // days, 0 = any time
     var following = [];    // names of the people you follow on the network (loaded when shown)
@@ -7753,11 +7823,49 @@
    * never cut or narrowed for them); else at the end of the keywords' (or sources') row. An open paper of the Personal
    * library keeps them below, with Find PDF.
    */
+  /**
+   * The keywords switched on above (a keyword's chip, or a Concept's: its keywords) show first on each paper, in chips;
+   * the paper's other keywords follow as coloured words. picks() gives the folded names switched on ({} for none).
+   * Papers added later (scrolling, a redraw) are marked as they come.
+   */
+  function picksFirst(scope, picks) {
+    function mark(card) {
+      var tags = card.querySelector('.pcard-tags');
+      if (!tags) return;
+      var p = picks(), ls = Array.prototype.filter.call(tags.children, function (n) { return n.classList.contains('ltag') && !n.classList.contains('pcard-pdf'); });
+      var on = ls.filter(function (l) { return p[U.fold(l.textContent)]; });
+      ls.forEach(function (l) { l.classList.toggle('is-picked', on.indexOf(l) >= 0); });
+      var first = ls[0];
+      on.slice().reverse().forEach(function (l) { if (l !== tags.firstChild) tags.insertBefore(l, tags.firstChild); });
+      if (!on.length && first && first !== tags.firstChild) return;
+    }
+    function all() { Array.prototype.forEach.call(scope.querySelectorAll('.pcard'), mark); }
+    if (root.MutationObserver) new root.MutationObserver(function (list) {
+      list.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) {
+        if (n.nodeType !== 1) return;
+        if (n.classList.contains('pcard')) mark(n); else Array.prototype.forEach.call(n.querySelectorAll ? n.querySelectorAll('.pcard') : [], mark);
+      }); });
+    }).observe(scope, { childList: true, subtree: true });
+    return all;
+  }
+  function conceptWords(name) {
+    var c = S.concepts().filter(function (x) { return x && U.fold(x.name) === name; })[0];
+    return c ? c.words : [];
+  }
+
   function placeCorner(card) {
     var corner = card.querySelector('.pcard-corner'), meta = card.querySelector('.pcard-meta'), tags = card.querySelector('.pcard-tags');
     var acts = card.querySelector('.pcard-acts');
     if (!meta || !tags || !card.isConnected) return;
-    if (acts && acts.parentNode !== tags) tags.appendChild(acts);
+    var head = card.querySelector('.pcard-head');
+    // open (its abstract shown): the tools stand in a column at the right of the title's block, top to bottom the
+    // link, the PDF and the pen, over its whole height (no dots); closed: in the keywords' row, behind the dots
+    var side = !!(acts && head && card.classList.contains('is-open') && card.querySelector(':scope > .pcard-dots, :scope > .pcard-toolwin'));
+    if (card.classList.contains('tools-open') && side) closeCornerTools();
+    card.classList.toggle('tools-side', side);
+    if (acts) acts.classList.toggle('acts-side', side);
+    if (side && acts.parentNode !== head) head.appendChild(acts);
+    else if (!side && acts && acts.parentNode !== tags) tags.appendChild(acts);
     if (corner && acts && corner.parentNode !== acts) acts.insertBefore(corner, acts.querySelector('.pcard-link'));
     meta.classList.remove('has-corner', 'has-tools', 'has-acts-up');
     tags.classList.remove('acts-up');
@@ -8277,6 +8385,14 @@
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
     // (papers are added from the three-stripe menu: Add papers)
     var el = h('section.view.view-folders', top.node, kwRow.node, labelsBox, fold.node, body);
+    var remark = picksFirst(body, function () {
+      var p = {};
+      path.forEach(function (k) {
+        if (k.indexOf('c:') === 0) conceptWords(k.slice(2)).forEach(function (w) { p[U.fold(w)] = 1; });
+        else if (!/^[ja]:/.test(k)) p[k.replace(/^\u0001/, '')] = 1;
+      });
+      return p;
+    });
     // held papers are chosen to be deleted together (not dragged onto a label); leaving, papers swiped left are removed
     var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed) };
     // a note being written: the chips fold away (for now; the setting stays)
@@ -11308,7 +11424,8 @@
       if (doc.hidden) hiddenAt = Date.now();
       else if (hiddenAt && Date.now() - hiddenAt > 5 * 60000 && stack.length === 1 && !D.overlayCount() && !tourOn && rootName !== 'folders') showRoot('folders');
       // side by side the Public library is never left, so its new papers count as seen when the page is put away
-      if (wide && roots.feed) { if (doc.hidden) { if (roots.feed.onHide) roots.feed.onHide(); } else if (roots.feed.onShow) roots.feed.onShow(); }
+      var lv = pinned();
+      if (lv) { if (doc.hidden) { if (lv.onHide) lv.onHide(); } else if (lv.onShow) lv.onShow(); }
     }));
     syncWide();
     if (root.matchMedia) root.addEventListener('resize', guard(syncWide));

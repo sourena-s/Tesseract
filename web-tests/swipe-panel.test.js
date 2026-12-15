@@ -182,11 +182,8 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   await page.click('.pick-bar .icon-btn'); await wait(300);
   // the open paper: the pen (always there), no quill; its note shows by itself; a swipe on the abstract works
   await card('Owl sight').locator('.pcard-title').click(); await wait(500);
-  await card('Owl sight').locator(':scope > .pcard-dots').click(); await wait(150);
-  ok(await card('Owl sight').locator('.pcard-toolwin .pcard-edit').isVisible() && !(await card('Owl sight').locator('.pcard-quill, .pcard-note-add').count()), 'open paper: its dots have the pen; no quill, no Write a note');
-  ok(await card('Owl sight').locator('.pcard-toolwin .tool-share').isVisible(), 'and Share, as it was swiped right before');
-  ok(/255, 214, 10/.test(await card('Owl sight').locator('.pcard-toolwin .pcard-edit').evaluate((b) => getComputedStyle(b).borderTopColor)), 'every tool there with the bright yellow border');
-  await page.mouse.click(5, 300); await wait(250);
+  ok(await card('Owl sight').locator('.acts-side .pcard-edit').isVisible() && !(await card('Owl sight').locator('.pcard-quill, .pcard-note-add').count()), 'open paper: the pen in its tools beside the title; no quill, no Write a note');
+  ok(/255, 214, 10/.test(await card('Owl sight').locator('.acts-side .pcard-edit').evaluate((b) => getComputedStyle(b).borderTopColor)), 'with the bright yellow border');
   ok(/Compare with the barn owl/.test(await card('Owl sight').locator('.pv-note-area').textContent()), 'its note shows under the title box');
   const ab = await card('Owl sight').locator('.pv-abstract, .pcard-preview p').last().boundingBox();
   await page.mouse.move(ab.x + 20, ab.y + 5); await page.mouse.down();
