@@ -250,6 +250,12 @@
     r.repos = cleanRepos(raw.repos);
     r.abstract = U.clean(U.stripTags(raw.abstract)).replace(/^abstract[:.\s]+/i, '');
     r.keywords = cleanList(raw.keywords);
+    // the first author's institution, and the corresponding author's (corrAt: their place in the author list)
+    var af = raw.affil;
+    if (af && typeof af === 'object' && (af.first || af.corr)) {
+      r.affil = { first: U.cleanLine(af.first || '').slice(0, 200), corr: U.cleanLine(af.corr || '').slice(0, 200), corrAt: typeof af.corrAt === 'number' ? af.corrAt : -1 };
+      if (!r.affil.corr) r.affil.corrAt = -1;
+    }
     // a keyword by its main name (an alias, such as AD, becomes Alzheimer's disease), once
     r.tags = mainTags(cleanList(raw.tags, /\n|;|,/));
     r.language = U.cleanLine(raw.language);

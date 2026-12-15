@@ -35,6 +35,18 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   const row = '.view-folders .search-kw-row';
   if (await page.$('.view-folders .boxes-host')) { await page.click('.view-folders .feed-boxes'); await wait(500); }   // the papers one by one
 
+  // ---- an open paper: 1 the first author, 2 the corresponding one, their institutions under the names
+  await page.evaluate(() => TESS.store.importRefs([TESS.model.normalizeRef({ type: 'article', title: 'Owls hear in stereo', doi: '10.5555/af.1',
+    authors: ['Strix, Bubo', 'Alba, Tyto', 'Otus, Asio'], affil: { first: 'Leiden University', corr: 'Erasmus MC', corrAt: 2 } })]));
+  await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
+  await page.fill('.view-folders .search-input', 'stereo'); await wait(700);
+  await page.locator('.view-folders .pcard', { hasText: 'Owls hear in stereo' }).locator('.pcard-title').click(); await wait(600);
+  const au = await page.evaluate(() => { const c = document.querySelector('.view-folders .pcard.is-open'); return c ? { line: c.querySelector('.pv-authors').textContent, aff: [...c.querySelectorAll('.pv-affil')].map((p) => p.textContent), col: getComputedStyle(c.querySelector('.pv-sup')).color } : null; });
+  ok(au && /Bubo Strix1/.test(au.line) && /Asio Otus2/.test(au.line), 'the first author marked 1, the corresponding author 2: ' + (au && au.line));
+  ok(au && au.aff.join('|') === '1 Leiden University|2 Erasmus MC', 'their institutions under the names: ' + (au && au.aff.join('|')));
+  ok(au && /243, 182, 63/.test(au.col), 'the marks in colour');
+  await page.fill('.view-folders .search-input', ''); await wait(500);
+
   // ---- the search box
   await page.fill('.view-folders .search-input', 'gl'); await wait(500);
   ok(!(await page.isVisible(row)), 'two letters: no chips yet');
@@ -60,7 +72,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   // back on screen (as when the laptop's tab is looked at again): it asks the account at once
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   ok(await until(() => page.evaluate(() => TESS.store.all({}).some((r) => r.doi === '10.5555/phone.1')), 12000), 'the paper added on the other device is here');
-  ok(await page.evaluate(() => TESS.store.all({}).length) === 4, 'and nothing was removed');
+  ok(await page.evaluate(() => TESS.store.all({}).length) === 5, 'and nothing was removed');
 
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   console.log('search-kw-sync: ' + passed + ' passed, ' + failed + ' failed');

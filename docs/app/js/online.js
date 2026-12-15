@@ -619,6 +619,23 @@
     return words.join(' ').replace(/\s+/g, ' ').trim();
   }
 
+  /** The first author's institution and the corresponding author's, from OpenAlex's author list (or null). */
+  function affilOf(list) {
+    list = list || [];
+    function inst(a) {
+      if (!a) return '';
+      var i = (a.institutions || [])[0];
+      if (i && i.display_name) return i.display_name;
+      if (a.inst) return a.inst;   // the compact record of the Public library
+      return (a.raw_affiliation_strings || [])[0] || '';
+    }
+    var first = inst(list[0]), at = -1;
+    for (var k = 0; k < list.length; k++) if (list[k] && list[k].is_corresponding) { at = k; break; }
+    var corr = at >= 0 ? inst(list[at]) : '';
+    if (!first && !corr) return null;
+    return { first: first, corr: corr, corrAt: corr ? at : -1 };
+  }
+
   function oaToRef(w) {
     var src = (w.primary_location && w.primary_location.source) || {};
     var b = w.biblio || {}, ids = w.ids || {};
@@ -632,6 +649,8 @@
       // its page at the publisher (a DOI address is dropped by normalizeRef: the DOI says it)
       url: (w.primary_location && w.primary_location.landing_page_url) || ''
     });
+    var af = affilOf(w.authorships);
+    if (af) ref.affil = M.normalizeRef({ affil: af }).affil;
     var pdf = w.best_oa_location && w.best_oa_location.pdf_url;
     ref._pdf = pdf ? [pdf] : [];
     ref._free = !!(w.open_access && w.open_access.is_oa);

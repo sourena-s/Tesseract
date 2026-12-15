@@ -273,8 +273,13 @@ async function notices() {
   const boxes = await page.$$eval('.view-feed .view-body .shelf-box .shelf-name', (n) => n.map((x) => x.textContent));
   const topTitles = await page.$$eval('.view-feed .view-body > .pcard .pcard-title', (n) => n.slice(0, 40).map((x) => x.textContent));
   ok(!topTitles.some((t) => /Correction|Retraction/.test(t)), 'no notice among the papers');
-  ok(boxes[boxes.length - 1] === 'Corrections and notices', 'notices in their own box, last: ' + boxes);
-  ok(await page.$eval('.view-feed .notice-part .shelf-cite.is-withdrawn', (e) => getComputedStyle(e).color) !== await page.$eval('.view-feed .notice-part .shelf-cite:not(.is-withdrawn)', (e) => getComputedStyle(e).color), 'the withdrawal in red');
+  const parts = await page.$$eval('.view-feed .view-body > .moved-part, .view-feed .view-body > .notice-part, .view-feed .view-body > .low-part', (n) => n.map((x) => x.className));
+  ok(boxes[boxes.length - 1] === 'Corrections and notices' || (/notice-part/.test(parts.join()) && /Corrections and notices/.test(await page.textContent('.view-feed .notice-part'))), 'notices in their own group: ' + (boxes.join() || parts.join()));
+  // (folded rows in boxes, or paper cards one by one)
+  const wd = (await page.$('.view-feed .notice-part .shelf-cite')) ? '.shelf-cite' : '.pcard .pcard-title';
+  const wdOn = wd === '.shelf-cite' ? '.view-feed .notice-part .shelf-cite.is-withdrawn' : '.view-feed .notice-part .pcard.is-withdrawn .pcard-title';
+  const wdOff = wd === '.shelf-cite' ? '.view-feed .notice-part .shelf-cite:not(.is-withdrawn)' : '.view-feed .notice-part .pcard:not(.is-withdrawn) .pcard-title';
+  ok(await page.$eval(wdOn, (e) => getComputedStyle(e).color) !== await page.$eval(wdOff, (e) => getComputedStyle(e).color), 'the withdrawal in red');
   // ---- a paper swiped right (saved, green): its pen edits the copy in the Personal library; Share without a box
   await page.evaluate(() => { const b = document.querySelector('.view-feed .view-body'); b.scrollTop = 0; });
   const head = page.locator('.view-feed .view-body > .pcard', { hasText: 'Sleep spindles in barn owls' }).locator('.pcard-head');

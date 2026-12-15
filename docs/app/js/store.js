@@ -38,7 +38,8 @@
     ['pmid', 'pmid', 's'], ['pmcid', 'pmcid', 's'], ['isbn', 'isbn', 's'], ['issn', 'issn', 's'], ['url', 'url', 's'],
     ['preprint', 'preprint', 's'], ['repos', 'repos', 'l'],
     ['abstract', 'abstract', 's'], ['keywords', 'keywords', 'l'], ['tags', 'tags', 'l'], ['language', 'language', 's'],
-    ['notes', 'notes', 's'], ['citekey', 'citekey', 's'], ['source', 'source', 's']
+    ['notes', 'notes', 's'], ['citekey', 'citekey', 's'], ['source', 'source', 's'],
+    ['affil', 'affil', 'j']   // j: an object kept as JSON (the first and corresponding authors' institutions)
   ];
 
   var SCHEMA = [
@@ -90,6 +91,7 @@
 
   /** Columns added after the first release; older databases get them on start. */
   var ADDED_COLUMNS = [
+    ['affil', "affil TEXT NOT NULL DEFAULT ''"],
     ['notices', "notices TEXT NOT NULL DEFAULT ''"],
     ['checked', 'checked INTEGER NOT NULL DEFAULT 0'],
     ['author_key', "author_key TEXT NOT NULL DEFAULT ''"],
@@ -156,6 +158,7 @@
     var r = {};
     COLS.forEach(function (c) {
       var v = row[c[1]];
+      if (c[2] === 'j') { var o = null; try { o = v ? JSON.parse(v) : null; } catch (e) { o = null; } if (o) r[c[0]] = o; return; }
       if (c[2] === 'l') r[c[0]] = v ? String(v).split('\n') : [];
       else if (c[2] === 'y') r[c[0]] = (v === null || v === undefined || v === '') ? null : Number(v);
       else r[c[0]] = (v === null || v === undefined) ? '' : String(v);
@@ -184,6 +187,7 @@
       var v = ref[c[0]];
       cols.push(c[1]);
       if (c[0] === 'tags') vals.push((v || []).map(U.capital).join('\n'));   // keywords start with a capital
+      else if (c[2] === 'j') vals.push(v && typeof v === 'object' ? JSON.stringify(v) : '');
       else if (c[2] === 'l') vals.push((v || []).join('\n'));
       else if (c[2] === 'y') vals.push(v ? Number(v) : null);
       else vals.push(v === null || v === undefined ? '' : String(v));

@@ -537,7 +537,13 @@
       var w = { id: o.id, doi: o.doi, display_name: o.display_name, publication_year: o.publication_year, publication_date: o.publication_date,
         type: o.type, biblio: o.biblio, is_retracted: o.is_retracted,
         authorships: (o.authorships || []).filter(function (a) { return a && a.author; }).map(function (a) {
-          return { author: { id: a.author.id || '', display_name: a.author.display_name || '' }, author_position: a.author_position || '', is_corresponding: !!a.is_corresponding };
+          var out = { author: { id: a.author.id || '', display_name: a.author.display_name || '' }, author_position: a.author_position || '', is_corresponding: !!a.is_corresponding };
+          // the institution, for the first and the corresponding authors (shown under the authors of an open paper)
+          if (a.author_position === 'first' || a.is_corresponding) {
+            var inst = (a.institutions || [])[0], name = (inst && inst.display_name) || (a.raw_affiliation_strings || [])[0] || '';
+            if (name) out.inst = String(name).slice(0, 200);
+          }
+          return out;
         }) };
       if (src) w.primary_location = { source: { id: src.id || '', display_name: src.display_name || '' } };
       if (ids.pmid || ids.pmcid) w.ids = { pmid: ids.pmid || '', pmcid: ids.pmcid || '' };
