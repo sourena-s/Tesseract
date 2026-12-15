@@ -39,9 +39,9 @@ body.is-wide #views .chipcol.is-pinned:not(.is-hidden) { display: flex; flex-dir
 .chipcol .labels-top.filter-panel { flex: 1 1 auto; min-height: 0; max-height: none; border-bottom: 0; }
 .chipcol .labels-top.filter-panel.is-open { display: flex; flex-direction: column; }
 /* the chips fill the column down to its tabs (on a phone their window is a third of the screen) */
-.chipcol .labels-inner, .chipcol .labels-inner > .label-cloud, .chipcol .feed-filters, .chipcol .filter-secs { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.chipcol .labels-inner, .chipcol .labels-inner > .label-cloud:not(.year-row), .chipcol .feed-filters, .chipcol .filter-secs { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .chipcol .labels-inner > .label-cloud { gap: 0; }
-.chipcol .labels-inner > .lib-pager, .chipcol .labels-inner > .year-row, .chipcol .labels-inner > :not(.label-cloud):not(.feed-filters) { flex: none; }
+.chipcol .labels-inner > .lib-pager, .chipcol .labels-inner > .year-row, .chipcol .labels-inner > :not(.label-cloud):not(.feed-filters), .chipcol .labels-inner > .year-row { flex: none; }
 .chipcol .kw-pages { height: auto !important; flex: 1 1 auto; min-height: 0; }
 .chipcol .kw-page { height: auto; max-height: none !important; }
 body.is-wide .view-body > *, body.is-wide .lib-head > *, body.is-wide .footer-bar > * { max-width: 820px; }

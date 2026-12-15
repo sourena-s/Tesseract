@@ -5,7 +5,7 @@
  * Run: node web-tests/search-kw-sync.test.js   (Playwright)
  */
 'use strict';
-const { openApp } = require('./harness');
+const { openApp, dragFold } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -61,9 +61,9 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   const off = await page.$$eval('.view-folders .kw-page1 .label-chip.is-on', (n) => n.map((c) => c.textContent));
   for (const t of off) await page.locator('.view-folders .kw-page1 .label-chip.is-on', { hasText: t }).first().click();
   await wait(400);
-  // no search: the Concepts first (dashed), then the keywords in none of them, then the rest
+  // no search: the Concepts first (dashed), then only the keywords in none of them (the others in their trees)
   const order = await page.evaluate(() => [...document.querySelectorAll('.view-folders .kw-page1 .label-chip, .view-folders .kw-page1 .words-break')].map((c) => c.classList.contains('words-break') ? '|' : c.textContent + (getComputedStyle(c).borderTopStyle === 'dashed' ? '*' : '')).join(','));
-  ok(order === 'Glia*,Retina,Sleep,|,Astrocytes,Microglia' || order === 'Glia*,Sleep,Retina,|,Astrocytes,Microglia' || /^Glia\*,[A-Za-z]+,[A-Za-z]+,\|,[A-Za-z]+,[A-Za-z]+$/.test(order) && /\|,(Astrocytes,Microglia|Microglia,Astrocytes)$/.test(order), 'Concepts, then keywords in none, then the rest: ' + order);
+  ok(order === 'Glia*,Retina,Sleep' || order === 'Glia*,Sleep,Retina', 'Concepts, then only the keywords in none of them: ' + order);
   // a keyword spelled exactly as a Concept is merged into it: one chip, never a leaf of its own tree
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Sleep', words: ['Sleep', 'Astrocytes'] }])));
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
@@ -104,6 +104,35 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   ok(await until(() => page.evaluate(() => TESS.store.all({}).some((r) => r.doi === '10.5555/phone.1')), 12000), 'the paper added on the other device is here');
   ok(await page.evaluate(() => TESS.store.all({}).length) === 5, 'and nothing was removed');
+
+  // ---- the split bar: three places; a tap or hold on an empty place among the chips; bright yellow up or down
+  await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
+  const st = () => page.evaluate(() => { const v = document.querySelector('.view-folders'), f = v.querySelector('.fold-handle'), b = f.querySelector('.fold-btn');
+    return (!f.classList.contains('is-open') ? 'up' : v.classList.contains('split-full') ? 'down' : 'middle') + (b.classList.contains('is-edge') ? '*' : ''); });
+  if ((await st()).indexOf('up') !== 0) { await page.click('.view-folders .fold-btn'); await wait(400); }
+  ok(await st() === 'up*', 'folded up: the button bright yellow');
+  await dragFold(page, '.view-folders', 1); await wait(500);
+  ok(await st() === 'middle', 'dragged down: the middle, the button as before');
+  const hMid = await page.$eval('.view-folders .kw-pages', (p) => p.getBoundingClientRect().height);
+  await page.setViewportSize({ width: 412, height: 520 }); await wait(400);   // a keyboard
+  const hKb = await page.$eval('.view-folders .kw-pages', (p) => p.getBoundingClientRect().height);
+  await page.setViewportSize({ width: 412, height: 860 }); await wait(400);
+  ok(Math.abs(hMid - hKb) < 1, 'the keyboard coming: the split stays where it is (' + hMid + ', ' + hKb + ')');
+  await dragFold(page, '.view-folders', 1); await wait(500);
+  ok(await st() === 'down*' && !(await page.isVisible('.view-folders .view-body')), 'dragged down again: the chips alone, the button bright yellow');
+  await dragFold(page, '.view-folders', -1); await wait(500);
+  ok(await st() === 'middle', 'dragged up: the middle again');
+  const ib = await page.locator('.view-folders .labels-inner').boundingBox();
+  await page.mouse.click(ib.x + ib.width - 4, ib.y + ib.height - 4); await wait(500);
+  ok(await st() === 'down*', 'a tap on an empty place: all the way down');
+  const ib2 = await page.locator('.view-folders .labels-inner').boundingBox();
+  await page.mouse.click(ib2.x + ib2.width - 4, ib2.y + ib2.height - 4); await wait(500);
+  ok(await st() === 'up*', 'again: all the way up');
+  // the topic: a button beside the search box, tapped through in turn
+  const tb = await page.evaluate(() => { const t = document.querySelector('.view-folders .topic-btn'); return t ? (t.closest('.view-folders > *').contains(document.querySelector('.view-folders .search-input')) ? 'beside ' : 'apart ') + t.getAttribute('aria-label') : ''; });
+  ok(/^beside Chips: Keywords/.test(tb) && !(await page.$('.view-folders .fold-handle .lib-span-tick:text-is("Journals")')), 'the topic button beside the search box, no topic slider: ' + tb);
+  await page.click('.view-folders .topic-btn'); await wait(500);
+  ok(/^Chips: Journals/.test(await page.getAttribute('.view-folders .topic-btn', 'aria-label')), 'tapped: Journals');
 
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   console.log('search-kw-sync: ' + passed + ' passed, ' + failed + ' failed');
