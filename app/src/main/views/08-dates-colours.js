@@ -455,20 +455,24 @@
     card.appendChild(win);
     card.classList.add('has-dots');
   }
-  function openCornerTools(card) {
+  /** lead: a button shown at the window's left while it is open (the Share of a paper swiped right) */
+  function openCornerTools(card, lead) {
     closeCornerTools();
     var acts = card.querySelector('.pcard-acts'), win = card.querySelector(':scope > .pcard-toolwin');
-    if (!acts || !win) return;
-    toolsOpen = { card: card, acts: acts, parent: acts.parentNode, next: acts.nextSibling };
+    if (!acts || !win) return false;
+    toolsOpen = { card: card, acts: acts, parent: acts.parentNode, next: acts.nextSibling, lead: lead || null };
+    if (lead) win.appendChild(lead);
     win.appendChild(acts);
     card.classList.add('tools-open');
     card.querySelector(':scope > .pcard-dots').setAttribute('aria-expanded', 'true');
+    return true;
   }
   function closeCornerTools() {
     var t = toolsOpen;
     if (!t) return;
     toolsOpen = null;
     if (t.acts.parentNode && t.parent) t.parent.insertBefore(t.acts, t.next && t.next.parentNode === t.parent ? t.next : null);
+    if (t.lead && t.lead.parentNode) t.lead.parentNode.removeChild(t.lead);
     t.card.classList.remove('tools-open');
     var d = t.card.querySelector(':scope > .pcard-dots');
     if (d) d.setAttribute('aria-expanded', 'false');
@@ -476,7 +480,9 @@
   root.document.addEventListener('pointerdown', function (e) {
     swallowUntil = null;
     if (!toolsOpen || (e.target.closest && e.target.closest('.pcard-toolwin'))) return;
+    var auto = !!toolsOpen.lead;   // opened by a swipe, not asked for: the tap that folds it also does what it would
     closeCornerTools();
+    if (auto) return;
     swallowUntil = { t: Date.now() + 700, x: e.clientX, y: e.clientY };   // that tap only folds the window
   }, true);
   root.document.addEventListener('click', function (e) {

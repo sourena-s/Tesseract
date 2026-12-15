@@ -5461,9 +5461,9 @@
       // the abstract closes: its title where the finger left the screen
       if (s0.dx > 0 && s0.level > 0 && card.classList.contains('is-open')) { card.classList.remove('is-open'); titleToFinger(card, ctx.scroller); }
       // Public library: the first swipe saves it (green, in your Personal library), the next opens its panel
-      if (s0.dx > 0 && ctx.saveBySwipe && !card.querySelector('.pcard-panel') && !card.classList.contains('is-copied') && s0.level > 0) { ctx.add(x, card, s0.level); return; }
+      if (s0.dx > 0 && ctx.saveBySwipe && !card.querySelector('.pcard-panel') && !card.classList.contains('is-copied') && s0.level > 0) { ctx.add(x, card, s0.level); swipeTools(card, x, ctx); return; }
       // swiped right again (Public library), or once (Personal library): the share box, with your note on the paper
-      if (s0.dx > 0 && ctx.panel && s0.level > 0) { if (ctx.saveBySwipe) togglePanel(card, x, ctx); else toggleShareButton(card, x, ctx); return; }
+      if (s0.dx > 0 && ctx.panel && s0.level > 0) { if (ctx.saveBySwipe) togglePanel(card, x, ctx); else swipeTools(card, x, ctx); return; }
       if (s0.dx > 0 && !ctx.panel && s0.level > 0) ctx.add(x, card);
     }
     // a red paper (out of scope, or to be removed) does not swipe: a tap keeps it (before anything else hears the tap)
@@ -5692,6 +5692,22 @@
    * A Personal library paper swiped right: a Share chip on it, at the end of its keywords; tapped, the share box.
    * Swiped right again, or a touch anywhere else, and the chip goes.
    */
+  /**
+   * A paper swiped right: its three-dot window opens by itself, with Share at its left (the second swipe in the
+   * Personal library folds it again). A paper without the dots (a feed's paper): the Share chip with its keywords.
+   */
+  function swipeTools(card, x, ctx) {
+    if (!card.querySelector(':scope > .pcard-dots')) { toggleShareButton(card, x, ctx); return; }
+    if (card.classList.contains('tools-open')) { closeCornerTools(); return; }
+    var line = card.querySelector('.pcard-copied .copied-share');
+    if (line) line.parentNode.removeChild(line);   // Share is in the window now
+    var btn = h('button.pcard-share-chip.tool-share', { type: 'button', 'aria-label': 'Share this paper', onclick: guard(function (e) {
+      if (e) e.stopPropagation();   // the paper itself does not open
+      shareBox(card, x, ctx);
+    }) }, icon('share', 13), 'Share');
+    if (!openCornerTools(card, btn)) toggleShareButton(card, x, ctx);
+  }
+
   function toggleShareButton(card, x, ctx) {
     var old = card.querySelector('.pcard-share-chip');
     if (old) { old.dismiss(); return; }
@@ -5794,17 +5810,9 @@
     card.classList.add('is-copied');
     card.copiedPlain = !!plain;
     var head = card.querySelector('.pcard-head'), old = card.querySelector('.pcard-copied');
-    var pen = old ? old.querySelector('.panel-edit') : null;   // the panel open: its pen stays on the line
     if (old) old.parentNode.removeChild(old);
-    if (plain && !card.classList.contains('has-panel')) pen = null;
-    // saved: the pen edits its copy in your Personal library (keywords, note and the rest), as there
-    if (!pen && !plain && card.swipeOf) pen = h('button.panel-edit', { type: 'button', 'aria-label': 'Edit this paper', title: 'Edit', onclick: guard(function (e) {
-      if (e) e.stopPropagation();   // the paper itself does not open
-      var x = card.swipeOf.x, id = x.have;
-      if (id === undefined || id === null) id = S.checkDuplicates([x.ref])[0];
-      if (id === null || id === undefined) return;
-      openEdit(id, null, function () { refreshLibrary(false); });
-    }) }, icon('pencil', 15));
+    // no pen here: the paper's three dots have it (they open by themselves when it is swiped right)
+    var pen = null;
     var shareBtn = shareHint && !plain && card.swipeOf ? h('button.copied-share', { type: 'button', 'aria-label': 'Share this paper', onclick: guard(function (e) {
       if (e) e.stopPropagation();   // the paper itself does not open
       shareBox(card, card.swipeOf.x, card.swipeOf.ctx);
@@ -7602,20 +7610,24 @@
     card.appendChild(win);
     card.classList.add('has-dots');
   }
-  function openCornerTools(card) {
+  /** lead: a button shown at the window's left while it is open (the Share of a paper swiped right) */
+  function openCornerTools(card, lead) {
     closeCornerTools();
     var acts = card.querySelector('.pcard-acts'), win = card.querySelector(':scope > .pcard-toolwin');
-    if (!acts || !win) return;
-    toolsOpen = { card: card, acts: acts, parent: acts.parentNode, next: acts.nextSibling };
+    if (!acts || !win) return false;
+    toolsOpen = { card: card, acts: acts, parent: acts.parentNode, next: acts.nextSibling, lead: lead || null };
+    if (lead) win.appendChild(lead);
     win.appendChild(acts);
     card.classList.add('tools-open');
     card.querySelector(':scope > .pcard-dots').setAttribute('aria-expanded', 'true');
+    return true;
   }
   function closeCornerTools() {
     var t = toolsOpen;
     if (!t) return;
     toolsOpen = null;
     if (t.acts.parentNode && t.parent) t.parent.insertBefore(t.acts, t.next && t.next.parentNode === t.parent ? t.next : null);
+    if (t.lead && t.lead.parentNode) t.lead.parentNode.removeChild(t.lead);
     t.card.classList.remove('tools-open');
     var d = t.card.querySelector(':scope > .pcard-dots');
     if (d) d.setAttribute('aria-expanded', 'false');
@@ -7623,7 +7635,9 @@
   root.document.addEventListener('pointerdown', function (e) {
     swallowUntil = null;
     if (!toolsOpen || (e.target.closest && e.target.closest('.pcard-toolwin'))) return;
+    var auto = !!toolsOpen.lead;   // opened by a swipe, not asked for: the tap that folds it also does what it would
     closeCornerTools();
+    if (auto) return;
     swallowUntil = { t: Date.now() + 700, x: e.clientX, y: e.clientY };   // that tap only folds the window
   }, true);
   root.document.addEventListener('click', function (e) {

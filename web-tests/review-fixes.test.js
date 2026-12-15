@@ -283,9 +283,8 @@ async function notices() {
   for (let i = 1; i <= 10; i++) await page.mouse.move(bb.x + 20 + 16 * i, bb.y + 20);
   await page.mouse.up(); await page.waitForTimeout(500);
   const saved = page.locator('.view-feed .pcard.is-copied', { hasText: 'Sleep spindles in barn owls' });
-  ok(await saved.locator('.pcard-copied .panel-edit').count() === 1, 'saved: the pen on its green line');
-  ok(await saved.locator('.copied-share').evaluate((b) => getComputedStyle(b).borderTopWidth === '0px'), 'and Share without a box round it');
-  await saved.locator('.pcard-copied .panel-edit').click(); await page.waitForTimeout(500);
+  ok(await saved.locator('.pcard-copied .panel-edit').count() === 0 && await saved.locator('.pcard-toolwin .tool-share').isVisible(), 'saved: no pen on its green line; the three dots open, with Share');
+  await saved.locator('.pcard-toolwin .pcard-edit').click(); await page.waitForTimeout(500);
   ok(await page.isVisible('.view:not(.is-hidden) .bar-title') && /Edit/i.test(await page.textContent('.view:not(.is-hidden) .bar-title')), 'the pen opens the paper\u2019s form (its copy in your library)');
   await page.evaluate(() => TESS.views.back()); await page.waitForTimeout(400);
   // ---- boxes view: this update's new papers together first, in a yellow box

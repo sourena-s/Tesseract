@@ -40,9 +40,11 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
 
   // ---- this visit: saved, with the pen and Share on the green line (clear of the dots)
   await swipe('First paper', 160);
-  ok(await card('First paper').locator('.copied-share').isVisible() && await card('First paper').locator('.pcard-copied .panel-edit').isVisible(), 'saved now: Share and the pen on its green line');
-  const gap = await card('First paper').evaluate((c) => c.querySelector(':scope > .pcard-dots').getBoundingClientRect().left - c.querySelector('.copied-share').getBoundingClientRect().right);
-  ok(gap >= 0, 'Share stops before the three dots: ' + gap);
+  ok(await card('First paper').locator('.pcard-toolwin .tool-share').isVisible() && await card('First paper').locator('.pcard-copied .panel-edit').count() === 0 && await card('First paper').locator('.pcard-copied .copied-share').count() === 0,
+    'saved now: no pen on its green line; its three dots open by themselves, with Share');
+  const gap = await card('First paper').evaluate((c) => c.querySelector('.pcard-toolwin .pcard-acts').getBoundingClientRect().left - c.querySelector('.tool-share').getBoundingClientRect().right);
+  ok(gap >= -1, 'Share at the left of the tools: ' + gap);
+  await page.mouse.click(200, 40); await wait(250);
   await swipe('Second paper', -160);                                  // out of scope
   await swipe('Third paper', 160); await swipe('Third paper', -160);  // saved, then out of scope (it leaves the Personal library)
   ok(await ref('10.1234/w1') && await ref('10.1234/w3'), 'both saved');
