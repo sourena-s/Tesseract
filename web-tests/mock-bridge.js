@@ -116,7 +116,7 @@ if (typeof window !== 'undefined' && window.TESS_ALL_MESSAGES === undefined) win
       aiPost: function (id, url, key, body) {
         calls.push(['aiPost', id, url, key, body]);
         var reply = (typeof api.__ai === 'function' ? api.__ai(url, body) : api.__ai) || { status: 0, error: 'no network' };
-        setTimeout(function () { push({ type: 'http', id: id, status: reply.status, body: reply.body, error: reply.error }); }, 30);
+        setTimeout(function () { push({ type: 'http', id: id, status: reply.status, body: reply.body, error: reply.error }); }, api.__aiDelay || 30);   // a test may make the AI slow
       },
       aiGet: function (id, url, key) {
         calls.push(['aiGet', id, url, key]);

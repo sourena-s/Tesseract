@@ -397,9 +397,9 @@ async function editChips() {
   await page.waitForTimeout(600);
   await page.locator('.view-folders .pcard', { hasText: 'Owl sight' }).first().locator('.pcard-edit').click();
   await page.waitForTimeout(600);
-  const kws = await page.$$eval('.edit-tag-cloud > .label-chip:not(.label-add):not(.kw-offer)', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '*' : '')));
-  ok(kws[0] === 'Vision*' && kws[1] === 'Zzz*', 'the paper\'s keywords first, chosen: ' + kws.slice(0, 3).join(', '));
-  ok(await page.isVisible('.edit-tag-cloud .label-add'), 'New keyword at the end, as in the Keywords subtab');
+  const kws = await page.$$eval('.edit-paper-tags > .label-chip:not(.label-add):not(.kw-offer)', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '*' : '')));
+  ok(kws[0] === 'Vision*' && kws[1] === 'Zzz*', 'the paper\'s keywords first, in their own row, chosen: ' + kws.slice(0, 3).join(', '));
+  ok(await page.$eval('.edit-paper-tags', (c) => c.firstElementChild.classList.contains('label-add')), 'New keyword: the first chip');
   const cs = await page.$$eval('.edit-concepts .concept-chip .concept-name', (n) => n.map((c) => c.textContent));
   ok(cs[0] === 'Seeing', 'the paper\'s Concept first: ' + cs.join(', '));
   // scrolled down, a keyword tapped: the screen stays

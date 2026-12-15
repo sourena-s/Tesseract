@@ -2944,3 +2944,9 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 
 /* the three-dot window: every tool in it with the bright yellow border, as Share */
 .pcard-toolwin .pcard-edit, .pcard-toolwin .pcard-pdf, .pcard-toolwin .pcard-link { border: 1.5px solid #ffd60a !important; border-radius: 6px !important; box-sizing: border-box; }
+
+/* the AI's keywords for a paper whose form was left: the paper, then the chips */
+.ai-offer-title { font-family: var(--serif); font-size: var(--fs-l); line-height: 1.3; color: var(--text); }
+.ai-offer-meta { margin-top: 4px; font-size: var(--fs-s); line-height: 1.4; color: var(--text-3); }
+.ai-offer .field { margin-top: 16px; }
+.edit-paper-field[hidden] { display: none; }

@@ -36,22 +36,46 @@ async function editAi() {
   const asked = await page.evaluate(() => window.__asked.join('\n'));
   ok(/Keywords: .*Retina/.test(asked) && /Concepts: Night; Seeing/.test(asked), 'asked with the keywords and the Concept names');
   ok(!/Concepts: [^\n]*Sleep/.test(asked), 'a Concept by its name only, not its keywords');
-  const on = await page.$$eval('.edit-tag-cloud > .label-chip.is-on', (n) => n.map((c) => c.textContent));
+  const on = await page.$$eval('.edit-paper-tags > .label-chip.is-on, .edit-tag-cloud > .label-chip.is-on', (n) => n.map((c) => c.textContent));
   ok(on.indexOf('Retina') >= 0, 'the AI\u2019s keyword switched on: ' + on.join(', '));
-  // the Concepts first, then the keywords in no Concept (with the paper's own and the AI's picks)
+  // the paper's keywords first (with the AI's picks), then the Concepts, then the keywords in no Concept
   const order = await page.$$eval('.form .field-label', (n) => n.map((x) => x.textContent).slice(0, 4).join('|'));
-  ok(/^Title\|Concepts\|Keywords in no Concept/.test(order), 'the form: Concepts, then the keywords in no Concept: ' + order);
+  ok(/^Title\|This paper\u2019s keywords\|Concepts\|Keywords in no Concept/.test(order), 'the form: the paper\u2019s keywords, Concepts, then the keywords in no Concept: ' + order);
+  const mine = await page.$$eval('.edit-paper-tags > .label-chip', (n) => n.map((c) => c.textContent));
   const chips = await page.$$eval('.edit-tag-cloud > .label-chip', (n) => n.map((c) => c.textContent));
-  ok(chips.indexOf('Glia') >= 0 && chips.indexOf('Vision') >= 0 && chips.indexOf('Retina') >= 0 && chips.indexOf('Sleep') < 0, 'there: Glia (no Concept), Vision (the paper\u2019s), Retina (the AI\u2019s); not Sleep (in Night): ' + chips.join(', '));
+  ok(mine.indexOf('Vision') >= 0 && mine.indexOf('Retina') >= 0 && chips.indexOf('Glia') >= 0 && chips.indexOf('Sleep') < 0, 'the paper\u2019s row: Vision (its own), Retina (the AI\u2019s); then Glia (no Concept); not Sleep (in Night): ' + mine.join(', ') + ' / ' + chips.join(', '));
+  ok(await page.$eval('.edit-paper-tags', (c) => c.firstElementChild.classList.contains('org-new-kw') || !!c.firstElementChild.querySelector('.org-new-kw') || /New keyword/.test(c.firstElementChild.textContent)), 'New keyword: the first chip');
   ok(await page.locator('.edit-concepts .concept-chip', { hasText: 'Night' }).evaluate((c) => getComputedStyle(c).borderTopWidth === '2px' && c.classList.contains('is-ai')), 'the Concept the AI chose: a border');
   ok(on.indexOf('Night') >= 0 && on.indexOf('Sleep') < 0, 'its Concept switched on by its name as a keyword (not a guessed keyword of it): ' + on.join(', '));
   ok(on.indexOf('Made up') < 0, 'nothing off the lists');
-  ok(await page.$$eval('.edit-tag-cloud .label-chip.is-ai', (n) => n.length) >= 2 && await page.$('.edit-concepts .concept-chip.is-ai'), 'the AI\u2019s picks are marked');
+  ok(await page.$$eval('.edit-paper-tags .label-chip.is-ai', (n) => n.length) >= 2 && await page.$('.edit-concepts .concept-chip.is-ai'), 'the AI\u2019s picks are marked');
   ok(/AI chose 2/.test(await page.textContent('.edit-ai-line')), 'what it chose: ' + await page.textContent('.edit-ai-line'));
   await page.click('.footer-bar .btn'); await page.waitForTimeout(400);
   const tags = await page.evaluate(() => TESS.store.all({}).find((x) => x.doi === '10.4444/owl').tags);
   ok(['Vision', 'Retina', 'Night'].every((t) => tags.indexOf(t) >= 0), 'saved: ' + tags.join(', '));
   ok(await page.evaluate(() => TESS.store.concepts().find((c) => c.name === 'Night').words.join(',')) === 'Sleep,Night', 'the name joined its Concept');
+  // the form left before the AI answered: the answer comes in a box of its own, with the paper and the chips
+  await page.evaluate(() => {
+    TESS.store.importRefs([TESS.model.normalizeRef({ type: 'article', title: 'Barn owls at dusk', doi: '10.4444/dusk', authors: ['Alba, Tyto'], journal: 'Owl Letters', year: 2025, tags: ['Vision'] })]);
+    window.Android.__aiDelay = 1500;
+  });
+  await page.click('.tab[data-root=library]'); await page.waitForTimeout(300); await page.click('.tab[data-root=folders]'); await page.waitForTimeout(800);
+  await page.fill('.view-folders .search input', 'Barn owls').catch(() => {}); await page.waitForTimeout(600);
+  await page.locator('.view-folders .pcard', { hasText: 'Barn owls at dusk' }).first().locator(':scope > .pcard-dots').click().catch(() => {});
+  await page.locator('.view-folders .pcard', { hasText: 'Barn owls at dusk' }).first().locator('.pcard-edit').click();
+  await page.waitForSelector('.edit-ai:not([hidden])', { timeout: 4000 });
+  await page.evaluate(() => TESS.views.back()); await page.waitForTimeout(300);
+  ok(!(await page.$('.edit-ai')) && !(await page.$('.ai-offer')), 'left the form: nothing yet');
+  await page.waitForSelector('.ai-offer', { timeout: 6000 });
+  const box = await page.textContent('.ai-offer');
+  ok(/Barn owls at dusk/.test(box) && /Alba, Tyto/.test(box) && /Owl Letters, 2025/.test(box), 'the box: the paper (title, authors, journal and year)');
+  ok(await page.$$eval('.ai-offer .label-chip.is-ai.is-on', (n) => n.map((c) => c.textContent).join(',')) === 'Night,Retina' || await page.$$eval('.ai-offer .label-chip.is-ai.is-on', (n) => n.length) === 2, 'its Concept and keyword, on and marked');
+  ok(!/Vision/.test(box), 'not what the paper has already');
+  await page.locator('.ai-offer .label-chip', { hasText: 'Retina' }).click();
+  await page.locator('.ai-offer .btn-primary').click(); await page.waitForTimeout(400);
+  const t2 = await page.evaluate(() => TESS.store.all({}).find((x) => x.doi === '10.4444/dusk').tags);
+  ok(t2.indexOf('Night') >= 0 && t2.indexOf('Retina') < 0 && t2.indexOf('Vision') >= 0, 'saved: the ticked one only: ' + t2.join(', '));
+  ok(!(await page.$('.ai-offer')), 'the box closes');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
 }
