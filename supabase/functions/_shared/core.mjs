@@ -16,7 +16,7 @@ const MAX_REQUESTS_PER_DAY = 3;
 const MAX_REQUESTS_PER_ENDORSER_PER_DAY = 10;
 export const INVITE_DAYS = 30;
 // the Terms of Use and Privacy Notice in force (docs/terms.html): a member accepts this version before joining
-export const TERMS_VERSION = '2026-12-14';
+export const TERMS_VERSION = '2026-12-16';
 export const MAX_INVITES = 7;   // per corresponding author, in all
 
 export const CORS = {

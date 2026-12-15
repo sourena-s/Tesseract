@@ -13,7 +13,7 @@ let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms || 250));
 
-const NET = "window.__netFn = Object.assign(window.__netFn || {}, { status: function (b, net) { window.__net = net; return [200, { email: net.session.email, member: net.members[net.session.user], terms: { version: '2026-12-14', accepted: true } }]; } });";
+const NET = "window.__netFn = Object.assign(window.__netFn || {}, { status: function (b, net) { window.__net = net; return [200, { email: net.session.email, member: net.members[net.session.user], terms: { version: '2026-12-16', accepted: true } }]; } });";
 const unpacked = (page, what) => page.evaluate(async (w) => {
   const b = w === 'notes' ? window.__net.notes : window.__net.backup;
   if (!b) return null;

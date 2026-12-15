@@ -174,8 +174,9 @@ One migration, then the three functions. Nothing else on the server changes; the
     day and at most 600,000 characters packed; the function encrypts them with `KEYS_SECRET` (AES-256-GCM, the member's
     id bound in) into `kept_notes`, gives them back to their owner only, and deletes them on `save_notes { clear: true }`.
     The server never reads inside them. Until this deploy the notes stay on the devices.
-  - **Terms 2026-12-14** (`TERMS_VERSION`): every member is asked once to accept the new Terms of Use and Privacy Notice
-    (`docs/terms.html`, already published) before going on with the network. An app older than v1.0.282 gets
+  - **Terms 2026-12-16** (`TERMS_VERSION`): every member is asked once to accept the new, shorter Terms of Use and Privacy Notice
+    with the non-commercial licence (also in `LICENSE`)
+    (`docs/terms.html`) before going on with the network. An app older than v1.0.282 gets
     *The terms have changed: update Tesseract to read and accept them*.
   - **Invites at your other institutions**: `my_papers` also finds the member's papers by their full name with another
     institutional address as corresponding author's, and returns `domains` (the account's domain, then those);
@@ -186,7 +187,7 @@ One migration, then the three functions. Nothing else on the server changes; the
       *Keeping notes is not set up on the server* and the notes stay on the devices.
 - [ ] **5. Check after the deploy**:
   - open My network on a phone: the terms are asked once, and accepted (`terms_acceptances` has a row with version
-    `2026-12-14`);
+    `2026-12-16`);
   - close and open the app (a try that failed before the deploy is repeated only after an hour, or at the next start),
     open a paper or two and wait a minute: `select id, papers, updated, char_length(data) from kept_notes;` shows your
     row, and `data` is not readable text; from then on it is updated at most once a day;
@@ -266,7 +267,7 @@ New with the Tesseract version (8 December 2026):
 - [x] **Deploy the functions again** so their emails say Tesseract (codes for addresses, invites, endorsements;
       deployed 11 December 2026, with the new invite text). The sign-in code email itself is sent by Supabase: see
       *Sender name* above.
-- [ ] **Terms of Use and Privacy Notice** (`docs/terms.html`, version `2026-12-14`, published at
+- [ ] **Terms of Use and Privacy Notice** (`docs/terms.html`, version `2026-12-16`, published at
       `sourena-s.github.io/Tesseract/terms.html`): accepted with a tick before the sign-up code is sent, recorded on the
       account (`terms_acceptances`, migration `20261209200000_terms.sql`); the server makes nobody a member without it,
       and members are asked once. To change them: edit the page, raise `TERMS_VERSION` in `supabase/functions/_shared/core.mjs`
