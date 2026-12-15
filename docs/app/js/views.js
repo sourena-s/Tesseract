@@ -185,6 +185,38 @@
     return { node: node, input: input, set: function (t) { input.value = t; clear.hidden = !t; } };
   }
 
+  /**
+   * Under a library's search box: the Concepts and keywords whose names (or a keyword's aliases) hold what is typed,
+   * from three letters on, as it is typed. A chip tapped: onPick('c' or 'k', its name). Advanced only (Simple has no
+   * keywords or Concepts to show).
+   */
+  function kwMatchRow(onPick) {
+    var row = h('div.search-kw-row', { hidden: true, role: 'group', 'aria-label': 'Concepts and keywords that match' });
+    function update(q) {
+      D.clear(row);
+      var f = U.fold(q || '').trim();
+      if (f.length < 3 || simple()) { row.hidden = true; return; }
+      var cs = S.concepts().filter(function (c) { return c && U.fold(c.name).indexOf(f) >= 0; }).slice(0, 6);
+      var seen = {}, ks = [];
+      S.tagCounts().forEach(function (t) {
+        var name = t.tag, hit = U.fold(name).indexOf(f) >= 0 || S.aliasesOf(name).some(function (a) { return U.fold(a).indexOf(f) >= 0; });
+        if (hit && !seen[U.fold(name)]) { seen[U.fold(name)] = 1; ks.push(name); }
+      });
+      ks = ks.slice(0, 10);
+      if (!cs.length && !ks.length) { row.hidden = true; return; }
+      cs.forEach(function (c) {
+        row.appendChild(h('button.label-chip.concept-chip.search-kw-chip', { type: 'button', style: '--c:' + labelColour(c.name), 'aria-label': 'Show the papers in the Concept ' + c.name,
+          onclick: guard(function () { onPick('c', c.name); }) }, h('span.concept-name', c.name)));
+      });
+      ks.forEach(function (k) {
+        row.appendChild(h('button.label-chip.search-kw-chip', { type: 'button', style: '--c:' + labelColour(k), 'aria-label': 'Show the papers with the keyword ' + k,
+          onclick: guard(function () { onPick('k', k); }) }, k));
+      });
+      row.hidden = false;
+    }
+    return { node: row, update: update };
+  }
+
   function guard(fn) {
     return function () {
       try { return fn.apply(this, arguments); } catch (e) { reportError(e); }
@@ -6293,7 +6325,12 @@
       if (netOn) filterOpen = true;
       draw(lastItems, lastWaiting); body.scrollTop = 0;
     }), 'feed-net-btn');
-    var top = ribbon('Search papers', function (q) { feedQuery = q; render(); }, function () { openMainMenu(); }, 'Menu',
+    var kwRow = kwMatchRow(function (kind, name) {
+      top.set(''); feedQuery = ''; kwRow.update('');
+      picked = [(kind === 'c' ? 'c:' : 't:') + U.fold(name)]; activeAt = kind === 'c' ? 0 : 1;
+      render(); body.scrollTop = 0;
+    });
+    var top = ribbon('Search papers', function (q) { feedQuery = q; kwRow.update(q); render(); }, function () { openMainMenu(); }, 'Menu',
       [netBtn, boxBtn]);
     var cloud = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read and follow' });
     var timeRow = h('div.label-cloud.year-row', { role: 'group', 'aria-label': 'How recent' });
@@ -6302,7 +6339,7 @@
     // the chips on top, then how recent, just above the papers
     var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
     fold.below(feedSpan.node);
-    var el = h('section.view.view-feed.view-folders-like', top.node, labelsBox, fold.node, pullStrip, body);
+    var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)
     var feedPage = -1;     // the filter page shown: 0 Concepts, 1 Keywords, 2 Journals, 3 Authors (-1: not chosen yet)
     var within = 0;        // days, 0 = any time
@@ -8173,7 +8210,12 @@
       boxBtn.setAttribute('aria-label', boxView ? 'Show the papers one by one' : 'Show the papers in boxes');
     }
     paintBoxBtn();
-    var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; render(); body.scrollTop = 0; }, function () {
+    // the Concepts and keywords that match what is typed: one tapped filters the papers by it
+    var kwRow = kwMatchRow(function (kind, name) {
+      top.set(''); folderQuery = ''; kwRow.update('');
+      go([kind === 'c' ? 'c:' + U.fold(name) : kwKey(name)]);
+    });
+    var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0; }, function () {
       openMainMenu();
     }, 'Menu', [boxBtn]);
     // four pages side by side, swiped between: Concepts, Keywords, Journals, then the
@@ -8234,7 +8276,7 @@
     var body = h('div.view-body.paper-list', { role: 'list' });
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
     // (papers are added from the three-stripe menu: Add papers)
-    var el = h('section.view.view-folders', top.node, labelsBox, fold.node, body);
+    var el = h('section.view.view-folders', top.node, kwRow.node, labelsBox, fold.node, body);
     // held papers are chosen to be deleted together (not dragged onto a label); leaving, papers swiped left are removed
     var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed) };
     // a note being written: the chips fold away (for now; the setting stays)
@@ -11296,13 +11338,15 @@
   var BACKOFF = [5000, 30000, 120000, 600000];   // after a failed upload: wait longer each time, then try again
 
   /** Whether the copy `which` (local or server) has changes to write now; flush: the app is being put away. */
-  var SERVER_QUIET = 120000, SERVER_LONGEST = 600000;
+  var SERVER_QUIET = 20000, SERVER_LONGEST = 120000;
+  // how often a device looks whether another one saved a newer copy on the account (only while it is on screen)
+  var CHECK_EVERY = 60000;
   function ready(which, changed, now, flush) {
     var dirty = which + 'Dirty';
     if (!changed || changed <= keep[which]) { keep[dirty] = 0; return false; }
     if (!keep[dirty]) keep[dirty] = now;
     // the copy in your folder: a few seconds after a change; the copy on your account (the whole library over the
-    // network): after two quiet minutes, at least every ten, and at once when the app is put away
+    // network): after 20 quiet seconds, at least every two minutes, and at once when the app is put away
     // (the first copy to an account goes as soon as the folder's, so a new account is never long without one)
     var slow = which === 'server' && keep.server > 0;
     var quiet = slow ? SERVER_QUIET : QUIET, longest = slow ? SERVER_LONGEST : LONGEST;
@@ -11313,7 +11357,19 @@
    * (papers and what you read are added, nothing is removed), so a new or emptied phone or browser never replaces a
    * fuller copy. Skipped when the account copy is the one this device saved last; tried again later when offline.
    */
-  var pull = { done: false, busy: false, tried: 0 };
+  var pull = { done: false, busy: false, tried: 0, checked: 0 };
+  /**
+   * Another device's changes: while this one is on screen, every minute (and when it comes back on screen) it asks
+   * the account when its copy was last saved; a copy newer than the one this device knows is brought in as at the
+   * first start (papers and what you read are added, nothing is removed).
+   */
+  function checkAccount(now) {
+    if (!pull.done || pull.busy || keep.busy || doc.hidden || now - pull.checked < CHECK_EVERY) return;
+    pull.checked = now;
+    pull.done = false; pull.tried = 0;
+    pullFirst();
+  }
+  doc.addEventListener('visibilitychange', function () { if (!doc.hidden) pull.checked = 0; });
   function pullFirst() {
     if (pull.done || pull.busy || !accountReady() || Date.now() - pull.tried < 30000) return;
     pull.busy = true;
@@ -11456,6 +11512,8 @@
       return text;
     }
     if (accountReady() && pull.done && !flush) keepNotes(now);
+    // (before anything else: a device where nothing changed still looks for the others' changes)
+    if (accountReady() && !visit) checkAccount(now);
     if (!changed && !force) return;
     if (hasDataFolder() && (force || ready('local', changed, now, flush)) && hasSome()) {
       keep.local = Math.max(changed, 1);

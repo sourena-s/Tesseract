@@ -52,7 +52,12 @@
       if (netOn) filterOpen = true;
       draw(lastItems, lastWaiting); body.scrollTop = 0;
     }), 'feed-net-btn');
-    var top = ribbon('Search papers', function (q) { feedQuery = q; render(); }, function () { openMainMenu(); }, 'Menu',
+    var kwRow = kwMatchRow(function (kind, name) {
+      top.set(''); feedQuery = ''; kwRow.update('');
+      picked = [(kind === 'c' ? 'c:' : 't:') + U.fold(name)]; activeAt = kind === 'c' ? 0 : 1;
+      render(); body.scrollTop = 0;
+    });
+    var top = ribbon('Search papers', function (q) { feedQuery = q; kwRow.update(q); render(); }, function () { openMainMenu(); }, 'Menu',
       [netBtn, boxBtn]);
     var cloud = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read and follow' });
     var timeRow = h('div.label-cloud.year-row', { role: 'group', 'aria-label': 'How recent' });
@@ -61,7 +66,7 @@
     // the chips on top, then how recent, just above the papers
     var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
     fold.below(feedSpan.node);
-    var el = h('section.view.view-feed.view-folders-like', top.node, labelsBox, fold.node, pullStrip, body);
+    var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)
     var feedPage = -1;     // the filter page shown: 0 Concepts, 1 Keywords, 2 Journals, 3 Authors (-1: not chosen yet)
     var within = 0;        // days, 0 = any time

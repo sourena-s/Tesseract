@@ -184,6 +184,38 @@
     return { node: node, input: input, set: function (t) { input.value = t; clear.hidden = !t; } };
   }
 
+  /**
+   * Under a library's search box: the Concepts and keywords whose names (or a keyword's aliases) hold what is typed,
+   * from three letters on, as it is typed. A chip tapped: onPick('c' or 'k', its name). Advanced only (Simple has no
+   * keywords or Concepts to show).
+   */
+  function kwMatchRow(onPick) {
+    var row = h('div.search-kw-row', { hidden: true, role: 'group', 'aria-label': 'Concepts and keywords that match' });
+    function update(q) {
+      D.clear(row);
+      var f = U.fold(q || '').trim();
+      if (f.length < 3 || simple()) { row.hidden = true; return; }
+      var cs = S.concepts().filter(function (c) { return c && U.fold(c.name).indexOf(f) >= 0; }).slice(0, 6);
+      var seen = {}, ks = [];
+      S.tagCounts().forEach(function (t) {
+        var name = t.tag, hit = U.fold(name).indexOf(f) >= 0 || S.aliasesOf(name).some(function (a) { return U.fold(a).indexOf(f) >= 0; });
+        if (hit && !seen[U.fold(name)]) { seen[U.fold(name)] = 1; ks.push(name); }
+      });
+      ks = ks.slice(0, 10);
+      if (!cs.length && !ks.length) { row.hidden = true; return; }
+      cs.forEach(function (c) {
+        row.appendChild(h('button.label-chip.concept-chip.search-kw-chip', { type: 'button', style: '--c:' + labelColour(c.name), 'aria-label': 'Show the papers in the Concept ' + c.name,
+          onclick: guard(function () { onPick('c', c.name); }) }, h('span.concept-name', c.name)));
+      });
+      ks.forEach(function (k) {
+        row.appendChild(h('button.label-chip.search-kw-chip', { type: 'button', style: '--c:' + labelColour(k), 'aria-label': 'Show the papers with the keyword ' + k,
+          onclick: guard(function () { onPick('k', k); }) }, k));
+      });
+      row.hidden = false;
+    }
+    return { node: row, update: update };
+  }
+
   function guard(fn) {
     return function () {
       try { return fn.apply(this, arguments); } catch (e) { reportError(e); }

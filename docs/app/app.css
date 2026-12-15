@@ -2957,3 +2957,8 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .org-name-row .org-dialog-lead { margin: 0 0 8px; font-size: var(--fs-s); line-height: 1.4; color: var(--text-2); }
 .org-name-box { display: flex; align-items: center; gap: 6px; width: 100%; }
 .org-name-box input { flex: 1 1 auto; min-width: 0; font-size: var(--fs-input); }
+
+/* under a library's search box: the Concepts and keywords that match what is typed */
+.search-kw-row { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 16px 10px; flex: none; }
+.search-kw-row[hidden] { display: none; }
+.search-kw-row .label-chip { margin: 0; }
