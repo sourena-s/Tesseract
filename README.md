@@ -158,17 +158,17 @@ The app works without it; these steps switch on accounts, following, sharing and
 Who can join: anyone whose sign-in address is the corresponding-author email on a PubMed journal paper, and coauthors at the
 same institution whom that corresponding author approves.
 
-### To do on the server now (waiting since 14 December 2026)
+### To do on the server now (deployed 15 December 2026; the checks on a phone remain)
 
 One migration, then the three functions. Nothing else on the server changes; the app (v1.0.283) works before and after.
 
 - [ ] **1. The app first**: install v1.0.283 (or later) on your own devices before deploying. Older apps cannot accept the
       new terms and are told to update; from v1.0.282 on the app shows and accepts the version the server names.
-- [ ] **2. Database**: `supabase migration list --remote` should show one pending migration,
+- [x] **2. Database** (deployed 15 December 2026): `supabase migration list --remote` should show one pending migration,
       `20261214100000_kept_notes.sql`; then `supabase db push --remote --include-all`. It only adds the table
       `kept_notes` (one row a member: `id`, `iv`, `data`, `papers`, `updated`), with row level security on and no access
       for `anon` or `authenticated`: the function alone reads and writes it. Rows go with a deleted account.
-- [ ] **3. Functions**: `supabase functions deploy tesseract --remote`, `supabase functions deploy nightowl --remote`,
+- [x] **3. Functions** (deployed 15 December 2026): `supabase functions deploy tesseract --remote`, `supabase functions deploy nightowl --remote`,
       `supabase functions deploy endorse --no-verify-jwt --remote`. They bring three things:
   - **Activity notes** (`save_notes`, `get_notes`): the app sends its notes apart from the library copy, at most once a
     day and at most 600,000 characters packed; the function encrypts them with `KEYS_SECRET` (AES-256-GCM, the member's
@@ -181,7 +181,7 @@ One migration, then the three functions. Nothing else on the server changes; the
     institutional address as corresponding author's, and returns `domains` (the account's domain, then those);
     `invite_coauthors` takes `domain` (one of them; a co-author's paper must have the member as corresponding author at
     that domain). The app then offers the domain as a choice.
-- [ ] **4. Secrets**: none to add. `KEYS_SECRET` must be set (`supabase secrets list`; it is, for the AI keys) and must
+- [x] **4. Secrets** (`KEYS_SECRET` is set, checked 15 December 2026): none to add. `KEYS_SECRET` must be set (`supabase secrets list`; it is, for the AI keys) and must
       not be changed: the kept AI keys and the activity notes would stop opening. Without it `save_notes` answers
       *Keeping notes is not set up on the server* and the notes stay on the devices.
 - [ ] **5. Check after the deploy**:
@@ -193,11 +193,11 @@ One migration, then the three functions. Nothing else on the server changes; the
   - the menu, Account, *Clear the notes*: the row is gone within a minute; the *Activity notes* switch off: no new row;
   - Invite researchers: with a paper of yours at another institution, the domain is a choice;
   - a library opened by a follower (*Share my personal library*) holds no notes (the library copy no longer carries them).
-- [ ] **6. Tick** these, and in `CLAUDE.md` set *Deployed by hand on ...* and empty *Waiting to be deployed*.
+- [x] **6. Tick** these, and in `CLAUDE.md` set *Deployed by hand on ...* and empty *Waiting to be deployed*.
 
 ### To do on the server (backend)
 
-**Deployed by hand on 14 December 2026** (all migrations through `20261213100000`, functions `tesseract`, `nightowl` and `endorse`). The *Deploy the network* workflow has still never deployed: without the secrets
+**Deployed by hand on 15 December 2026** (all migrations through `20261214100000`, functions `tesseract`, `nightowl` and `endorse`). The *Deploy the network* workflow has still never deployed: without the secrets
 `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` and the variable `SUPABASE_PROJECT_REF` it skips every step but
 still shows success. Until they are added, each server change must be deployed by hand from a computer with the Supabase CLI,
 signed in (`supabase login`) and linked (`supabase link --project-ref <reference>`):
