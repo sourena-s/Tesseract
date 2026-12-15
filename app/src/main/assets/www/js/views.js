@@ -5932,7 +5932,7 @@
     return h('button.pcard-share-chip.tool-share', { type: 'button', 'aria-label': 'Share this paper', onclick: guard(function (e) {
       if (e) e.stopPropagation();   // the paper itself does not open
       shareBox(card, x, ctx);
-    }) }, icon('share', 13), 'Share');
+    }) }, icon('share', 16));
   }
   /** Share for a paper's dots: a paper swiped right, or saved to your Personal library by a swipe. */
   function shareLead(card) {
@@ -7887,6 +7887,10 @@
     if (acts) acts.classList.toggle('acts-side', side);
     if (side && acts.parentNode !== head) head.appendChild(acts);
     else if (!side && acts && acts.parentNode !== tags) tags.appendChild(acts);
+    // the column has Share as the dots' window has it: last, under the pen (the column runs bottom up, so first here)
+    var colShare = acts ? acts.querySelector(':scope > .tool-share') : null;
+    if (side && !colShare) { var sh = shareLead(card); if (sh) acts.insertBefore(sh, acts.firstChild); }
+    else if (!side && colShare) acts.removeChild(colShare);
     if (corner && acts && corner.parentNode !== acts) acts.insertBefore(corner, acts.querySelector('.pcard-link'));
     meta.classList.remove('has-corner', 'has-tools', 'has-acts-up');
     tags.classList.remove('acts-up');
