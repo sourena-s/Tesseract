@@ -17,7 +17,7 @@
   // ---- the Terms of Use and Privacy Notice (docs/terms.html): accepted when joining, and again when they change
   // TERMS_VERSION: the version this app was made with. The one in force is the server's (status: terms.version), which
   // is what is shown and accepted once known, so a new version needs the server and the page only.
-  var TERMS_VERSION = '2026-12-14';
+  var TERMS_VERSION = '2026-12-16';
   var TERMS_URL = 'https://sourena-s.github.io/Tesseract/terms.html';
   var termsServer = '';
   function termsNow() { return termsServer || TERMS_VERSION; }

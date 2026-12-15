@@ -107,7 +107,7 @@ const DEV = `window.__netFn = {
   await page.click('.terms-tick'); await wait(100);
   await page.locator('button', { hasText: 'Accept and continue' }).click(); await wait(600);
   ok(await page.evaluate(() => window.__acceptedVersion) === '2027-01-05', 'and the one accepted');
-  ok(await page.evaluate(() => TESS.store.getMeta('terms_accepted', '')) === '2026-12-14', 'accepted and kept');
+  ok(await page.evaluate(() => TESS.store.getMeta('terms_accepted', '')) === '2026-12-16', 'accepted and kept');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
 

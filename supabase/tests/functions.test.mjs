@@ -814,7 +814,7 @@ await test('nobody joins without accepting the terms; accepting is recorded', as
   const old = await call(s, 'tok-ann', { action: 'accept_terms', version: '2026-12-09' });
   assert.equal(old.status, 409, 'an old version is not accepted');
   assert.match(old.body.message, /update Tesseract/, 'an app from before the change is told to update');
-  assert.equal(TERMS_VERSION, '2026-12-14');
+  assert.equal(TERMS_VERSION, '2026-12-16');
   const ok = await call(s, 'tok-ann', { action: 'accept_terms', version: TERMS_VERSION });
   assert.equal(ok.body.accepted, true);
   assert.equal(s.tables.terms_acceptances[0].user_id, 'u-ann');
