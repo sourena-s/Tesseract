@@ -54,7 +54,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   });
   const fieldSize = (page) => page.evaluate(() => getComputedStyle(document.querySelector('.view:not(.is-hidden) input.search-input')).fontSize);
   async function sheetPadding(page) {
-    await page.click('.view-folders:not(.is-hidden) .ribbon-menu'); await page.waitForTimeout(400);
+    await page.click('.view-folders:not(.is-hidden) .ribbon-menu, .chipcol:not(.is-hidden) .ribbon-menu'); await page.waitForTimeout(400);
     const pad = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sheet')).paddingBottom));
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     return pad;
@@ -163,6 +163,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
       let c = await cols();
       ok(/chipcol/.test(c.left) && /view-folders/.test(c.right) && /chipcol.*Personal library/.test(c.chips) && !c.split && c.lb === 'chips,library,network' && c.rb === 'folders,feed' && c.lon === 'chips' && c.ron === 'folders',
         'computer: the chips left, the Personal library right, three tabs and two: ' + JSON.stringify(c));
+      ok(await page.evaluate(() => { const i = document.querySelector('.chipcol input.search-input'), b = document.querySelector('.chipcol .labels-top'), t = document.querySelector('.tabbar-left');
+        return !!i && !document.querySelector('.view-folders input.search-input') && Math.abs(b.getBoundingClientRect().bottom - t.getBoundingClientRect().top) < 4; }), 'computer: the search box on the left, the chips down to the tabs');
       await page.click('.tabbar:not(.tabbar-left) .tab[data-root=feed]'); await page.waitForTimeout(400);
       c = await cols();
       ok(/chipcol/.test(c.left) && /view-feed/.test(c.right) && /Public library/.test(c.chips) && !c.split && c.ron === 'feed', 'computer: the Public library right: its chips left: ' + JSON.stringify(c));

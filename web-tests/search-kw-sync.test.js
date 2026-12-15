@@ -64,6 +64,17 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   // no search: the Concepts first (dashed), then the keywords in none of them, then the rest
   const order = await page.evaluate(() => [...document.querySelectorAll('.view-folders .kw-page1 .label-chip, .view-folders .kw-page1 .words-break')].map((c) => c.classList.contains('words-break') ? '|' : c.textContent + (getComputedStyle(c).borderTopStyle === 'dashed' ? '*' : '')).join(','));
   ok(order === 'Glia*,Retina,Sleep,|,Astrocytes,Microglia' || order === 'Glia*,Sleep,Retina,|,Astrocytes,Microglia' || /^Glia\*,[A-Za-z]+,[A-Za-z]+,\|,[A-Za-z]+,[A-Za-z]+$/.test(order) && /\|,(Astrocytes,Microglia|Microglia,Astrocytes)$/.test(order), 'Concepts, then keywords in none, then the rest: ' + order);
+  // a keyword spelled exactly as a Concept is merged into it: one chip, never a leaf of its own tree
+  await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Sleep', words: ['Sleep', 'Astrocytes'] }])));
+  await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
+  const sleeps = await page.$$eval('.view-folders .kw-page1 .label-chip', (n) => n.filter((c) => c.textContent === 'Sleep').map((c) => c.classList.contains('is-concept')));
+  ok(sleeps.join() === 'true', 'the keyword Sleep and the Concept Sleep: one chip, the Concept: ' + sleeps.join());
+  await page.fill('.view-folders .search-input', 'slee'); await wait(600);
+  const leaves = await page.evaluate(() => [...document.querySelectorAll('.view-folders .chip-tree-box')].map((b) => b.querySelector('.is-concept').textContent + ':' + [...b.querySelectorAll('.chip-tree .label-chip')].map((c) => c.textContent).join(',')).join(' '));
+  ok(leaves === 'Sleep:Astrocytes', 'its tree has no leaf of its own name: ' + leaves);
+  await page.fill('.view-folders .search-input', ''); await wait(400);
+  await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().filter((c) => c.name !== 'Sleep')));
+  await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
   // folded: the matches show in a row under the search
   await page.click('.view-folders .fold-btn'); await wait(500);
 

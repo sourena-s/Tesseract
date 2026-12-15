@@ -555,8 +555,10 @@
        * keywords under it, then the keywords that match.
        */
       function wordChips(cons, tags) {
-        var words = {}, inConcept = {}, tagAt = {};
-        S.concepts().forEach(function (c) { words['c:' + U.fold(c.name)] = c.words; c.words.forEach(function (w) { inConcept['t:' + U.fold(w)] = 1; }); });
+        var words = {}, inConcept = {}, tagAt = {}, same = {};
+        S.concepts().forEach(function (c) { same['t:' + U.fold(c.name)] = 1; words['c:' + U.fold(c.name)] = c.words; c.words.forEach(function (w) { inConcept['t:' + U.fold(w)] = 1; }); });
+        // a keyword spelled exactly as a Concept: merged into it (the Concept's chip stands for both)
+        tags = tags.filter(function (t) { return !same[t.key]; });
         tags.forEach(function (t) { tagAt[t.key] = t; });
         var q = U.fold(feedQuery || '').trim();
         if (q.length < 3 || simple()) {
@@ -582,7 +584,9 @@
         });
         var found = tags.filter(function (t) { return !shown[t.key] && hit(t.name); });
         if (!boxes.length && !found.length) return [h('p.kw-hint', 'No Concept or keyword has these letters.')];
-        return [h('div.label-cloud.words-concepts.is-found', boxes), h('div.label-cloud.words-keywords', chipsOf(found, 0, true))];
+        var out2 = [h('div.label-cloud.words-concepts.is-found.is-grid', boxes), h('div.label-cloud.words-keywords.is-grid', chipsOf(found, 0, true))];
+        root.setTimeout(function () { out2.forEach(gridChips); }, 0);
+        return out2;
       }
       var pages = h('div.kw-pages.feed-pages', secs.map(function (sec, i) { return holdHead(h('div.kw-page' + (i ? '.kw-page' + (i + 1) : '.kw-page1'), sec)); }));
       if (feedPage < 0) feedPage = 0;
@@ -641,12 +645,13 @@
       away: function (col) {
         chipsAway = true;
         col.appendChild(h('p.chipcol-title', 'Public library'));
-        col.appendChild(fold.node); col.appendChild(labelsBox);
+        col.appendChild(top.node); col.appendChild(kwRow.node); col.appendChild(fold.node); col.appendChild(labelsBox);
         drawLabels(lastItems);
       },
       home: function () {
         chipsAway = false;
         el.insertBefore(labelsBox, pullStrip); el.insertBefore(fold.node, pullStrip);
+        el.insertBefore(kwRow.node, el.firstChild); el.insertBefore(top.node, el.firstChild);
         drawLabels(lastItems);
       }
     };
@@ -660,6 +665,8 @@
       // in the text: whole words, British and American alike, as the reading logic matches (Tau is not Taurine)
       var said = null;
       var out = cs.filter(function (c) {
+        // a keyword spelled as the Concept is the Concept (one chip, never a leaf of its own tree)
+        if (tags.indexOf(U.fold(c.name)) >= 0) return true;
         return c.words.some(function (w) {
           if (!w) return false;
           if (tags.indexOf(U.fold(w)) >= 0) return true;
