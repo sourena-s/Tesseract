@@ -594,16 +594,27 @@
    * A paper swiped right: its three-dot window opens by itself, with Share at its left (the second swipe in the
    * Personal library folds it again). A paper without the dots (a feed's paper): the Share chip with its keywords.
    */
+  var swipedRight = {};   // papers swiped right (this session): their dots keep Share
+  function swipeKey(x) { var r = x && (x.ref || x); return x ? String(x.id != null ? 'id' + x.id : (r.doi || r.title || '')).toLowerCase() : ''; }
+  function shareButton(card, x, ctx) {
+    return h('button.pcard-share-chip.tool-share', { type: 'button', 'aria-label': 'Share this paper', onclick: guard(function (e) {
+      if (e) e.stopPropagation();   // the paper itself does not open
+      shareBox(card, x, ctx);
+    }) }, icon('share', 13), 'Share');
+  }
+  /** Share for a paper's dots: a paper swiped right, or saved to your Personal library by a swipe. */
+  function shareLead(card) {
+    var w = card.swipeOf;
+    if (!w || !(swipedRight[swipeKey(w.x)] || card.classList.contains('is-copied'))) return null;
+    return shareButton(card, w.x, w.ctx);
+  }
   function swipeTools(card, x, ctx) {
+    swipedRight[swipeKey(x)] = true;
     if (!card.querySelector(':scope > .pcard-dots')) { toggleShareButton(card, x, ctx); return; }
     if (card.classList.contains('tools-open')) { closeCornerTools(); return; }
     var line = card.querySelector('.pcard-copied .copied-share');
     if (line) line.parentNode.removeChild(line);   // Share is in the window now
-    var btn = h('button.pcard-share-chip.tool-share', { type: 'button', 'aria-label': 'Share this paper', onclick: guard(function (e) {
-      if (e) e.stopPropagation();   // the paper itself does not open
-      shareBox(card, x, ctx);
-    }) }, icon('share', 13), 'Share');
-    if (!openCornerTools(card, btn)) toggleShareButton(card, x, ctx);
+    if (!openCornerTools(card, shareButton(card, x, ctx), true)) toggleShareButton(card, x, ctx);
   }
 
   function toggleShareButton(card, x, ctx) {

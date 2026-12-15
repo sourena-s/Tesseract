@@ -60,7 +60,10 @@ const NEURON = { id: 'https://openalex.org/W4414671868', doi: 'https://doi.org/1
   await dots(pc); await pc.locator('.pcard-title').click(); await wait(300);
   ok(!(await pc.evaluate((c) => c.classList.contains('is-open'))) && !(await pc.locator(':scope > .pcard-toolwin').isVisible()), 'a tap on the paper itself only folds it (the paper stays closed)');
   await pc.locator('.pcard-title').click(); await wait(500);
-  ok(await pc.evaluate((c) => c.classList.contains('is-open')) && await pc.locator('.pcard-link').isVisible() && !(await pc.locator(':scope > .pcard-dots').isVisible()), 'an open paper: the tools as before, no dots');
+  ok(await pc.evaluate((c) => c.classList.contains('is-open')) && !(await pc.locator('.pcard-link').isVisible()) && await pc.locator(':scope > .pcard-dots').isVisible(), 'an open paper: the dots, no row of tools');
+  await dots(pc);
+  ok(await pc.locator('.pcard-toolwin .pcard-link').isVisible(), 'its dots tapped: the tools, as on a closed paper');
+  await page.mouse.click(200, 40); await wait(250);
   await pc.locator('.pcard-title').click(); await wait(500);
   await dots(pc);
   const calls = () => page.evaluate(() => window.Android.__calls.filter((c) => c[0] === 'openUrl' || c[0] === 'downloadPdf' || c[0] === 'openPdf').map((c) => c[0] + ' ' + (Array.isArray(c[2]) ? c[2].join(',') : c[1])));
