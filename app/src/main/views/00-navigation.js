@@ -41,8 +41,16 @@
       btns[i].classList[on ? 'add' : 'remove']('is-on');
       btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
     }
+    if (leftBar) {
+      var lb = leftBar.querySelectorAll('.tab');
+      for (var k = 0; k < lb.length; k++) {
+        var lon = wide && lb[k].getAttribute('data-root') === leftName;
+        lb[k].classList[lon ? 'add' : 'remove']('is-on');
+        lb[k].setAttribute('aria-selected', lon ? 'true' : 'false');
+      }
+    }
     var counts = { feed: OWN.feedUnseen() + (TESS.people ? TESS.people.sharedUnseen() : 0), network: TESS.people ? TESS.people.badge() : 0 };
-    var badges = tabbar.querySelectorAll('.tab-badge');
+    var badges = doc.querySelectorAll('.tabbar .tab-badge');
     for (var j = 0; j < badges.length; j++) {
       var n = counts[badges[j].getAttribute('data-for')] || 0;
       badges[j].textContent = n > 99 ? '99+' : String(n);
@@ -50,34 +58,81 @@
     }
   }
 
-  // ---- a wide desktop (a computer's browser, not a phone or tablet): the Public library stays on the left, the rest opens on the right
-  var wide = false;
+  // ---- a wide desktop (a computer's browser, not a phone or tablet): two columns, each with the four tabs under it.
+  // The left column holds one tab (the Personal library at first); the right one the rest as on a phone (its tab and
+  // the screens opened from it). At first the right column shows the Public library, or what was on screen when the
+  // window became wide if that was neither library. A tab chosen in one column that the other shows: the two swap.
+  var wide = false, leftName = 'folders', leftBar = null;
   function wideScreen() {
     if (!WEB || !root.matchMedia) return false;
     var nav = root.navigator || {};
     var tablet = nav.maxTouchPoints > 1 && /iPad|Macintosh|Android|Tablet|Mobile/i.test(nav.userAgent || '');
     return !tablet && root.matchMedia('(min-width: 1180px) and (hover: hover) and (pointer: fine)').matches;
   }
+  function pinned() { return wide ? roots[leftName] : null; }
+  function pinLeft(name) {
+    var old = pinned();
+    leftName = name;
+    var v = roots[name];
+    if (old && old !== v) { old.el.classList.remove('is-pinned'); if (old !== stack[0]) { old.el.classList.add('is-hidden'); if (old.onHide) old.onHide(); } }
+    if (!v.el.parentNode) doc.getElementById('views').insertBefore(v.el, doc.getElementById('views').firstChild);
+    v.el.classList.add('is-pinned');
+    v.el.classList.remove('is-hidden');
+    if (v.onEnter && old !== v) v.onEnter();
+    if (v.onShow) v.onShow();
+    syncTabs();
+  }
+  /** A tab chosen under the left column. */
+  function showLeft(name) {
+    if (!roots[name]) return;
+    if (name === leftName) { if (roots[name].onReselect) roots[name].onReselect(); return; }
+    if (name === rootName) {
+      // the right column shows it: the two swap (the right column's own screens close)
+      var was = leftName;
+      while (stack.length > 1) pop();
+      roots[name].el.classList.remove('is-pinned');
+      roots[was].el.classList.remove('is-pinned');
+      leftName = '';
+      showRoot(was, true);
+      pinLeft(name);
+      return;
+    }
+    pinLeft(name);
+  }
   function syncWide() {
     var w = wideScreen();
     if (w === wide || !roots.feed) return;
     wide = w;
     doc.body.classList.toggle('is-wide', wide);
-    var f = roots.feed;
     if (wide) {
-      if (stack[0] === f) showRoot('folders');   // the right side shows the Personal library
-      if (!f.el.parentNode) doc.getElementById('views').insertBefore(f.el, doc.getElementById('views').firstChild);
-      f.el.classList.add('is-pinned');
-      f.el.classList.remove('is-hidden');
-      if (f.onShow) f.onShow();
+      // the right column: the Public library, or what is on screen when it is neither library (its screens stay open)
+      var cur = rootName, onTop = stack.length > 1;
+      var right = onTop || (cur !== 'folders' && cur !== 'feed') ? cur : 'feed';
+      var left = right === 'folders' ? 'feed' : 'folders';
+      if (right !== cur) showRoot(right, true);
+      leftName = '';
+      pinLeft(left);
+      if (!leftBar) leftBar = buildTabbar(true);
+      leftBar.hidden = false;
     } else {
-      f.el.classList.remove('is-pinned');
-      if (stack[0] !== f) { f.el.classList.add('is-hidden'); if (f.onHide) f.onHide(); }
+      var v = roots[leftName];
+      if (v) { v.el.classList.remove('is-pinned'); if (v !== stack[0]) { v.el.classList.add('is-hidden'); if (v.onHide) v.onHide(); } }
+      if (leftBar) leftBar.hidden = true;
     }
+    syncTabs();
   }
 
-  function showRoot(name) {
-    if (wide && name === 'feed') { if (roots.feed.onReselect) roots.feed.onReselect(); return; }   // always in view on the left
+  function showRoot(name, keepLeft) {
+    // (a wide screen: a tab the left column shows, chosen on the right: the two swap)
+    if (wide && !keepLeft && name === leftName) {
+      var was = rootName;
+      while (stack.length > 1) pop();
+      roots[name].el.classList.remove('is-pinned');
+      leftName = '';
+      showRoot(name, true);
+      pinLeft(was);
+      return;
+    }
     endPick();
     while (stack.length > 1) pop();
     var next = roots[name];
@@ -86,7 +141,7 @@
     if (cur !== next) {
       if (cur.onHide) cur.onHide();
       cur.scroll = cur.body ? cur.body.scrollTop : 0;
-      if (!(wide && cur === roots.feed)) cur.el.classList.add('is-hidden');
+      if (cur !== pinned()) cur.el.classList.add('is-hidden');
       if (!next.el.parentNode) doc.getElementById('views').appendChild(next.el);
       next.el.classList.remove('is-hidden');
       stack[0] = next;
@@ -101,15 +156,21 @@
     syncTabs();
   }
 
-  function buildTabbar() {
+  function buildTabbar(left) {
     function tab(name, ic, label) {
-      return h('button.tab', { type: 'button', role: 'tab', 'data-root': name, onclick: guard(function () { showRoot(name); }) },
+      return h('button.tab', { type: 'button', role: 'tab', 'data-root': name, onclick: guard(function () { if (left) showLeft(name); else showRoot(name); }) },
         h('span.tab-icon', icon(ic, 22), name === 'feed' || name === 'network' ? h('span.tab-badge', { hidden: true, 'data-for': name }) : null), h('span.tab-label', label));
     }
     // the Simple version: the third tab only searches (no search logic under it)
-    var bar = h('nav.tabbar', { role: 'tablist' }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
+    var bar = h(left ? 'nav.tabbar.tabbar-left' : 'nav.tabbar', { role: 'tablist', 'aria-label': left ? 'Left column' : null }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
       simpleMode ? tab('library', 'search', 'Search') : tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
-    // (drawn again when the version changes: in the same place)
+    if (left) {
+      if (leftBar && leftBar.parentNode) leftBar.parentNode.replaceChild(bar, leftBar); else doc.getElementById('app').appendChild(bar);
+      leftBar = bar;
+      return bar;
+    }
+    // (drawn again when the version changes: in the same place; the left column's too)
+    if (leftBar) buildTabbar(true);
     if (tabbar && tabbar.parentNode) tabbar.parentNode.replaceChild(bar, tabbar);
     else doc.getElementById('app').appendChild(bar);
     tabbar = bar;
@@ -121,7 +182,7 @@
     var cur = top();
     if (cur) {
       cur.scroll = cur.body ? cur.body.scrollTop : 0;
-      if (!(wide && cur === roots.feed)) cur.el.classList.add('is-hidden');
+      if (cur !== pinned()) cur.el.classList.add('is-hidden');
     }
     stack.push(view);
     doc.getElementById('views').appendChild(view.el);

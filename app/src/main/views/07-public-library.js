@@ -68,6 +68,14 @@
     fold.below(feedSpan.node);
     var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)
+    picksFirst(body, function () {
+      var p = {};
+      picked.forEach(function (k) {
+        if (k.indexOf('c:') === 0) conceptWords(k.slice(2)).forEach(function (w) { p[U.fold(w)] = 1; });
+        else if (k.indexOf('t:') === 0) p[k.slice(2)] = 1;
+      });
+      return p;
+    });
     var feedPage = -1;     // the filter page shown: 0 Concepts, 1 Keywords, 2 Journals, 3 Authors (-1: not chosen yet)
     var within = 0;        // days, 0 = any time
     var following = [];    // names of the people you follow on the network (loaded when shown)

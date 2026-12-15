@@ -149,7 +149,8 @@
       if (doc.hidden) hiddenAt = Date.now();
       else if (hiddenAt && Date.now() - hiddenAt > 5 * 60000 && stack.length === 1 && !D.overlayCount() && !tourOn && rootName !== 'folders') showRoot('folders');
       // side by side the Public library is never left, so its new papers count as seen when the page is put away
-      if (wide && roots.feed) { if (doc.hidden) { if (roots.feed.onHide) roots.feed.onHide(); } else if (roots.feed.onShow) roots.feed.onShow(); }
+      var lv = pinned();
+      if (lv) { if (doc.hidden) { if (lv.onHide) lv.onHide(); } else if (lv.onShow) lv.onShow(); }
     }));
     syncWide();
     if (root.matchMedia) root.addEventListener('resize', guard(syncWide));

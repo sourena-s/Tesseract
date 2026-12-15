@@ -2962,3 +2962,25 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .search-kw-row { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 16px 10px; flex: none; }
 .search-kw-row[hidden] { display: none; }
 .search-kw-row .label-chip { margin: 0; }
+
+/* an open paper: its tools in a column at the right of the title's block (link, PDF, pen), over its whole height */
+.pcard.tools-side > .pcard-dots, .pcard.tools-side > .pcard-toolwin { display: none !important; }
+.pcard.tools-side > .pcard-head { position: relative; padding-right: 52px; min-height: 124px; box-sizing: border-box; }
+.pcard.has-dots.tools-side .pcard-head > .pcard-acts.acts-side, .pcard.tools-side .pcard-head > .pcard-acts.acts-side {
+  display: flex !important; position: absolute; top: 8px; bottom: 8px; right: 8px; width: 38px; margin: 0;
+  flex-direction: column-reverse; justify-content: space-between; align-items: stretch; gap: 6px; }
+.pcard-acts.acts-side > * { flex: 1 1 0; display: flex; min-height: 32px; margin: 0 !important; }
+.pcard-acts.acts-side > * > button, .pcard-acts.acts-side > button, .pcard-acts.acts-side > a, .pcard-acts.acts-side .pcard-link { flex: 1 1 auto; width: 100%; height: auto; min-height: 32px; display: flex; align-items: center; justify-content: center; margin: 0 !important; padding: 0 !important; }
+.pcard-acts.acts-side .pick-tools { display: flex; flex: 1 1 0; }
+/* the tools, in the column and in the dots' window: the bright yellow border */
+.pcard-acts .pcard-edit, .pcard-acts .pcard-pdf, .pcard-acts .pcard-link { border: 1.5px solid #ffd60a !important; border-radius: 6px !important; box-sizing: border-box; }
+/* in the column, as in the window: the PDF button short ("PDF" under its icon), the same size as the others */
+.pcard-acts.acts-side .pcard-pdf { font-size: var(--fs-xxs) !important; font-weight: 500; line-height: 1 !important; color: var(--text-2) !important; flex-direction: column; gap: 2px; white-space: nowrap; overflow: hidden; }
+.pcard-acts.acts-side .pcard-pdf .pdf-pre { display: none; }
+.pcard-acts.acts-side .pcard-pdf .pdf-read-text { font-size: var(--fs-xxs) !important; }
+.pcard-acts.acts-side .pcard-pdf .icon { width: 14px; height: 14px; margin: 0 !important; }
+.pcard-acts.acts-side > .pcard-corner { width: 100% !important; align-self: stretch; padding: 0 !important; }
+.pcard-acts.acts-side > .pcard-corner > .pcard-pdf { width: 100% !important; max-width: none !important; min-width: 0 !important; flex: 1 1 auto; }
+
+/* a paper's keywords switched on above: first, in chips; its other keywords stay coloured words */
+.pcard-tags .ltag.is-picked { border: 1px solid var(--c) !important; border-radius: 5px; padding: 0 6px; }

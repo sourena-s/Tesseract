@@ -413,11 +413,49 @@
    * never cut or narrowed for them); else at the end of the keywords' (or sources') row. An open paper of the Personal
    * library keeps them below, with Find PDF.
    */
+  /**
+   * The keywords switched on above (a keyword's chip, or a Concept's: its keywords) show first on each paper, in chips;
+   * the paper's other keywords follow as coloured words. picks() gives the folded names switched on ({} for none).
+   * Papers added later (scrolling, a redraw) are marked as they come.
+   */
+  function picksFirst(scope, picks) {
+    function mark(card) {
+      var tags = card.querySelector('.pcard-tags');
+      if (!tags) return;
+      var p = picks(), ls = Array.prototype.filter.call(tags.children, function (n) { return n.classList.contains('ltag') && !n.classList.contains('pcard-pdf'); });
+      var on = ls.filter(function (l) { return p[U.fold(l.textContent)]; });
+      ls.forEach(function (l) { l.classList.toggle('is-picked', on.indexOf(l) >= 0); });
+      var first = ls[0];
+      on.slice().reverse().forEach(function (l) { if (l !== tags.firstChild) tags.insertBefore(l, tags.firstChild); });
+      if (!on.length && first && first !== tags.firstChild) return;
+    }
+    function all() { Array.prototype.forEach.call(scope.querySelectorAll('.pcard'), mark); }
+    if (root.MutationObserver) new root.MutationObserver(function (list) {
+      list.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) {
+        if (n.nodeType !== 1) return;
+        if (n.classList.contains('pcard')) mark(n); else Array.prototype.forEach.call(n.querySelectorAll ? n.querySelectorAll('.pcard') : [], mark);
+      }); });
+    }).observe(scope, { childList: true, subtree: true });
+    return all;
+  }
+  function conceptWords(name) {
+    var c = S.concepts().filter(function (x) { return x && U.fold(x.name) === name; })[0];
+    return c ? c.words : [];
+  }
+
   function placeCorner(card) {
     var corner = card.querySelector('.pcard-corner'), meta = card.querySelector('.pcard-meta'), tags = card.querySelector('.pcard-tags');
     var acts = card.querySelector('.pcard-acts');
     if (!meta || !tags || !card.isConnected) return;
-    if (acts && acts.parentNode !== tags) tags.appendChild(acts);
+    var head = card.querySelector('.pcard-head');
+    // open (its abstract shown): the tools stand in a column at the right of the title's block, top to bottom the
+    // link, the PDF and the pen, over its whole height (no dots); closed: in the keywords' row, behind the dots
+    var side = !!(acts && head && card.classList.contains('is-open') && card.querySelector(':scope > .pcard-dots, :scope > .pcard-toolwin'));
+    if (card.classList.contains('tools-open') && side) closeCornerTools();
+    card.classList.toggle('tools-side', side);
+    if (acts) acts.classList.toggle('acts-side', side);
+    if (side && acts.parentNode !== head) head.appendChild(acts);
+    else if (!side && acts && acts.parentNode !== tags) tags.appendChild(acts);
     if (corner && acts && corner.parentNode !== acts) acts.insertBefore(corner, acts.querySelector('.pcard-link'));
     meta.classList.remove('has-corner', 'has-tools', 'has-acts-up');
     tags.classList.remove('acts-up');

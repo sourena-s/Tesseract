@@ -605,11 +605,12 @@
   /** Share for a paper's dots: a paper swiped right, or saved to your Personal library by a swipe. */
   function shareLead(card) {
     var w = card.swipeOf;
-    if (!w || !(swipedRight[swipeKey(w.x)] || card.classList.contains('is-copied'))) return null;
+    if (!w || !(!w.ctx.saveBySwipe || swipedRight[swipeKey(w.x)] || card.classList.contains('is-copied'))) return null;
     return shareButton(card, w.x, w.ctx);
   }
   function swipeTools(card, x, ctx) {
     swipedRight[swipeKey(x)] = true;
+    placeCorner(card);   // (an open paper just closed by the swipe: its tools back from the title's side, behind the dots)
     if (!card.querySelector(':scope > .pcard-dots')) { toggleShareButton(card, x, ctx); return; }
     if (card.classList.contains('tools-open')) { closeCornerTools(); return; }
     var line = card.querySelector('.pcard-copied .copied-share');

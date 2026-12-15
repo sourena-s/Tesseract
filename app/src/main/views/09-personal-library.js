@@ -321,6 +321,14 @@
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
     // (papers are added from the three-stripe menu: Add papers)
     var el = h('section.view.view-folders', top.node, kwRow.node, labelsBox, fold.node, body);
+    var remark = picksFirst(body, function () {
+      var p = {};
+      path.forEach(function (k) {
+        if (k.indexOf('c:') === 0) conceptWords(k.slice(2)).forEach(function (w) { p[U.fold(w)] = 1; });
+        else if (!/^[ja]:/.test(k)) p[k.replace(/^\u0001/, '')] = 1;
+      });
+      return p;
+    });
     // held papers are chosen to be deleted together (not dragged onto a label); leaving, papers swiped left are removed
     var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed) };
     // a note being written: the chips fold away (for now; the setting stays)

@@ -150,7 +150,23 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const b = await page.$('#web-banner'); if (b) { await page.click('#web-banner .web-banner-close'); await page.waitForTimeout(200); }
     ok(await fieldSize(page) === '15px', name + ': text fields as before');
     ok(await sheetPadding(page) === 14, name + ': sheets as before');
-    if (name === 'computer') ok(await page.evaluate(() => document.body.classList.contains('is-wide')), 'computer: the wide layout');
+    if (name === 'computer') {
+      ok(await page.evaluate(() => document.body.classList.contains('is-wide')), 'computer: the wide layout');
+      // two columns, each with the four tabs under it: the Personal library left, the Public library right at first
+      const cols = () => page.evaluate(() => ({ left: (document.querySelector('#views .view.is-pinned') || {}).className || '',
+        right: [...document.querySelectorAll('#views .view:not(.is-hidden):not(.is-pinned)')].map((v) => v.className).join('|'),
+        lb: [...document.querySelectorAll('.tabbar-left .tab')].filter((t) => t.offsetWidth).length, rb: [...document.querySelectorAll('.tabbar:not(.tabbar-left) .tab')].filter((t) => t.offsetWidth).length,
+        lon: (document.querySelector('.tabbar-left .tab.is-on') || {}).dataset, ron: (document.querySelector('.tabbar:not(.tabbar-left) .tab.is-on') || {}).dataset }));
+      let c = await cols();
+      ok(/view-folders/.test(c.left) && /view-feed/.test(c.right) && c.lb === 4 && c.rb === 4, 'computer: Personal library left, Public library right, four tabs under each: ' + JSON.stringify(c));
+      await page.click('.tabbar:not(.tabbar-left) .tab[data-root=library]'); await page.waitForTimeout(400);
+      c = await cols();
+      ok(/view-folders/.test(c.left) && /view-library/.test(c.right) && c.ron.root === 'library' && c.lon.root === 'folders', 'computer: a tab on the right: there, the left as it was');
+      await page.click('.tabbar-left .tab[data-root=library]'); await page.waitForTimeout(400);
+      c = await cols();
+      ok(/view-library/.test(c.left) && /view-folders/.test(c.right) && c.lon.root === 'library' && c.ron.root === 'folders', 'computer: the tab the other column shows: the two swap');
+      ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), 'computer: nothing wider than the screen');
+    }
     ok(!errors.length, name + ': no errors: ' + errors.join(' | '));
     await ctx.close();
   }
