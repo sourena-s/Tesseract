@@ -50,11 +50,11 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   // the pen to edit: always on the paper, not only while choosing
   ok(await card('Owl sight').locator(':scope > .pcard-dots').isVisible(), 'the dots (pen, PDF, link) are always on the paper');
   await swipe('Owl sight', 160);
-  ok(!(await page.$('.sheet')) && await card('Owl sight').locator('.pcard-tags .pcard-share-chip').isVisible(), 'swiped right: a Share chip with the keywords (no box yet)');
-  const chipH = await card('Owl sight').locator('.pcard-share-chip').evaluate((c) => [c.offsetHeight, c.parentNode.querySelector('.ltag') ? c.parentNode.querySelector('.ltag').offsetHeight : 18]);
-  ok(chipH[0] === chipH[1], 'the size of a keyword chip (' + chipH + ')');
+  ok(!(await page.$('.sheet')) && await card('Owl sight').locator('.pcard-toolwin .tool-share').isVisible() && await card('Owl sight').locator('.pcard-toolwin .pcard-edit').isVisible(),
+    'swiped right: the three dots open by themselves, with Share (no box yet)');
+  ok(await card('Owl sight').evaluate((c) => c.querySelector('.tool-share').getBoundingClientRect().right <= c.querySelector('.pcard-toolwin .pcard-acts').getBoundingClientRect().left + 1), 'Share at the left of the tools');
   await page.mouse.click(5, 300); await wait(300);
-  ok(await card('Owl sight').locator('.pcard-share-chip').count() === 0, 'a touch anywhere else: the chip goes');
+  ok(await card('Owl sight').locator('.pcard-share-chip').count() === 0 && !(await card('Owl sight').evaluate((c) => c.classList.contains('tools-open'))), 'a touch anywhere else: the window folds, Share goes');
   await swipe('Owl sight', 160);
   await card('Owl sight').locator('.pcard-share-chip').click(); await wait(400);
   ok(await page.$('.sheet .pcard-panel') && await card('Owl sight').locator('.pcard-panel').count() === 0, 'Share tapped: the share box opens (no panel on the paper)');
@@ -138,8 +138,8 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   ok(mine && mine.priority >= 1, 'Public library, swiped right: saved, with stars by how far it went');
   ok(await card('Microglia drive', fv).evaluate((c) => c.classList.contains('is-copied')) && await card('Microglia drive', fv).locator('.pcard-panel').count() === 0, 'green, no panel yet');
   ok(/Copied to your Personal library/.test(await card('Microglia drive', fv).textContent()) && !/Swipe right again/.test(await card('Microglia drive', fv).textContent()), 'the green line, without the swipe hint');
-  const shareBtn = card('Microglia drive', fv).locator('.copied-share');
-  ok(await shareBtn.isVisible() && /255, 214, 10/.test(await shareBtn.evaluate((b) => getComputedStyle(b).borderTopColor)), 'a Share button with a bright yellow border');
+  const shareBtn = card('Microglia drive', fv).locator('.pcard-toolwin .tool-share');
+  ok(await shareBtn.isVisible() && /255, 214, 10/.test(await shareBtn.evaluate((b) => getComputedStyle(b).borderTopColor)), 'its three dots open by themselves, with a Share button (bright yellow border) at their left');
   await shareBtn.click(); await wait(400);
   ok(await page.$('.sheet .pcard-panel .panel-send') && await page.$('.sheet .pcard-panel .panel-share') && await page.$('.sheet .pcard-panel .panel-note'), 'tapped: the share panel (note, Send privately, Share publicly) in a box of its own');
   ok(await card('Microglia drive', fv).locator('.pcard-panel').count() === 0 && !(await card('Microglia drive', fv).evaluate((c) => c.classList.contains('is-open'))), 'the paper itself does not open');

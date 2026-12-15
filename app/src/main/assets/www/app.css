@@ -2936,3 +2936,8 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 /* Suggestions: rows that only say something (nothing to tap), and the notes above each group */
 .tool.is-plain { cursor: default; }
 .suggestions .sug-lead, .suggestions .sug-wait { padding-top: 8px; }
+
+/* a paper swiped right: Share at the left of its open three-dot window */
+.pcard-toolwin { align-items: center; }
+.pcard-toolwin > .tool-share { height: 30px; margin: 0 4px 0 2px; padding: 0 10px; font-size: var(--fs-s); position: relative; }
+.pcard-toolwin > .tool-share .icon { width: 13px; height: 13px; }

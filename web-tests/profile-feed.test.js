@@ -247,7 +247,7 @@ function oa(id, title, date, extra) {
   await page.click('.view-feed .pcard'); await wait(300);
   { const b = await page.locator('.view-feed .pcard').first().locator('.pcard-head').boundingBox();
     await page.mouse.move(b.x + 20, b.y + 20); await page.mouse.down(); for (let i = 1; i <= 10; i++) await page.mouse.move(b.x + 20 + 16 * i, b.y + 20); await page.mouse.up(); await wait(500); }
-  await page.click('.view-feed .pcard .copied-share'); await wait(400);
+  await page.click('.view-feed .pcard .tool-share'); await wait(400);
   await page.click('.sheet .panel-other'); await wait(300);
   await page.click('.sheet .panel-done'); await wait(300);
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
