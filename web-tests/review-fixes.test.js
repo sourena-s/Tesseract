@@ -313,7 +313,12 @@ async function conceptChanges() {
   ok(await page.$eval('.view-library .org-concept-drop', (d) => d.parentNode.classList.contains('concept-cloud') && d.previousElementSibling.textContent.indexOf('Tumour') >= 0), 'a Concept tapped: its list right under its chip');
   ok(await page.evaluate(() => { const d = document.querySelector('.org-concept-drop'), r = [...document.querySelectorAll('.concept-chip')].find((c) => /Rest/.test(c.textContent)); return r.getBoundingClientRect().top >= d.getBoundingClientRect().bottom - 1; }), 'the chips after it move below the list');
   await page.locator('.org-concept-drop .btn-quiet', { hasText: 'Cancel' }).click(); await page.waitForTimeout(150);
-  async function nameIt(v) { await page.fill('.overlay-dialog input', v); await page.click('.overlay-dialog .btn-primary'); await page.waitForTimeout(250); }
+  // the name typed in place, in the tools' bar (no dialog)
+  async function nameIt(v) {
+    ok(await page.isVisible('.org-name-row input') && !(await page.$('.overlay-dialog')), 'the name typed in place, not in a dialog');
+    await page.fill('.org-name-row input', v); await page.click('.org-name-row .org-kw-ok'); await page.waitForTimeout(250);
+    ok(!(await page.$('.org-name-row')), 'and the box goes when it is done');
+  }
   // rename Tumour to Growth (held to choose it, then Rename beside the search box)
   await chip('Tumour').dispatchEvent('contextmenu'); await page.waitForTimeout(150);
   await page.click('.org-sel-tool.is-rename'); await nameIt('Growth');

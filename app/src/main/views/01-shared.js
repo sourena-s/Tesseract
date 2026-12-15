@@ -1112,6 +1112,61 @@
     ['wheel', 'touchmove'].forEach(function (ev) { sc.addEventListener(ev, letGo, { passive: true }); hold.offs.push(function () { sc.removeEventListener(ev, letGo); }); });
     root.setTimeout(function () { if (sc.tessHold === hold) endHold(sc); }, 2400);
   }
+  /**
+   * Every text box: kept in sight above the keyboard while it is typed in, and when the keyboard goes (no text box has
+   * the focus any more) the screen goes back to where it was before the typing began, unless the person scrolled
+   * meanwhile (then it stays where they left it) or the box was in a window that has closed.
+   */
+  var editAt = null;   // { sc, top, moved }
+  /** A text box hidden by the keyboard (or under the edge of its scrolling box): brought into sight; one in sight stays put. */
+  function keepInSight(el) {
+    function show() {
+      if (!inPage(el) || doc.activeElement !== el) return;
+      var sc = scrollerOf(el), b = el.getBoundingClientRect(), vh = root.visualViewport ? root.visualViewport.height : root.innerHeight;
+      var top = sc === doc.scrollingElement ? 0 : Math.max(0, sc.getBoundingClientRect().top), bottom = Math.min(vh, sc === doc.scrollingElement ? vh : sc.getBoundingClientRect().bottom);
+      if (b.top >= top + 6 && b.bottom <= bottom - 6) return;
+      try { el.scrollIntoView({ block: b.height > (bottom - top) * 0.7 ? 'start' : 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+    }
+    root.setTimeout(show, 60);
+    root.setTimeout(show, 380);   // after the keyboard has come up
+    if (root.visualViewport) {
+      var once = function () { root.visualViewport.removeEventListener('resize', once); root.setTimeout(show, 60); };
+      root.visualViewport.addEventListener('resize', once);
+      root.setTimeout(function () { root.visualViewport.removeEventListener('resize', once); }, 1500);
+    }
+  }
+  function isTextBox(a) { return !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|file|color|hidden)$/.test(a.type))); }
+  doc.addEventListener('focusin', function (e) {
+    var el = e.target;
+    if (!isTextBox(el)) return;
+    var sc = scrollerOf(el);
+    if (!editAt || editAt.sc !== sc) editAt = { sc: sc, top: sc.scrollTop, moved: false };
+    editAt.since = Date.now();
+    editAt.el = el;
+    // (the screen being held in place just now, a list opening with its box, say: the hold keeps it)
+    if (!sc.tessHold) keepInSight(el);
+  }, true);
+  // the screen moved by the person (or by the page, once the keyboard has settled): it stays where it is then
+  ['touchmove', 'wheel'].forEach(function (ev) { doc.addEventListener(ev, function () { if (editAt) editAt.moved = true; }, { passive: true, capture: true }); });
+  doc.addEventListener('scroll', function (e) {
+    if (!editAt || Date.now() - editAt.since < 1200) return;
+    var t = e.target === doc ? doc.scrollingElement : e.target;
+    if (t === editAt.sc) editAt.moved = true;
+  }, true);
+  if (root.visualViewport) root.visualViewport.addEventListener('resize', function () { if (editAt && !editAt.moved) editAt.since = Date.now(); });
+  doc.addEventListener('focusout', function () {
+    root.setTimeout(function () {
+      if (typingIn()) return;
+      var s = editAt;
+      editAt = null;
+      // (a box put away with its list or window: the code that closed it keeps the screen's place)
+      if (!s || s.moved || !inPage(s.sc) || !inPage(s.el) || s.sc.tessHold) return;
+      if (Math.abs(s.sc.scrollTop - s.top) < 4) return;
+      var inside = s.sc.firstElementChild;
+      if (inside) holdPlace(inside, function () {}, { want: s.top });
+    }, 140);
+  }, true);
+
   function endHold(sc) {
     var hold = sc && sc.tessHold;
     if (!hold) return;

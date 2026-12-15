@@ -363,7 +363,7 @@
       // under its Concept)
       var inConcept = {};
       conceptList.forEach(function (c) { c.words.forEach(function (w) { inConcept[U.fold(w)] = 1; }); });
-      var rest = all.filter(function (t) { return !first(t) && (!inConcept[U.fold(t)] || hasTag(t) || aiPicked[U.fold(t)]); });
+      var rest = all.filter(function (t) { return !first(t) && !inConcept[U.fold(t)]; });
       function chip(t) {
         var on = hasTag(t);
         return noFocus(h('button.label-chip', { type: 'button', 'class': (on ? 'is-on' : '') + (aiPicked[U.fold(t)] ? ' is-ai' : ''), 'aria-pressed': on ? 'true' : 'false', style: '--c:' + labelColour(t),

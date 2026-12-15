@@ -2950,3 +2950,10 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .ai-offer-meta { margin-top: 4px; font-size: var(--fs-s); line-height: 1.4; color: var(--text-3); }
 .ai-offer .field { margin-top: 16px; }
 .edit-paper-field[hidden] { display: none; }
+
+/* Keywords tools: a name typed in place, in the tools' bar */
+.org-bar-tools.is-naming > :not(.org-name-row) { display: none; }
+.org-name-row { flex: 1 1 100%; min-width: 0; }
+.org-name-row .org-dialog-lead { margin: 0 0 8px; font-size: var(--fs-s); line-height: 1.4; color: var(--text-2); }
+.org-name-box { display: flex; align-items: center; gap: 6px; width: 100%; }
+.org-name-box input { flex: 1 1 auto; min-width: 0; font-size: var(--fs-input); }
