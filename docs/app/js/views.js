@@ -3394,6 +3394,78 @@
   var CONTAINER_LABEL = { article: 'Journal', preprint: 'Preprint server or journal', chapter: 'Book title', conference: 'Conference or proceedings', web: 'Website', misc: 'Published in' };
   var PUBLISHER_LABEL = { thesis: 'University', report: 'Institution' };
 
+  /**
+   * The AI's keywords for a paper whose form was left before they came: a box with the paper (title, authors, journal,
+   * year) and the Concepts and keywords the AI chose, all on and marked; Save gives the ticked ones to the paper. Only
+   * what the paper has not yet is offered; nothing new: no box.
+   */
+  function offerAiKeywords(id, got) {
+    var r = S.get(id);
+    if (!r || demo || simple()) return;
+    function same(a, b) { return U.fold(a) === U.fold(b); }
+    function has(t) { return (r.tags || []).some(function (x) { return same(x, t); }); }
+    var items = [];   // { word, concept (name, if it came as a Concept), join (the Concept's name joins it), on }
+    (got.keywords || []).forEach(function (k) { if (!has(k) && !items.some(function (it) { return same(it.word, k); })) items.push({ word: k, on: true }); });
+    var cs = S.concepts();
+    (got.concepts || []).forEach(function (name) {
+      var c = cs.filter(function (x) { return x && same(x.name, name); })[0];
+      if (!c || (c.words || []).some(has)) return;   // the paper is in it already
+      if (items.some(function (it) { return (c.words || []).some(function (w) { return same(w, it.word); }); })) return;
+      var own = (c.words || []).filter(function (w) { return same(w, c.name); })[0];
+      items.push({ word: own || c.name, concept: c.name, join: !own, on: true });
+    });
+    if (!items.length) return;
+    function open() {
+      r = S.get(id);
+      if (!r) return;
+      var entry = null;
+      var concepts = h('div.label-cloud.concept-cloud'), words = h('div.label-cloud.org-cloud');
+      function draw() {
+        D.clear(concepts); D.clear(words);
+        items.forEach(function (it) {
+          var tap = function () { it.on = !it.on; draw(); };
+          if (it.concept) concepts.appendChild(h('button.label-chip.concept-chip.is-ai', { type: 'button', 'class': it.on ? 'is-on' : '', 'aria-pressed': it.on ? 'true' : 'false', style: '--c:' + labelColour(it.concept), onclick: tap },
+            h('span.concept-name', it.concept)));
+          else words.appendChild(h('button.label-chip.is-ai', { type: 'button', 'class': it.on ? 'is-on' : '', 'aria-pressed': it.on ? 'true' : 'false', style: '--c:' + labelColour(it.word), onclick: tap }, it.word));
+        });
+      }
+      draw();
+      function done(save) {
+        var chosen = save ? items.filter(function (it) { return it.on; }) : [];
+        entry.close();
+        // every keyword offered is noted with the paper, with which were added and which turned down
+        track('keywords', r, { via: { o: items.map(function (it) { return it.word; }), a: chosen.map(function (it) { return it.word; }),
+          x: items.filter(function (it) { return chosen.indexOf(it) < 0; }).map(function (it) { return it.word; }) } });
+        if (!chosen.length) return;
+        patchRef(id, function (fresh) { fresh.tags = (fresh.tags || []).concat(chosen.map(function (it) { return it.word; }).filter(function (w) { return !(fresh.tags || []).some(function (x) { return same(x, w); }); })); });
+        // a Concept chosen by name, with no keyword of its name: the name joins its keywords
+        var joins = chosen.filter(function (it) { return it.join; });
+        if (joins.length) S.setConcepts(S.concepts().map(function (c) {
+          var it = joins.filter(function (j) { return same(j.concept, c.name); })[0];
+          return it && !(c.words || []).some(function (w) { return same(w, it.word); }) ? { name: c.name, words: (c.words || []).concat([it.word]) } : c;
+        }));
+        refreshLibrary(false);
+        if (roots.folders && roots.folders.render) roots.folders.render();
+        D.toast(chosen.length === 1 ? '1 keyword saved' : chosen.length + ' keywords saved');
+      }
+      var by = (r.authors || []).slice(0, 3).join('; ') + ((r.authors || []).length > 3 ? ' et al.' : '');
+      var where = [r.journal, r.year].filter(Boolean).join(', ');
+      var hasC = items.some(function (it) { return it.concept; }), hasK = items.some(function (it) { return !it.concept; });
+      entry = D.sheet({ title: 'AI keywords' }, h('div.sheet-pad.ai-offer',
+        h('p.ai-offer-title', r.title || ''),
+        by ? h('p.ai-offer-meta', by) : null,
+        where ? h('p.ai-offer-meta', where) : null,
+        hasC ? h('div.field', h('span.field-label', 'Concepts'), concepts) : null,
+        hasK ? h('div.field', h('span.field-label', 'Keywords'), words) : null,
+        h('div.sheet-buttons',
+          h('button.btn.btn-quiet', { type: 'button', onclick: guard(function () { done(false); }) }, 'Not now'),
+          h('button.btn.btn-primary', { type: 'button', onclick: guard(function () { done(true); }) }, 'Save'))));
+    }
+    // something else open just now (a box, a dialog): it waits, with a word that it is ready
+    if (D.hasOverlay()) D.toast('AI keywords are ready', 'Review', guard(open));
+    else open();
+  }
+
   function openEdit(id, preset, after) {
     var existing = id !== null ? S.get(id) : null;
     if (id !== null && !existing) { D.toast('That reference no longer exists.'); return; }
@@ -3420,6 +3492,7 @@
     // and the ones the AI chose, are there too) and New keyword at the end. The ones the paper has come first (in the order of when the
     // form opened, so a chip tapped stays where it is). The paper gets only keywords: a Concept is for finding.
     var tagCloud = h('div.label-cloud.org-cloud.edit-tag-cloud');
+    var paperCloud = h('div.label-cloud.org-cloud.edit-paper-tags');   // the paper's own keywords, first
     var aiBox = h('div.edit-ai', { hidden: true, 'aria-live': 'polite' });
     var aiPicked = {};          // folded names the AI chose: their chips are marked
     var aiConceptWords = {};    // a Concept the AI chose, with no keyword of its name: its name as a keyword (joins it on save)
@@ -3429,6 +3502,7 @@
     function same(a, b) { return U.fold(a) === U.fold(b); }
     function hasTag(t) { return tagList.some(function (x) { return same(x, t); }); }
     var tagList = (r.tags || []).slice();
+    var paperField = h('div.field.edit-paper-field', h('span.field-label', 'This paper\u2019s keywords'), paperCloud);
     var firstTags = tagList.slice();   // the paper's keywords when the form opened: first in the chips
     inputs.tags = { value: tagList.join('\n') };   // read by collect()
     function setTags(list) { tagList = list; inputs.tags.value = list.join('\n'); touch(); drawTagCloud(); }
@@ -3491,28 +3565,34 @@
     }
     function drawTagCloud() {
       drawConcepts();
-      D.clear(tagCloud);
+      D.clear(tagCloud); D.clear(paperCloud);
       var all = S.tagCounts().map(function (t) { return t.tag; });
       tagList.forEach(function (t) { if (!all.some(function (x) { return same(x, t); })) all.push(t); });
-      // a keyword in a Concept is found under its Concept: here only those in none, the paper's own and the AI's picks
+      function first(t) { return firstTags.some(function (x) { return same(x, t); }); }
+      // the paper's keywords (when the form opened, and any given to it here by typing or by the AI): first, in their
+      // own row; a chip tapped off stays in its place
+      var mine = [];
+      firstTags.forEach(function (t) { if (!mine.some(function (x) { return same(x, t); })) mine.push(t); });
+      // then, after the Concepts, the keywords in no Concept that the paper has not (a keyword in a Concept is found
+      // under its Concept)
       var inConcept = {};
       conceptList.forEach(function (c) { c.words.forEach(function (w) { inConcept[U.fold(w)] = 1; }); });
-      all = all.filter(function (t) { return !inConcept[U.fold(t)] || hasTag(t) || firstTags.some(function (x) { return same(x, t); }) || aiPicked[U.fold(t)]; });
-      // the paper's keywords (when the form opened) first, then the others as before
-      function first(t) { return firstTags.some(function (x) { return same(x, t); }); }
-      all = all.filter(first).concat(all.filter(function (t) { return !first(t); }));
-      all.forEach(function (t) {
+      var rest = all.filter(function (t) { return !first(t) && (!inConcept[U.fold(t)] || hasTag(t) || aiPicked[U.fold(t)]); });
+      function chip(t) {
         var on = hasTag(t);
-        tagCloud.appendChild(noFocus(h('button.label-chip', { type: 'button', 'class': (on ? 'is-on' : '') + (aiPicked[U.fold(t)] ? ' is-ai' : ''), 'aria-pressed': on ? 'true' : 'false', style: '--c:' + labelColour(t),
-          onclick: function () { stayPut(function () { toggleTag(t); }); } }, t)));
-      });
-      // a new keyword: typed in place, at the end of the keywords (the tick or Enter gives it to the paper)
-      tagCloud.appendChild(inlineAdd('New keyword', 'New keyword', function (v) {
-        var twin = all.filter(function (x) { return same(x, v); })[0];
-        if (twin) { if (!hasTag(twin)) setTags(tagList.concat([twin])); return; }
-        firstTags.push(v);
-        setTags(tagList.concat([v]));
-      }, 'org-new-kw'));
+        return noFocus(h('button.label-chip', { type: 'button', 'class': (on ? 'is-on' : '') + (aiPicked[U.fold(t)] ? ' is-ai' : ''), 'aria-pressed': on ? 'true' : 'false', style: '--c:' + labelColour(t),
+          onclick: function () { stayPut(function () { toggleTag(t); }); } }, t));
+      }
+      // a new keyword: typed in place, as the first chip (the tick or Enter gives it to the paper, in its own row)
+      var add = inlineAdd('New keyword', 'New keyword', function (v) {
+        var twin = all.filter(function (x) { return same(x, v); })[0] || v;
+        if (!first(twin)) firstTags.push(twin);
+        if (!hasTag(twin)) setTags(tagList.concat([twin])); else drawTagCloud();
+      }, 'org-new-kw');
+      paperField.hidden = !mine.length;
+      if (mine.length) { paperCloud.appendChild(add); mine.forEach(function (t) { paperCloud.appendChild(chip(t)); }); }
+      else tagCloud.appendChild(add);
+      rest.forEach(function (t) { tagCloud.appendChild(chip(t)); });
       // the paper's own keywords (from where it came from) are not shown as such: they are offered as tags to add
       var offer = U.uniq((r.keywords || []).map(function (k) { return String(k).replace(/\s+/g, ' ').trim(); }).filter(function (k) {
         return k.length > 1 && k.length <= 40 && !all.some(function (x) { return same(x, k); });
@@ -3551,8 +3631,9 @@
       titleField,
       // (the Simple version: no AI, Concepts or keywords here; the paper keeps the keywords it has)
       simple() ? null : aiBox,
+      simple() ? null : paperField,
       conceptList.length && !simple() ? h('div.field', h('span.field-label', 'Concepts'), conceptCloud) : null,
-      simple() ? null : h('div.field', h('span.field-label', conceptList.length ? 'Keywords in no Concept' : 'Keywords'), tagCloud),
+      simple() ? null : h('div.field', h('span.field-label', conceptList.length ? 'Keywords in no Concept' : 'Other keywords'), tagCloud),
       h('label.field', h('span.field-label', 'Kind'), typeSelect),
       text('authors', 'Authors', { rows: 3, caps: 'words', hint: 'One per line, family name first: Curie, Marie' }),
       h('div.field-row', text('year', 'Year', { mode: 'numeric' }), text('volume', 'Volume'), text('issue', 'Issue')),
@@ -3661,7 +3742,8 @@
       }
       show();
       T.matchLabels(r, kw, cn, guard(function (ev) { state[ev.id] = ev.combining && ev.state === 'failed' ? 'answered' : ev.state; if (form.isConnected) show(); }), guard(function (err, got) {
-        if (!form.isConnected) return;
+        // the form left (saved or not) before the answer came: the answer is offered in a box of its own
+        if (!form.isConnected) { if (!err) offerAiKeywords(id, got); return; }
         if (err) { line.textContent = 'No AI answer: ' + err.message; bar.style.width = '0'; aiBox.classList.add('is-failed'); return; }
         var add = [];
         got.keywords.forEach(function (k) { aiPicked[U.fold(k)] = true; if (!hasTag(k)) add.push(k); });
@@ -3676,7 +3758,7 @@
           aiConceptWords[U.fold(c.name)] = c.name;
           add.push(c.name);
         });
-        add.forEach(function (k) { aiPicked[U.fold(k)] = true; });
+        add.forEach(function (k) { aiPicked[U.fold(k)] = true; if (!firstTags.some(function (x) { return same(x, k); })) firstTags.push(k); });
         bar.style.width = '100%';
         var n = got.keywords.length + got.concepts.length;
         line.textContent = n ? 'AI chose ' + n + ' (marked)' : 'AI found nothing more to add';
