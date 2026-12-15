@@ -274,7 +274,7 @@ New with the Tesseract version (8 December 2026):
       version the server names, so every member is then asked once. An older app cannot accept a newer version and is
       told to update. Not legal advice: have a lawyer check them.
 - [ ] **Developer invites**: the developer (server setting `DEVELOPERS`, comma-separated; by default
-      `sourena.soheili@gmail.com`) sends invites to any address, without a limit, from My network's menu, *Send invites
+      `sourena.soheili@gmail.com` and `sourena.soheilinezhad@radboudumc.nl`) sends invites to any address, without a limit, from My network's menu, *Send invites
       (developer)*. Every invite email now carries an activation link (`/app/#invite=address`) that opens Tesseract at
       the code step with the address filled in. Needs the functions deployed again.
 - [ ] **Database**: `20261208120000_backup_often.sql` (`save_backup` takes a copy every 5 seconds instead of once a

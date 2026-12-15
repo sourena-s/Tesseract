@@ -3388,7 +3388,7 @@
   function openAccount() { if (ui.openMenu) ui.openMenu(); }
 
   // the developers (the server decides; this only shows the way in): as the server's DEVELOPERS setting by default
-  var DEVELOPERS = ['sourena.soheili@gmail.com'];
+  var DEVELOPERS = ['sourena.soheili@gmail.com', 'sourena.soheilinezhad@radboudumc.nl'];
   function isDeveloper(email) { return DEVELOPERS.indexOf(String(email || '').toLowerCase()) >= 0; }
 
   /** Addresses as typed or pasted: one per line or separated by commas, each "address" or "Name <address>". */

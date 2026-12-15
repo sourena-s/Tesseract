@@ -235,7 +235,7 @@ async function status(rest, user, deps) {
  * The developers: they invite anyone, at any address, as many as they like (the DEVELOPERS setting, comma-separated;
  * by default the app's developer).
  */
-const DEVELOPERS = 'sourena.soheili@gmail.com';
+const DEVELOPERS = 'sourena.soheili@gmail.com,sourena.soheilinezhad@radboudumc.nl';
 export function developer(env, email) {
   return String((env && env.DEVELOPERS) || DEVELOPERS).split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
     .includes(String(email || '').toLowerCase());
