@@ -5696,16 +5696,27 @@
    * A paper swiped right: its three-dot window opens by itself, with Share at its left (the second swipe in the
    * Personal library folds it again). A paper without the dots (a feed's paper): the Share chip with its keywords.
    */
+  var swipedRight = {};   // papers swiped right (this session): their dots keep Share
+  function swipeKey(x) { var r = x && (x.ref || x); return x ? String(x.id != null ? 'id' + x.id : (r.doi || r.title || '')).toLowerCase() : ''; }
+  function shareButton(card, x, ctx) {
+    return h('button.pcard-share-chip.tool-share', { type: 'button', 'aria-label': 'Share this paper', onclick: guard(function (e) {
+      if (e) e.stopPropagation();   // the paper itself does not open
+      shareBox(card, x, ctx);
+    }) }, icon('share', 13), 'Share');
+  }
+  /** Share for a paper's dots: a paper swiped right, or saved to your Personal library by a swipe. */
+  function shareLead(card) {
+    var w = card.swipeOf;
+    if (!w || !(swipedRight[swipeKey(w.x)] || card.classList.contains('is-copied'))) return null;
+    return shareButton(card, w.x, w.ctx);
+  }
   function swipeTools(card, x, ctx) {
+    swipedRight[swipeKey(x)] = true;
     if (!card.querySelector(':scope > .pcard-dots')) { toggleShareButton(card, x, ctx); return; }
     if (card.classList.contains('tools-open')) { closeCornerTools(); return; }
     var line = card.querySelector('.pcard-copied .copied-share');
     if (line) line.parentNode.removeChild(line);   // Share is in the window now
-    var btn = h('button.pcard-share-chip.tool-share', { type: 'button', 'aria-label': 'Share this paper', onclick: guard(function (e) {
-      if (e) e.stopPropagation();   // the paper itself does not open
-      shareBox(card, x, ctx);
-    }) }, icon('share', 13), 'Share');
-    if (!openCornerTools(card, btn)) toggleShareButton(card, x, ctx);
+    if (!openCornerTools(card, shareButton(card, x, ctx), true)) toggleShareButton(card, x, ctx);
   }
 
   function toggleShareButton(card, x, ctx) {
@@ -7587,7 +7598,8 @@
     if (acts) card.classList.toggle('dots-on-cite', !Array.prototype.some.call(tags.children, function (n) { return n !== acts && n.offsetWidth > 0; }));
     // closed: the tools are in the dots' window; open: in the keywords' row (the Public library: on the citation's last
     // line when they fit)
-    if (!acts || !card.classList.contains('is-open') || !acts.classList.contains('is-public')) return;
+    // open or closed, the tools are in the dots' window (no row of them in the paper)
+    return;
     var lines = cite.getClientRects(), w = acts.getBoundingClientRect().width;
     if (!lines.length || !w) return;
     var room = meta.getBoundingClientRect().right - lines[lines.length - 1].right;
@@ -7601,7 +7613,7 @@
     if (card.querySelector(':scope > .pcard-dots')) return;
     var dots = h('button.pcard-dots', { type: 'button', 'aria-label': 'PDF, edit and link', 'aria-expanded': 'false' }, icon('more', 18));
     dots.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-    dots.addEventListener('click', guard(function (e) { e.stopPropagation(); e.preventDefault(); openCornerTools(card); }));
+    dots.addEventListener('click', guard(function (e) { e.stopPropagation(); e.preventDefault(); openCornerTools(card, shareLead(card)); }));
     var win = h('div.pcard-toolwin', { role: 'group', 'aria-label': 'Paper tools' });
     // a tool used: its window folds away (after the tool has heard the tap)
     win.addEventListener('click', function () { root.setTimeout(closeCornerTools, 0); }, true);   // (the tools stop the tap's way up)
@@ -7611,11 +7623,11 @@
     card.classList.add('has-dots');
   }
   /** lead: a button shown at the window's left while it is open (the Share of a paper swiped right) */
-  function openCornerTools(card, lead) {
+  function openCornerTools(card, lead, auto) {
     closeCornerTools();
     var acts = card.querySelector('.pcard-acts'), win = card.querySelector(':scope > .pcard-toolwin');
     if (!acts || !win) return false;
-    toolsOpen = { card: card, acts: acts, parent: acts.parentNode, next: acts.nextSibling, lead: lead || null };
+    toolsOpen = { card: card, acts: acts, parent: acts.parentNode, next: acts.nextSibling, lead: lead || null, auto: !!auto };
     if (lead) win.appendChild(lead);
     win.appendChild(acts);
     card.classList.add('tools-open');
@@ -7635,7 +7647,7 @@
   root.document.addEventListener('pointerdown', function (e) {
     swallowUntil = null;
     if (!toolsOpen || (e.target.closest && e.target.closest('.pcard-toolwin'))) return;
-    var auto = !!toolsOpen.lead;   // opened by a swipe, not asked for: the tap that folds it also does what it would
+    var auto = toolsOpen.auto;   // opened by a swipe, not asked for: the tap that folds it also does what it would
     closeCornerTools();
     if (auto) return;
     swallowUntil = { t: Date.now() + 700, x: e.clientX, y: e.clientY };   // that tap only folds the window

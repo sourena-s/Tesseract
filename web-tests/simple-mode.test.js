@@ -75,7 +75,10 @@ async function firstStart() {
   ok(await first.locator('.pcard-toolwin .pcard-link').isVisible() && await first.locator('.pcard-toolwin .pcard-edit').isVisible(), 'tapped: its link and its pen');
   await page.mouse.click(200, 40); await wait(200);
   await first.click(); await wait(700);
-  ok(/Owls see well/.test(await first.textContent()) && await first.locator('.pcard-pdf').isVisible(), 'tapped: its abstract, and Find PDF');
+  ok(/Owls see well/.test(await first.textContent()) && await first.locator(':scope > .pcard-dots').isVisible(), 'tapped: its abstract, and its dots');
+  await first.locator(':scope > .pcard-dots').click(); await wait(150);
+  ok(await first.locator('.pcard-toolwin .pcard-pdf').isVisible(), 'which have Find PDF');
+  await page.mouse.click(200, 40); await wait(200);
   await first.locator('.pcard-title').click(); await wait(500);
   // the pen: the record, without AI, Concepts or keywords; what the paper has is kept
   await page.evaluate(() => { window.__asked = []; window.Android.__ai = (u, b) => { window.__asked.push(b); return { status: 200, body: '{}' }; }; window.Android.secretSet('gemini_key', 'K'); });

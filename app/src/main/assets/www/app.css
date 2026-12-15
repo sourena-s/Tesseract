@@ -2900,15 +2900,15 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .pcard-dots { display: none; position: absolute; right: 2px; bottom: 2px; width: 28px; height: 28px; align-items: center; justify-content: center;
   padding: 0; border: 0; background: none; color: var(--text-3); cursor: pointer; z-index: 2; }
 .pcard-dots .icon { width: 18px; height: 18px; }
-.pcard.has-dots:not(.is-open) > .pcard-dots { display: flex; }
-.pcard.has-dots:not(.is-open) .pcard-tags { padding-right: 26px; }
+.pcard.has-dots > .pcard-dots { display: flex; }
+.pcard.has-dots .pcard-tags { padding-right: 26px; }
 .pcard.has-dots.dots-on-cite:not(.is-open) .pcard-cite::after { content: ''; display: inline-block; width: 24px; }
-.pcard.has-dots:not(.is-open) .pcard-head .pcard-acts { display: none !important; }
-.pcard.has-dots:not(.is-open) .pcard-tags.has-acts:empty { display: none; }
+.pcard.has-dots .pcard-head .pcard-acts { display: none !important; }
+.pcard.has-dots .pcard-tags.has-acts:empty { display: none; }
 .pcard.tools-open > .pcard-dots, .pcard.is-swiping > .pcard-dots { visibility: hidden; }
 .pcard-toolwin { display: none; position: absolute; right: 6px; bottom: 6px; z-index: 3; padding: 2px 4px; background: var(--raised);
   border: 1px solid var(--line); border-radius: 8px; cursor: default; }
-.pcard.tools-open:not(.is-open) > .pcard-toolwin { display: flex; }
+.pcard.tools-open > .pcard-toolwin { display: flex; }
 .pcard-toolwin > .pcard-acts { display: flex !important; position: static !important; align-items: center; gap: 2px; height: auto !important; margin: 0 !important; }
 .pcard-toolwin { padding: 3px; }
 .pcard-toolwin .pcard-acts, .pcard-toolwin .pick-tools, .pcard-toolwin .pcard-corner { gap: 3px !important; padding: 0 !important; margin: 0 !important; border: 0 !important; }
@@ -2941,3 +2941,6 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .pcard-toolwin { align-items: center; }
 .pcard-toolwin > .tool-share { height: 30px; margin: 0 4px 0 2px; padding: 0 10px; font-size: var(--fs-s); position: relative; }
 .pcard-toolwin > .tool-share .icon { width: 13px; height: 13px; }
+
+/* the three-dot window: every tool in it with the bright yellow border, as Share */
+.pcard-toolwin .pcard-edit, .pcard-toolwin .pcard-pdf, .pcard-toolwin .pcard-link { border: 1.5px solid #ffd60a !important; border-radius: 6px !important; box-sizing: border-box; }
