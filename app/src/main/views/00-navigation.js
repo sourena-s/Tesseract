@@ -32,6 +32,7 @@
   /** The top-level places. Only shown while no other screen is open. */
   function syncTabs() {
     if (!tabbar) return;
+    if (wide || chipsOf) placeChips();
     if (TESS.people && TESS.people.syncFound) TESS.people.syncFound();
     var show = stack.length === 1;
     doc.body.classList[show ? 'add' : 'remove']('has-tabs');
@@ -58,81 +59,86 @@
     }
   }
 
-  // ---- a wide desktop (a computer's browser, not a phone or tablet): two columns, each with the four tabs under it.
-  // The left column holds one tab (the Personal library at first); the right one the rest as on a phone (its tab and
-  // the screens opened from it). At first the right column shows the Public library, or what was on screen when the
-  // window became wide if that was neither library. A tab chosen in one column that the other shows: the two swap.
-  var wide = false, leftName = 'folders', leftBar = null;
+  // ---- a wide desktop (a computer's browser, not a phone or tablet): two columns. The left one holds the chips of
+  // the library shown on the right (its Concepts, keywords, journals and authors, the whole height: no split), or
+  // Search logic, or My network, with those three tabs under it. The right one holds the Personal or the Public
+  // library (their papers only) with those two tabs under it, and the screens opened over them.
+  var wide = false, leftName = 'chips', leftBar = null, chipCol = null, chipsOf = null;
+  var LEFT_TABS = { chips: 1, library: 1, network: 1 };
   function wideScreen() {
     if (!WEB || !root.matchMedia) return false;
     var nav = root.navigator || {};
     var tablet = nav.maxTouchPoints > 1 && /iPad|Macintosh|Android|Tablet|Mobile/i.test(nav.userAgent || '');
     return !tablet && root.matchMedia('(min-width: 1180px) and (hover: hover) and (pointer: fine)').matches;
   }
-  function pinned() { return wide ? roots[leftName] : null; }
+  function pinned() { return wide && roots[leftName] ? roots[leftName] : null; }
+  /** The chips of the library on the right go to the left column (and back home when the window narrows). */
+  function placeChips() {
+    var want = wide && !simpleMode ? stack[0] : null;
+    if (want && !want.chipParts) want = null;
+    if (chipsOf && chipsOf !== want) { chipsOf.chipParts.home(); chipsOf = null; }
+    if (want && chipsOf !== want) {
+      if (!chipCol) { chipCol = h('section.view.chipcol', { 'aria-label': 'Chips' }); }
+      if (!chipCol.parentNode) doc.getElementById('views').insertBefore(chipCol, doc.getElementById('views').firstChild);
+      D.clear(chipCol);
+      want.chipParts.away(chipCol);
+      chipsOf = want;
+    }
+    if (chipCol) {
+      var on = wide && leftName === 'chips' && !!chipsOf;
+      chipCol.classList.toggle('is-pinned', on);
+      chipCol.classList.toggle('is-hidden', !on);
+    }
+  }
   function pinLeft(name) {
     var old = pinned();
     leftName = name;
-    var v = roots[name];
+    var v = roots[name] || null;
     if (old && old !== v) { old.el.classList.remove('is-pinned'); if (old !== stack[0]) { old.el.classList.add('is-hidden'); if (old.onHide) old.onHide(); } }
-    if (!v.el.parentNode) doc.getElementById('views').insertBefore(v.el, doc.getElementById('views').firstChild);
-    v.el.classList.add('is-pinned');
-    v.el.classList.remove('is-hidden');
-    if (v.onEnter && old !== v) v.onEnter();
-    if (v.onShow) v.onShow();
+    if (v) {
+      if (!v.el.parentNode) doc.getElementById('views').insertBefore(v.el, doc.getElementById('views').firstChild);
+      v.el.classList.add('is-pinned');
+      v.el.classList.remove('is-hidden');
+      if (v.onEnter && old !== v) v.onEnter();
+      if (v.onShow) v.onShow();
+    }
+    placeChips();
     syncTabs();
   }
   /** A tab chosen under the left column. */
   function showLeft(name) {
-    if (!roots[name]) return;
-    if (name === leftName) { if (roots[name].onReselect) roots[name].onReselect(); return; }
-    if (name === rootName) {
-      // the right column shows it: the two swap (the right column's own screens close)
-      var was = leftName;
-      while (stack.length > 1) pop();
-      roots[name].el.classList.remove('is-pinned');
-      roots[was].el.classList.remove('is-pinned');
-      leftName = '';
-      showRoot(was, true);
-      pinLeft(name);
-      return;
-    }
+    if (name !== 'chips' && !roots[name]) return;
+    if (name === leftName) { if (roots[name] && roots[name].onReselect) roots[name].onReselect(); return; }
     pinLeft(name);
+    historyTab(roots[name] ? name : rootName);   // the address names the tab chosen
   }
+  function firstLeft() { return simpleMode ? 'library' : 'chips'; }
   function syncWide() {
     var w = wideScreen();
     if (w === wide || !roots.feed) return;
     wide = w;
     doc.body.classList.toggle('is-wide', wide);
     if (wide) {
-      // the right column: the Public library, or what is on screen when it is neither library (its screens stay open)
+      // the right column: the library on screen (the Personal one when Search logic or My network was): that one goes left
       var cur = rootName, onTop = stack.length > 1;
-      var right = onTop || (cur !== 'folders' && cur !== 'feed') ? cur : 'feed';
-      var left = right === 'folders' ? 'feed' : 'folders';
-      if (right !== cur) showRoot(right, true);
+      var left = LEFT_TABS[cur] && roots[cur] ? cur : firstLeft();
       leftName = '';
+      if (!onTop && LEFT_TABS[cur]) showRoot('folders', true);
       pinLeft(left);
       if (!leftBar) leftBar = buildTabbar(true);
       leftBar.hidden = false;
     } else {
       var v = roots[leftName];
       if (v) { v.el.classList.remove('is-pinned'); if (v !== stack[0]) { v.el.classList.add('is-hidden'); if (v.onHide) v.onHide(); } }
+      placeChips();
       if (leftBar) leftBar.hidden = true;
     }
     syncTabs();
   }
 
   function showRoot(name, keepLeft) {
-    // (a wide screen: a tab the left column shows, chosen on the right: the two swap)
-    if (wide && !keepLeft && name === leftName) {
-      var was = rootName;
-      while (stack.length > 1) pop();
-      roots[name].el.classList.remove('is-pinned');
-      leftName = '';
-      showRoot(name, true);
-      pinLeft(was);
-      return;
-    }
+    // (a wide screen: Search logic and My network open in the left column)
+    if (wide && !keepLeft && LEFT_TABS[name]) { showLeft(name); return; }
     endPick();
     while (stack.length > 1) pop();
     var next = roots[name];
@@ -150,8 +156,9 @@
       if (next.onShow) next.onShow();
       if (next.body) next.body.scrollTop = next.scroll || 0;
       historyTab(name);
-    } else if (next.onReselect) {
-      next.onReselect();
+    } else {
+      if (next.onReselect) next.onReselect();
+      if (wide) historyTab(name);   // (side by side the address may name the left column's tab)
     }
     syncTabs();
   }
@@ -162,13 +169,17 @@
         h('span.tab-icon', icon(ic, 22), name === 'feed' || name === 'network' ? h('span.tab-badge', { hidden: true, 'data-for': name }) : null), h('span.tab-label', label));
     }
     // the Simple version: the third tab only searches (no search logic under it)
-    var bar = h(left ? 'nav.tabbar.tabbar-left' : 'nav.tabbar', { role: 'tablist', 'aria-label': left ? 'Left column' : null }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
-      simpleMode ? tab('library', 'search', 'Search') : tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
     if (left) {
-      if (leftBar && leftBar.parentNode) leftBar.parentNode.replaceChild(bar, leftBar); else doc.getElementById('app').appendChild(bar);
-      leftBar = bar;
-      return bar;
+      var lbar = h('nav.tabbar.tabbar-left', { role: 'tablist', 'aria-label': 'Left column' }, simpleMode ? null : tab('chips', 'tag', 'Keywords'),
+        simpleMode ? tab('library', 'search', 'Search') : tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
+      if (leftBar && leftBar.parentNode) leftBar.parentNode.replaceChild(lbar, leftBar); else doc.getElementById('app').appendChild(lbar);
+      leftBar = lbar;
+      if (wide && simpleMode && leftName === 'chips') pinLeft('library');
+      else if (wide) placeChips();
+      return lbar;
     }
+    var bar = h('nav.tabbar', { role: 'tablist' }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
+      simpleMode ? tab('library', 'search', 'Search') : tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
     // (drawn again when the version changes: in the same place; the left column's too)
     if (leftBar) buildTabbar(true);
     if (tabbar && tabbar.parentNode) tabbar.parentNode.replaceChild(bar, tabbar);

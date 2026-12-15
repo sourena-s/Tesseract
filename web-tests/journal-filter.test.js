@@ -34,32 +34,32 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   });
   await page.click('.tab[data-root=library]'); await wait(); await page.click('.tab[data-root=folders]'); await wait(800);
   const pageTo = (v, i) => page.evaluate(([v, i]) => { const p = document.querySelector(v + ' .kw-pages, ' + v + ' .feed-pages'); p.style.scrollBehavior = 'auto'; p.scrollLeft = p.children[i].offsetLeft - p.children[0].offsetLeft; p.dispatchEvent(new Event('scroll')); }, [v, i]);
-  await pageTo('.view-folders', 2); await wait(800);
-  const pChips = await page.$$eval('.view-folders .kw-page3 .label-chip', (n) => n.map((x) => x.textContent));
+  await pageTo('.view-folders', 1); await wait(800);
+  const pChips = await page.$$eval('.view-folders .kw-page2 .label-chip', (n) => n.map((x) => x.textContent));
   ok(pChips.indexOf("Alzheimer's Dement") >= 0, 'Personal library: the apostrophe kept (' + pChips + ')');
-  await page.locator('.view-folders .kw-page3 .label-chip', { hasText: 'Alzheimer' }).evaluate((c) => c.click()); await wait(800);
+  await page.locator('.view-folders .kw-page2 .label-chip', { hasText: 'Alzheimer' }).evaluate((c) => c.click()); await wait(800);
   const pBody = await page.textContent('.view-folders .view-body');
   ok(/Soheili/.test(pBody) && !/Strix/.test(pBody) && !/Uncategorized/.test(pBody), 'chosen: its paper, in a box named by the journal: ' + pBody.slice(0, 80));
   // authors: choosing one, the boxes are that author alone, not the others you read who wrote these papers with them
-  await page.locator('.view-folders .kw-page3 .label-chip', { hasText: 'Alzheimer' }).evaluate((c) => c.click()); await wait(500);
-  await pageTo('.view-folders', 3); await wait(800);
-  await page.locator('.view-folders .kw-page4 .label-chip', { hasText: 'Alba' }).first().evaluate((c) => c.click()); await wait(800);
+  await page.locator('.view-folders .kw-page2 .label-chip', { hasText: 'Alzheimer' }).evaluate((c) => c.click()); await wait(500);
+  await pageTo('.view-folders', 2); await wait(800);
+  await page.locator('.view-folders .kw-page3 .label-chip', { hasText: 'Alba' }).first().evaluate((c) => c.click()); await wait(800);
   const boxes = await page.$$eval('.view-folders .view-body .shelf-box .shelf-name', (n) => n.map((x) => x.textContent));
   ok(boxes.length === 1 && /Alba/.test(boxes[0]), 'an author chosen: one box, theirs (' + boxes + ')');
   await page.click('.tab[data-root=feed]'); await wait(1500);
   await page.click('.tab[data-root=folders]'); await wait(400); await page.click('.tab[data-root=feed]'); await wait(800);   // seen once: out of the New box
-  await pageTo('.view-feed', 2); await wait(800);
-  const fChips = await page.$$eval('.view-feed .feed-pages > :nth-child(3) .label-chip', (n) => n.map((x) => x.textContent));
+  await pageTo('.view-feed', 1); await wait(800);
+  const fChips = await page.$$eval('.view-feed .feed-pages > :nth-child(2) .label-chip', (n) => n.map((x) => x.textContent));
   ok(fChips.indexOf("Alzheimer's Dement") >= 0 && fChips.indexOf('Brain') >= 0, 'Public library: the journals the papers appeared in (' + fChips + ')');
-  await page.locator('.view-feed .feed-pages > :nth-child(3) .label-chip', { hasText: 'Alzheimer' }).evaluate((c) => c.click()); await wait(800);
+  await page.locator('.view-feed .feed-pages > :nth-child(2) .label-chip', { hasText: 'Alzheimer' }).evaluate((c) => c.click()); await wait(800);
   const fBody = await page.textContent('.view-feed .view-body');
   ok(/Plasma p-tau217/.test(fBody) && !/Owls and memory/.test(fBody) && !/No papers/.test(fBody), 'chosen: its paper, though an author brought it');
   // boxes on, two authors chosen: only their two boxes (no box for the third author you read)
-  await page.locator('.view-feed .feed-pages > :nth-child(3) .label-chip', { hasText: 'Alzheimer' }).evaluate((c) => c.click()); await wait(500);
+  await page.locator('.view-feed .feed-pages > :nth-child(2) .label-chip', { hasText: 'Alzheimer' }).evaluate((c) => c.click()); await wait(500);
   await page.click('.view-feed .feed-boxes'); await wait(600);
-  await pageTo('.view-feed', 3); await wait(800);
-  const aChips = await page.$$eval('.view-feed .feed-pages > :nth-child(4) .label-chip', (n) => n.map((x) => x.textContent));
-  for (const who of ['Alba', 'Strix']) { await page.locator('.view-feed .feed-pages > :nth-child(4) .label-chip', { hasText: who }).first().evaluate((c) => c.click()); await wait(600); }
+  await pageTo('.view-feed', 2); await wait(800);
+  const aChips = await page.$$eval('.view-feed .feed-pages > :nth-child(3) .label-chip', (n) => n.map((x) => x.textContent));
+  for (const who of ['Alba', 'Strix']) { await page.locator('.view-feed .feed-pages > :nth-child(3) .label-chip', { hasText: who }).first().evaluate((c) => c.click()); await wait(600); }
   const fBoxes = await page.$$eval('.view-feed .view-body .shelf-box .shelf-name', (n) => n.map((x) => x.textContent));
   ok(fBoxes.length === 2 && fBoxes.some((b) => /Alba/.test(b)) && fBoxes.some((b) => /Strix/.test(b)), 'Public library, two authors chosen: their two boxes only (' + fBoxes + ' of ' + aChips + ')');
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));

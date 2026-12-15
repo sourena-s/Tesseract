@@ -152,19 +152,29 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     ok(await sheetPadding(page) === 14, name + ': sheets as before');
     if (name === 'computer') {
       ok(await page.evaluate(() => document.body.classList.contains('is-wide')), 'computer: the wide layout');
-      // two columns, each with the four tabs under it: the Personal library left, the Public library right at first
-      const cols = () => page.evaluate(() => ({ left: (document.querySelector('#views .view.is-pinned') || {}).className || '',
+      // two columns: the chips of the library on the right at the left (Keywords, Search logic, My network under it),
+      // the Personal library on the right at first (Personal and Public under it), its papers only
+      const cols = () => page.evaluate(() => ({ left: (document.querySelector('#views .view.is-pinned:not(.is-hidden)') || {}).className || '',
         right: [...document.querySelectorAll('#views .view:not(.is-hidden):not(.is-pinned)')].map((v) => v.className).join('|'),
-        lb: [...document.querySelectorAll('.tabbar-left .tab')].filter((t) => t.offsetWidth).length, rb: [...document.querySelectorAll('.tabbar:not(.tabbar-left) .tab')].filter((t) => t.offsetWidth).length,
-        lon: (document.querySelector('.tabbar-left .tab.is-on') || {}).dataset, ron: (document.querySelector('.tabbar:not(.tabbar-left) .tab.is-on') || {}).dataset }));
+        chips: ((document.querySelector('.chipcol .labels-top') || {}).closest ? document.querySelector('.chipcol .labels-top').closest('.view').className : '') + ' ' + ((document.querySelector('.chipcol .chipcol-title') || {}).textContent || ''),
+        split: !!document.querySelector('#views .view:not(.chipcol):not(.is-hidden) > .labels-top'),
+        lb: [...document.querySelectorAll('.tabbar-left .tab')].filter((t) => t.offsetWidth).map((t) => t.dataset.root).join(','), rb: [...document.querySelectorAll('.tabbar:not(.tabbar-left) .tab')].filter((t) => t.offsetWidth).map((t) => t.dataset.root).join(','),
+        lon: ((document.querySelector('.tabbar-left .tab.is-on') || {}).dataset || {}).root, ron: ((document.querySelector('.tabbar:not(.tabbar-left) .tab.is-on') || {}).dataset || {}).root }));
       let c = await cols();
-      ok(/view-folders/.test(c.left) && /view-feed/.test(c.right) && c.lb === 4 && c.rb === 4, 'computer: Personal library left, Public library right, four tabs under each: ' + JSON.stringify(c));
-      await page.click('.tabbar:not(.tabbar-left) .tab[data-root=library]'); await page.waitForTimeout(400);
+      ok(/chipcol/.test(c.left) && /view-folders/.test(c.right) && /chipcol.*Personal library/.test(c.chips) && !c.split && c.lb === 'chips,library,network' && c.rb === 'folders,feed' && c.lon === 'chips' && c.ron === 'folders',
+        'computer: the chips left, the Personal library right, three tabs and two: ' + JSON.stringify(c));
+      await page.click('.tabbar:not(.tabbar-left) .tab[data-root=feed]'); await page.waitForTimeout(400);
       c = await cols();
-      ok(/view-folders/.test(c.left) && /view-library/.test(c.right) && c.ron.root === 'library' && c.lon.root === 'folders', 'computer: a tab on the right: there, the left as it was');
+      ok(/chipcol/.test(c.left) && /view-feed/.test(c.right) && /Public library/.test(c.chips) && !c.split && c.ron === 'feed', 'computer: the Public library right: its chips left: ' + JSON.stringify(c));
       await page.click('.tabbar-left .tab[data-root=library]'); await page.waitForTimeout(400);
       c = await cols();
-      ok(/view-library/.test(c.left) && /view-folders/.test(c.right) && c.lon.root === 'library' && c.ron.root === 'folders', 'computer: the tab the other column shows: the two swap');
+      ok(/view-library/.test(c.left) && /view-feed/.test(c.right) && !c.split && c.lon === 'library' && c.ron === 'feed', 'computer: Search logic left, the library stays right: ' + JSON.stringify(c));
+      await page.click('.tabbar-left .tab[data-root=chips]'); await page.waitForTimeout(400);
+      c = await cols();
+      ok(/chipcol/.test(c.left) && /view-feed/.test(c.right) && c.lon === 'chips', 'computer: back to the chips: ' + JSON.stringify(c));
+      await page.setViewportSize({ width: 900, height: 900 }); await page.waitForTimeout(400);
+      ok(await page.evaluate(() => !document.body.classList.contains('is-wide') && !!document.querySelector('.view-feed > .labels-top') && !document.querySelector('.chipcol .labels-top')), 'computer: narrower: the chips back in their library');
+      await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(400);
       ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), 'computer: nothing wider than the screen');
     }
     ok(!errors.length, name + ': no errors: ' + errors.join(' | '));

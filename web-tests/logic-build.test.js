@@ -86,7 +86,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const f = page.locator('.view-folders .pcard', { hasText: 'Filler paper number 9' }).first();
   await f.scrollIntoViewIfNeeded();
   await f.locator('.pcard-title').click(); await wait(500);
-  await f.evaluate((c) => { const sc = c.closest('.view-body'); sc.scrollTop += c.querySelector('.pcard-title').getBoundingClientRect().top - 120; }); await wait(200);
+  await f.evaluate((c) => { const sc = c.closest('.view-body'); sc.scrollTop += c.querySelector('.pcard-title').getBoundingClientRect().top - sc.getBoundingClientRect().top - 20; }); await wait(200);
   // (a tap on the paper's head closes it: here on its source line, under the title)
   const meta = await f.locator('.pcard-head .pcard-meta, .pcard-head .pcard-tags').first().boundingBox();
   const y = meta.y + meta.height / 2;
@@ -98,7 +98,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await f2.scrollIntoViewIfNeeded();
   await f2.locator('.pcard-title').click(); await wait(500);
   // scrolled so its title is near the top (there is room to bring it down to the finger)
-  await f2.evaluate((c) => { const sc = c.closest('.view-body'); sc.scrollTop += c.querySelector('.pcard-title').getBoundingClientRect().top - 120; }); await wait(200);
+  await f2.evaluate((c) => { const sc = c.closest('.view-body'); sc.scrollTop += c.querySelector('.pcard-title').getBoundingClientRect().top - sc.getBoundingClientRect().top - 20; }); await wait(200);
   const fb = await f2.locator('.pcard-fold').boundingBox();
   const y2 = Math.min(fb.y + fb.height - 30, 400);   // (within what the list can scroll back)
   await page.mouse.move(fb.x + 40, y2); await page.mouse.down();
