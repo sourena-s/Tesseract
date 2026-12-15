@@ -12,15 +12,27 @@ body.has-tabs #views { bottom: calc(60px + env(safe-area-inset-bottom)); }
   #overlays, #toasts { max-width: 780px; margin: 0 auto; left: 0; right: 0; }
   body:not(.is-wide) .tabbar { left: calc(50% - 390px); right: calc(50% - 390px); }
 }
-/* a wide desktop (set by views.js, never on a phone or tablet): the Public library on the left, the rest on the right */
+/* a wide desktop (set by views.js, never on a phone or tablet): the chips (or Search logic, or My network) on the left,
+   the Personal or the Public library on the right */
 body.is-wide #app { max-width: none; border: 0; }
 body.is-wide #overlays, body.is-wide #toasts { max-width: 720px; }
 body.is-wide #views .view { left: 50%; }
 body.is-wide #views .view.is-pinned { left: 0; right: 50%; border-right: 1px solid var(--line); }
 body.is-wide .tabbar { left: 50%; }
-/* the left column's own four tabs, under it */
-.tabbar.tabbar-left { display: none; }
-body.is-wide .tabbar.tabbar-left:not([hidden]) { display: flex; left: 0; right: 50%; border-right: 1px solid var(--line); }
+/* the left column's own three tabs, under it; the right column keeps the two libraries */
+.tabbar.tabbar-left, body:not(.is-wide) .tabbar.tabbar-left, .tabbar.tabbar-left[hidden] { display: none !important; }
+body.is-wide .tabbar.tabbar-left:not([hidden]) { display: flex !important; left: 0; right: 50%; border-right: 1px solid var(--line); }
+body.is-wide .tabbar:not(.tabbar-left) .tab[data-root="library"], body.is-wide .tabbar:not(.tabbar-left) .tab[data-root="network"] { display: none; }
+/* the chips of the library on the right, the whole height of the left column (no split, nothing to fold) */
+.chipcol { display: none; }
+body.is-wide #views .chipcol.is-pinned:not(.is-hidden) { display: flex; flex-direction: column; overflow: hidden; }
+.chipcol-title { flex: none; margin: 0; padding: 18px 16px 6px; font-size: var(--fs-l); font-weight: 600; color: var(--text); }
+.chipcol .fold-handle { flex: none; order: -1; }
+.chipcol .chipcol-title { order: -2; }
+.chipcol .fold-handle .fold-btn, .chipcol .fold-handle.has-topics .fold-btn { display: none; }
+.chipcol .labels-top.filter-panel { flex: 1 1 auto; min-height: 0; max-height: none; border-bottom: 0; }
+.chipcol .labels-top.filter-panel .labels-inner { overflow-y: auto; }
+.chipcol .kw-page { max-height: none; }
 body.is-wide .view-body > *, body.is-wide .lib-head > *, body.is-wide .footer-bar > * { max-width: 820px; }
 
 /* a line across the top that stays: the library cannot be saved, another tab has it, a new version is ready */

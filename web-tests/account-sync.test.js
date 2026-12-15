@@ -100,54 +100,54 @@ const CSL = JSON.stringify({ type: 'article-journal', title: 'Sleep and the brai
   const tap = async (pg, n) => { await chip(pg, n).evaluate((c) => c.click()); await wait(400); };
   const toPage = async (pg) => { await page.evaluate((i) => { const p = document.querySelector('.view-folders .kw-pages'); p.style.scrollBehavior = 'auto'; p.scrollLeft = p.children[i].offsetLeft - p.children[0].offsetLeft; p.dispatchEvent(new Event('scroll')); }, pg - 1); await wait(700); };
   const all3 = async () => { const t = await shown(); return /memory only/.test(t) && /spindles only/.test(t) && /by Berg/.test(t); };
-  ok(!(await isOn(2, 'Memory')) && !(await isOn(2, 'Spindles')), 'Personal library: every chip off at first');
+  ok(!(await isOn(1, 'Memory')) && !(await isOn(1, 'Spindles')), 'Personal library: every chip off at first');
   ok(await all3(), 'and every paper shown');
   ok(await page.$eval('.view-folders .time-span .lib-span-tick.is-on', (b) => b.textContent) === 'All', 'the timeline at All');
-  await tap(2, 'Memory');
-  ok(await isOn(2, 'Memory'), 'a chip tapped: on');
+  await tap(1, 'Memory');
+  ok(await isOn(1, 'Memory'), 'a chip tapped: on');
   ok(/memory only/.test(await shown()) && /by Berg/.test(await shown()) && !/spindles only/.test(await shown()), 'only its papers');
-  await tap(2, 'Memory');
-  ok(!(await isOn(2, 'Memory')) && await all3(), 'tapped again: off, every paper back');
+  await tap(1, 'Memory');
+  ok(!(await isOn(1, 'Memory')) && await all3(), 'tapped again: off, every paper back');
   // at the right of a page: All (every chip of the page on), then None (every chip off, also when only some are on)
   const sq = (pg) => page.$eval('.view-folders .kw-page' + pg + ' .kw-head .filter-all', (b) => b.textContent);
   const head = async (pg) => { await page.locator('.view-folders .kw-page' + pg + ' .kw-head .filter-all').evaluate((b) => b.click()); await wait(400); };
-  ok(await sq(2) === 'All' && !(await page.$('.view-folders .kw-head .filter-box')), 'no chip on: All, no cross or round arrow');
-  await tap(2, 'Memory');
-  ok(await sq(2) === 'None' && await sq(3) === 'All', 'a chip on: None on its page');
-  await head(2);
-  ok(!(await isOn(2, 'Memory')) && await all3(), 'None tapped: all its chips off, every paper');
-  ok(await sq(2) === 'All', 'All again');
-  await head(2);
-  ok(await isOn(2, 'Memory') && await isOn(2, 'Spindles'), 'All tapped: every chip of the page on');
-  ok(await sq(2) === 'None', 'then None');
-  await head(2);
-  ok(!(await isOn(2, 'Memory')) && await all3(), 'None: off again');
+  ok(await sq(1) === 'All' && !(await page.$('.view-folders .kw-head .filter-box')), 'no chip on: All, no cross or round arrow');
+  await tap(1, 'Memory');
+  ok(await sq(1) === 'None' && await sq(2) === 'All', 'a chip on: None on its page');
+  await head(1);
+  ok(!(await isOn(1, 'Memory')) && await all3(), 'None tapped: all its chips off, every paper');
+  ok(await sq(1) === 'All', 'All again');
+  await head(1);
+  ok(await isOn(1, 'Memory') && await isOn(1, 'Spindles'), 'All tapped: every chip of the page on');
+  ok(await sq(1) === 'None', 'then None');
+  await head(1);
+  ok(!(await isOn(1, 'Memory')) && await all3(), 'None: off again');
   ok(!(await page.isVisible('.view-folders .labels-clear')), 'no X beside the search');
 
   ok(await page.$('.view-folders .fold-handle .star-pick'), 'the stars button on the split bar');
 
   // one page filters at a time; swiped to another, its chips all show off; a chip tapped there drops the other filter
-  await toPage(3);
-  await tap(3, 'Sleep');
+  await toPage(2);
+  await tap(2, 'Sleep');
   const only = async (re, not) => { const t = await shown(); return re.every((r) => r.test(t)) && not.every((r) => !r.test(t)); };
   ok(await only([/spindles only/, /by Berg/], [/memory only/]), 'journal Sleep on: only its papers');
-  await toPage(2);
+  await toPage(1);
   const dashed = () => page.$$eval('.view-folders .label-chip', (n) => n.filter((c) => getComputedStyle(c).borderTopStyle === 'dashed').length);
-  ok(!(await isOn(2, 'Spindles')) && !(await isOn(2, 'Memory')) && await sq(2) === 'All', 'swiped to Keywords: every chip off, All there (a journal is on)');
+  ok(!(await isOn(1, 'Spindles')) && !(await isOn(1, 'Memory')) && await sq(1) === 'All', 'swiped to Keywords: every chip off, All there (a journal is on)');
   ok(await dashed() === 0, 'no dashed chip anywhere');
   ok(await only([/spindles only/, /by Berg/], [/memory only/]), 'the papers as they were');
-  await tap(2, 'Memory');
-  ok(await isOn(2, 'Memory') && !(await isOn(2, 'Spindles')), 'Memory tapped: on alone');
+  await tap(1, 'Memory');
+  ok(await isOn(1, 'Memory') && !(await isOn(1, 'Spindles')), 'Memory tapped: on alone');
   ok(await only([/memory only/, /by Berg/], [/spindles only/]), 'Sleep dropped: only Memory\u2019s papers');
-  await toPage(3);
-  ok(!(await isOn(3, 'Sleep')) && await sq(3) === 'All', 'swiped back to Journals: Sleep off, All there');
-  // the timeline narrows the page that filters, without changing its chips
   await toPage(2);
+  ok(!(await isOn(2, 'Sleep')) && await sq(2) === 'All', 'swiped back to Journals: Sleep off, All there');
+  // the timeline narrows the page that filters, without changing its chips
+  await toPage(1);
   await page.locator('.view-folders .lib-span-tick', { hasText: '2 y' }).evaluate((b) => b.click()); await wait(500);
   ok(await only([/memory only/], [/spindles only/, /by Berg/]), 'last 2 years: only the 2026 Memory paper');
-  ok(await isOn(2, 'Memory') && await dashed() === 0, 'Memory still on, solid');
+  ok(await isOn(1, 'Memory') && await dashed() === 0, 'Memory still on, solid');
   await page.locator('.view-folders .lib-span-tick', { hasText: 'All' }).evaluate((b) => b.click()); await wait(500);
-  await head(2);
+  await head(1);
   ok(await all3(), 'the square: every paper');
 
   ok(!app.errors.length, 'no errors: ' + app.errors.join(' | '));

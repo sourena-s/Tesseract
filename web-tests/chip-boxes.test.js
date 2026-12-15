@@ -31,11 +31,11 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   // Personal library, boxes on
   await page.click('.tab[data-root=library]'); await wait(); await page.click('.tab[data-root=folders]'); await wait(800);
   if (!(await page.$('.view-folders .view-body .shelf-box'))) { await page.click('.view-folders .feed-boxes, .view-folders [aria-label*="boxes"]'); await wait(600); }
-  await pageTo('.view-folders', 1); await wait(700);
-  for (const k of ['Tau', 'Vision']) { await page.locator('.view-folders .kw-page2 .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
+  await pageTo('.view-folders', 0); await wait(700);
+  for (const k of ['Tau', 'Vision']) { await page.locator('.view-folders .kw-page1 .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
   let b = await names('.view-folders');
   ok(JSON.stringify(b) === '["Tau","Vision"]' && JSON.stringify(await counts('.view-folders')) === '["2","2"]', 'Personal, keywords Tau and Vision: their two boxes, the paper with both in each (' + b + ')');
-  for (const k of ['Tau', 'Vision']) { await page.locator('.view-folders .kw-page2 .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(400); }
+  for (const k of ['Tau', 'Vision']) { await page.locator('.view-folders .kw-page1 .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(400); }
   await pageTo('.view-folders', 0); await wait(700);
   for (const k of ['Dementia', 'Eyes']) { await page.locator('.view-folders .kw-page1 .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
   b = await names('.view-folders');
@@ -45,11 +45,11 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   // seen once (leaving marks this update's new papers seen): no longer grouped in the New box
   await page.click('.tab[data-root=folders]'); await wait(400); await page.click('.tab[data-root=feed]'); await wait(800);
   if (!(await page.$('.view-feed .view-body .shelf-box'))) { await page.click('.view-feed .feed-boxes'); await wait(600); }
-  await pageTo('.view-feed', 1); await wait(700);
-  for (const k of ['Tau', 'Vision']) { await page.locator('.view-feed .feed-pages > :nth-child(2) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
+  await pageTo('.view-feed', 0); await wait(700);
+  for (const k of ['Tau', 'Vision']) { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
   b = await names('.view-feed');
   ok(JSON.stringify(b.slice().sort()) === '["Tau","Vision"]' && !b.includes('Uncategorized'), 'Public, keywords Tau and Vision: their two boxes (' + b + ')');
-  for (const k of ['Tau', 'Vision']) { await page.locator('.view-feed .feed-pages > :nth-child(2) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(400); }
+  for (const k of ['Tau', 'Vision']) { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(400); }
   await pageTo('.view-feed', 0); await wait(700);
   for (const k of ['Dementia', 'Eyes']) { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
   b = await names('.view-feed');
@@ -78,15 +78,15 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
     await page.click(v === '.view-feed' ? '.tab[data-root=feed]' : '.tab[data-root=folders]'); await wait(900);
     if (!(await page.$(v + ' .fold-handle.is-open'))) { await dragFold(page, v, 1); await wait(600); }
     ok(await page.$$eval(v + ' .fold-handle .fold-btn', (n) => n.length) === 1, v + ': one arrow, under the slider');
-    await tapTopic(v, 'Concepts'); await wait(600);
+    await tapTopic(v, 'Keywords'); await wait(600);
     const before = await at(v);
     await flick(v, -120); await wait(600);
     ok(await at(v) === before, v + ': a swipe on the chips: no page change (' + await at(v) + ')');
     const chip = await page.$(v + ' .kw-pages .label-chip');
-    await tapTopic(v, 'Keywords'); await wait(40);
+    await tapTopic(v, 'Journals'); await wait(40);
     ok(await page.$(v + ' .kw-page.is-entering'), v + ': the new chips come in (an animation)');
     await wait(700);
-    ok(await at(v) === 'Keywords' && await chip.evaluate((c) => c.isConnected), v + ': tapped Keywords: its page, the chips not drawn again');
+    ok(await at(v) === 'Journals' && await chip.evaluate((c) => c.isConnected), v + ': tapped Journals: its page, the chips not drawn again');
   }
   // your own reading logic (Search logic): each author with the quill, each journal with the open book
   await page.evaluate(() => { TESS.store.addFollow({ kind: 'journal', label: 'Brain', oa: 'filter=primary_location.source.id:S1', keywords: [] }); });

@@ -3009,3 +3009,18 @@ html[data-theme="day"] .pv-sup { color: #b0730c; }
 .tool-share .icon { width: 16px; height: 16px; margin: 0; }
 .pcard-acts.acts-side > .pcard-corner { display: flex !important; align-items: stretch !important; height: auto !important; }
 .pcard-acts.acts-side > .pcard-corner > .pcard-pdf { align-self: stretch !important; height: auto !important; max-height: none !important; min-height: 32px; }
+
+/* ---- the first chip page: Concepts (dashed) and keywords together; while searching, each Concept with its keywords' tree */
+.lib-top .label-chip.is-concept, .feed-filters .label-chip.is-concept { border-style: dashed; }
+.words-body > .label-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
+.lib-top .filter-body > .label-cloud + .label-cloud, .words-body > .label-cloud + .label-cloud { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.words-break { flex: 0 0 100%; height: 0; margin: 2px 0; border-top: 1px dashed color-mix(in srgb, var(--text-3) 45%, transparent); }
+.label-cloud.is-found { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.chip-tree-box { display: flex; flex-direction: column; align-items: flex-start; }
+.chip-tree { --tw: 18px; --th: 26px; display: flex; flex-direction: column; margin-left: 10px; }
+.chip-tree-line { display: flex; align-items: center; min-height: var(--th); }
+.chip-tree-cell { flex: none; align-self: stretch; position: relative; width: var(--tw); }
+.chip-tree-cell::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid color-mix(in srgb, var(--text-3) 70%, transparent); }
+.chip-tree-line.is-end .chip-tree-cell::before { bottom: 50%; }
+.chip-tree-cell::after { content: ''; position: absolute; left: 0; right: 4px; top: 50%; border-top: 1px solid color-mix(in srgb, var(--text-3) 70%, transparent); }
+.search-kw-row.is-muted { display: none; }

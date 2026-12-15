@@ -33,6 +33,7 @@
   /** The top-level places. Only shown while no other screen is open. */
   function syncTabs() {
     if (!tabbar) return;
+    if (wide || chipsOf) placeChips();
     if (TESS.people && TESS.people.syncFound) TESS.people.syncFound();
     var show = stack.length === 1;
     doc.body.classList[show ? 'add' : 'remove']('has-tabs');
@@ -59,81 +60,86 @@
     }
   }
 
-  // ---- a wide desktop (a computer's browser, not a phone or tablet): two columns, each with the four tabs under it.
-  // The left column holds one tab (the Personal library at first); the right one the rest as on a phone (its tab and
-  // the screens opened from it). At first the right column shows the Public library, or what was on screen when the
-  // window became wide if that was neither library. A tab chosen in one column that the other shows: the two swap.
-  var wide = false, leftName = 'folders', leftBar = null;
+  // ---- a wide desktop (a computer's browser, not a phone or tablet): two columns. The left one holds the chips of
+  // the library shown on the right (its Concepts, keywords, journals and authors, the whole height: no split), or
+  // Search logic, or My network, with those three tabs under it. The right one holds the Personal or the Public
+  // library (their papers only) with those two tabs under it, and the screens opened over them.
+  var wide = false, leftName = 'chips', leftBar = null, chipCol = null, chipsOf = null;
+  var LEFT_TABS = { chips: 1, library: 1, network: 1 };
   function wideScreen() {
     if (!WEB || !root.matchMedia) return false;
     var nav = root.navigator || {};
     var tablet = nav.maxTouchPoints > 1 && /iPad|Macintosh|Android|Tablet|Mobile/i.test(nav.userAgent || '');
     return !tablet && root.matchMedia('(min-width: 1180px) and (hover: hover) and (pointer: fine)').matches;
   }
-  function pinned() { return wide ? roots[leftName] : null; }
+  function pinned() { return wide && roots[leftName] ? roots[leftName] : null; }
+  /** The chips of the library on the right go to the left column (and back home when the window narrows). */
+  function placeChips() {
+    var want = wide && !simpleMode ? stack[0] : null;
+    if (want && !want.chipParts) want = null;
+    if (chipsOf && chipsOf !== want) { chipsOf.chipParts.home(); chipsOf = null; }
+    if (want && chipsOf !== want) {
+      if (!chipCol) { chipCol = h('section.view.chipcol', { 'aria-label': 'Chips' }); }
+      if (!chipCol.parentNode) doc.getElementById('views').insertBefore(chipCol, doc.getElementById('views').firstChild);
+      D.clear(chipCol);
+      want.chipParts.away(chipCol);
+      chipsOf = want;
+    }
+    if (chipCol) {
+      var on = wide && leftName === 'chips' && !!chipsOf;
+      chipCol.classList.toggle('is-pinned', on);
+      chipCol.classList.toggle('is-hidden', !on);
+    }
+  }
   function pinLeft(name) {
     var old = pinned();
     leftName = name;
-    var v = roots[name];
+    var v = roots[name] || null;
     if (old && old !== v) { old.el.classList.remove('is-pinned'); if (old !== stack[0]) { old.el.classList.add('is-hidden'); if (old.onHide) old.onHide(); } }
-    if (!v.el.parentNode) doc.getElementById('views').insertBefore(v.el, doc.getElementById('views').firstChild);
-    v.el.classList.add('is-pinned');
-    v.el.classList.remove('is-hidden');
-    if (v.onEnter && old !== v) v.onEnter();
-    if (v.onShow) v.onShow();
+    if (v) {
+      if (!v.el.parentNode) doc.getElementById('views').insertBefore(v.el, doc.getElementById('views').firstChild);
+      v.el.classList.add('is-pinned');
+      v.el.classList.remove('is-hidden');
+      if (v.onEnter && old !== v) v.onEnter();
+      if (v.onShow) v.onShow();
+    }
+    placeChips();
     syncTabs();
   }
   /** A tab chosen under the left column. */
   function showLeft(name) {
-    if (!roots[name]) return;
-    if (name === leftName) { if (roots[name].onReselect) roots[name].onReselect(); return; }
-    if (name === rootName) {
-      // the right column shows it: the two swap (the right column's own screens close)
-      var was = leftName;
-      while (stack.length > 1) pop();
-      roots[name].el.classList.remove('is-pinned');
-      roots[was].el.classList.remove('is-pinned');
-      leftName = '';
-      showRoot(was, true);
-      pinLeft(name);
-      return;
-    }
+    if (name !== 'chips' && !roots[name]) return;
+    if (name === leftName) { if (roots[name] && roots[name].onReselect) roots[name].onReselect(); return; }
     pinLeft(name);
+    historyTab(roots[name] ? name : rootName);   // the address names the tab chosen
   }
+  function firstLeft() { return simpleMode ? 'library' : 'chips'; }
   function syncWide() {
     var w = wideScreen();
     if (w === wide || !roots.feed) return;
     wide = w;
     doc.body.classList.toggle('is-wide', wide);
     if (wide) {
-      // the right column: the Public library, or what is on screen when it is neither library (its screens stay open)
+      // the right column: the library on screen (the Personal one when Search logic or My network was): that one goes left
       var cur = rootName, onTop = stack.length > 1;
-      var right = onTop || (cur !== 'folders' && cur !== 'feed') ? cur : 'feed';
-      var left = right === 'folders' ? 'feed' : 'folders';
-      if (right !== cur) showRoot(right, true);
+      var left = LEFT_TABS[cur] && roots[cur] ? cur : firstLeft();
       leftName = '';
+      if (!onTop && LEFT_TABS[cur]) showRoot('folders', true);
       pinLeft(left);
       if (!leftBar) leftBar = buildTabbar(true);
       leftBar.hidden = false;
     } else {
       var v = roots[leftName];
       if (v) { v.el.classList.remove('is-pinned'); if (v !== stack[0]) { v.el.classList.add('is-hidden'); if (v.onHide) v.onHide(); } }
+      placeChips();
       if (leftBar) leftBar.hidden = true;
     }
     syncTabs();
   }
 
   function showRoot(name, keepLeft) {
-    // (a wide screen: a tab the left column shows, chosen on the right: the two swap)
-    if (wide && !keepLeft && name === leftName) {
-      var was = rootName;
-      while (stack.length > 1) pop();
-      roots[name].el.classList.remove('is-pinned');
-      leftName = '';
-      showRoot(name, true);
-      pinLeft(was);
-      return;
-    }
+    // (a wide screen: Search logic and My network open in the left column)
+    if (wide && !keepLeft && LEFT_TABS[name]) { showLeft(name); return; }
     endPick();
     while (stack.length > 1) pop();
     var next = roots[name];
@@ -151,8 +157,9 @@
       if (next.onShow) next.onShow();
       if (next.body) next.body.scrollTop = next.scroll || 0;
       historyTab(name);
-    } else if (next.onReselect) {
-      next.onReselect();
+    } else {
+      if (next.onReselect) next.onReselect();
+      if (wide) historyTab(name);   // (side by side the address may name the left column's tab)
     }
     syncTabs();
   }
@@ -163,13 +170,17 @@
         h('span.tab-icon', icon(ic, 22), name === 'feed' || name === 'network' ? h('span.tab-badge', { hidden: true, 'data-for': name }) : null), h('span.tab-label', label));
     }
     // the Simple version: the third tab only searches (no search logic under it)
-    var bar = h(left ? 'nav.tabbar.tabbar-left' : 'nav.tabbar', { role: 'tablist', 'aria-label': left ? 'Left column' : null }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
-      simpleMode ? tab('library', 'search', 'Search') : tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
     if (left) {
-      if (leftBar && leftBar.parentNode) leftBar.parentNode.replaceChild(bar, leftBar); else doc.getElementById('app').appendChild(bar);
-      leftBar = bar;
-      return bar;
+      var lbar = h('nav.tabbar.tabbar-left', { role: 'tablist', 'aria-label': 'Left column' }, simpleMode ? null : tab('chips', 'tag', 'Keywords'),
+        simpleMode ? tab('library', 'search', 'Search') : tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
+      if (leftBar && leftBar.parentNode) leftBar.parentNode.replaceChild(lbar, leftBar); else doc.getElementById('app').appendChild(lbar);
+      leftBar = lbar;
+      if (wide && simpleMode && leftName === 'chips') pinLeft('library');
+      else if (wide) placeChips();
+      return lbar;
     }
+    var bar = h('nav.tabbar', { role: 'tablist' }, tab('folders', 'shelf', 'Personal library'), tab('feed', 'hall', 'Public library'),
+      simpleMode ? tab('library', 'search', 'Search') : tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
     // (drawn again when the version changes: in the same place; the left column's too)
     if (leftBar) buildTabbar(true);
     if (tabbar && tabbar.parentNode) tabbar.parentNode.replaceChild(bar, tabbar);
@@ -6362,7 +6373,7 @@
     var filterOpen = false;
     // (an author tapped in the network filters only while the network shows: folded away, every paper again; it once
     // stayed, unseen, and the Public library showed one author's papers whatever was refreshed)
-    var fold = foldHandle(function () { filterOpen = !filterOpen; if (!filterOpen && netPick) { netPick = null; draw(lastItems, lastWaiting); return; } drawLabels(lastItems); }, ['Concepts', 'Keywords', 'Journals', 'Authors'], guard(function (i) {
+    var fold = foldHandle(function () { filterOpen = !filterOpen; if (!filterOpen && netPick) { netPick = null; draw(lastItems, lastWaiting); return; } drawLabels(lastItems); }, ['Keywords', 'Journals', 'Authors'], guard(function (i) {
       // the topic slider: that page's chips, and the boxes by it
       if (i === feedPage) return;
       var pg = feedPagesNow;
@@ -6407,7 +6418,7 @@
     }), 'feed-net-btn');
     var kwRow = kwMatchRow(function (kind, name) {
       top.set(''); feedQuery = ''; kwRow.update('');
-      picked = [(kind === 'c' ? 'c:' : 't:') + U.fold(name)]; activeAt = kind === 'c' ? 0 : 1;
+      picked = [(kind === 'c' ? 'c:' : 't:') + U.fold(name)]; activeAt = 0;
       render(); body.scrollTop = 0;
     });
     var top = ribbon('Search papers', function (q) { feedQuery = q; kwRow.update(q); render(); }, function () { openMainMenu(); }, 'Menu',
@@ -6429,7 +6440,7 @@
       });
       return p;
     });
-    var feedPage = -1;     // the filter page shown: 0 Concepts, 1 Keywords, 2 Journals, 3 Authors (-1: not chosen yet)
+    var feedPage = -1;     // the filter page shown: 0 Concepts and keywords, 1 Journals, 2 Authors (-1: not chosen yet)
     var within = 0;        // days, 0 = any time
     var following = [];    // names of the people you follow on the network (loaded when shown)
     var lastItems = [], lastWaiting = false;
@@ -6855,15 +6866,17 @@
           redraw();
         }) }, anyOn ? 'None' : 'All');
         var head = h('div.filter-head.is-toggle.kw-head.has-all', { 'class': picked.length ? 'has-on' : '' }, allBtn);
-        return h('div.filter-sec.is-open', head, h('div.label-cloud.filter-body', chips));
+        return h('div.filter-sec.is-open', head, h(i === 0 ? 'div.filter-body.words-body' : 'div.label-cloud.filter-body', chips));
       }
       // every chip starts off (outlined) and nothing is filtered; tapping one switches it on: only its papers, and
       // those of the others switched on with it
-      function chipsOf(list, i) {
+      function chipsOf(list, i, found) {
         return list.map(function (src) {
           var on = isOn(src.key, i);
-          return h('button.label-chip', { type: 'button', 'class': (on ? 'is-on' : '') + (i === 0 ? ' is-concept' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-key': src.key, style: '--c:' + labelColour(src.name),
+          return h('button.label-chip', { type: 'button', 'class': (on ? 'is-on' : '') + (src.key.indexOf('c:') === 0 ? ' is-concept' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-key': src.key, style: '--c:' + labelColour(src.name),
             onclick: guard(function () {
+              // among the matches of the search: the search box empties and this chip alone is on
+              if (found) { top.set(''); feedQuery = ''; kwRow.update(''); picked = [src.key]; activeAt = i; headMemo = null; render(); body.scrollTop = 0; return; }
               // on or off; on a page other than the one that filters, that filter goes and this chip alone is on
               if (activeAt !== i) { picked = []; activeAt = i; on = false; }
               picked = picked.filter(function (k) { return k !== src.key; });
@@ -6890,16 +6903,51 @@
       // how recent on top (made once, so it can be dragged while the rest is drawn again), then keywords and journals
       var at = spanAt(within);
       feedSpan.paint(at);
-      // four pages side by side, swiped between: Concepts, Keywords, Journals, then the authors you read or follow
-      // (and the people who share with you). The page shown is kept as they are drawn again.
+      // three pages side by side, swiped between: Concepts and keywords (one page, the Concepts first), Journals, then the
+      // authors you read or follow (and the people who share with you). The page shown is kept as they are drawn again.
       var cons = conceptsOf(items);
       var authors = groups.published.concat(groups.shared);
-      var PAGE_NAMES = ['Concepts', 'Keywords', 'Journals', 'Authors'];
-      var lists = [cons, tags, groups.journal, authors];
-      var empty = ['No Concepts yet. Hold a keyword to make one.', 'No keywords on these papers.', 'No journal here.', 'You do not read or follow any author yet. Find them with the search in Search logic.'];
+      var PAGE_NAMES = ['Keywords', 'Journals', 'Authors'];
+      var lists = [cons.concat(tags), groups.journal, authors];
+      var empty = ['No Concepts or keywords on these papers.', 'No journal here.', 'You do not read or follow any author yet. Find them with the search in Search logic.'];
       var secs = lists.map(function (list, i) {
-        return section(PAGE_NAMES[i], list.length ? chipsOf(list, i) : [h('p.kw-hint', empty[i])], list, i);
+        return section(PAGE_NAMES[i], i === 0 ? wordChips(cons, tags) : list.length ? chipsOf(list, i) : [h('p.kw-hint', empty[i])], list, i);
       });
+      /**
+       * The first page: Concepts (dashed) first, then the keywords in none of them, then the rest. While the search has
+       * three letters or more: the Concepts that match (by name or by one of their keywords), each with the tree of its
+       * keywords under it, then the keywords that match.
+       */
+      function wordChips(cons, tags) {
+        var words = {}, inConcept = {}, tagAt = {};
+        S.concepts().forEach(function (c) { words['c:' + U.fold(c.name)] = c.words; c.words.forEach(function (w) { inConcept['t:' + U.fold(w)] = 1; }); });
+        tags.forEach(function (t) { tagAt[t.key] = t; });
+        var q = U.fold(feedQuery || '').trim();
+        if (q.length < 3 || simple()) {
+          var free = tags.filter(function (t) { return !inConcept[t.key]; }), rest = tags.filter(function (t) { return inConcept[t.key]; });
+          var out = [h('div.label-cloud.words-concepts', cons.length ? chipsOf(cons, 0) : h('p.kw-hint', 'No Concepts here. Hold a keyword to make one.'))];
+          var kw = chipsOf(free, 0);
+          if (free.length && rest.length) kw.push(h('span.words-break', { 'aria-hidden': 'true' }));
+          out.push(h('div.label-cloud.words-keywords', kw.concat(chipsOf(rest, 0)), tags.length ? null : h('p.kw-hint', 'No keywords on these papers.')));
+          return out;
+        }
+        function hit(name) { return U.fold(name).indexOf(q) >= 0 || S.aliasesOf(name).some(function (a) { return U.fold(a).indexOf(q) >= 0; }); }
+        var shown = {}, boxes = [];
+        cons.forEach(function (c) {
+          var ws = words[c.key] || [];
+          if (U.fold(c.name).indexOf(q) < 0 && !ws.some(hit)) return;
+          var have = ws.map(function (w) { return tagAt['t:' + U.fold(w)]; }).filter(Boolean);
+          var tree = h('div.chip-tree', { role: 'group', 'aria-label': 'Keywords of ' + c.name });
+          chipsOf(have, 0, true).forEach(function (chip, i) {
+            shown[have[i].key] = 1;
+            tree.appendChild(h('div.chip-tree-line' + (i === have.length - 1 ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }), chip));
+          });
+          boxes.push(h('div.chip-tree-box', chipsOf([c], 0, true), tree));
+        });
+        var found = tags.filter(function (t) { return !shown[t.key] && hit(t.name); });
+        if (!boxes.length && !found.length) return [h('p.kw-hint', 'No Concept or keyword has these letters.')];
+        return [h('div.label-cloud.words-concepts.is-found', boxes), h('div.label-cloud.words-keywords', chipsOf(found, 0, true))];
+      }
       var pages = h('div.kw-pages.feed-pages', secs.map(function (sec, i) { return holdHead(h('div.kw-page' + (i ? '.kw-page' + (i + 1) : '.kw-page1'), sec)); }));
       if (feedPage < 0) feedPage = 0;
       fold.label(PAGE_NAMES[feedPage]);
@@ -6908,6 +6956,7 @@
         var i = Math.round(pages.scrollLeft / (pages.clientWidth || 1));
         if (i === feedPage || i < 0 || i >= secs.length) return;
         feedPage = i;
+        kwRow.node.classList.toggle('is-muted', (filterOpen || chipsAway) && i === 0 && !simple());
         fold.label(PAGE_NAMES[i]);
         Array.prototype.forEach.call(pager.children, function (d, j) { d.classList.toggle('is-on', j === i); });
       }, { passive: true });
@@ -6942,11 +6991,29 @@
       else if (pullBusy) paintPull(0, 'back');
       D.clear(timeRow);
       labelsBox.hidden = false;
-      labelsBox.classList[filterOpen ? 'add' : 'remove']('is-open');
-      el.classList.toggle('has-filter-open', filterOpen);
-      labelsBox.setAttribute('aria-hidden', filterOpen ? 'false' : 'true');
-      if ('inert' in labelsBox) labelsBox.inert = !filterOpen;
+      var open = filterOpen || chipsAway;   // (in the left column of a wide screen: always open)
+      if (chipsAway) fold.paint(true, (netOn ? !!netPick : picked.length) || within);
+      labelsBox.classList[open ? 'add' : 'remove']('is-open');
+      el.classList.toggle('has-filter-open', open && !chipsAway);
+      labelsBox.setAttribute('aria-hidden', open ? 'false' : 'true');
+      if ('inert' in labelsBox) labelsBox.inert = !open;
+      kwRow.node.classList.toggle('is-muted', open && feedPage <= 0 && !simple());
     }
+    // a wide screen: the chips and their sliders go to the left column, the papers fill this one
+    var chipsAway = false;
+    view.chipParts = {
+      away: function (col) {
+        chipsAway = true;
+        col.appendChild(h('p.chipcol-title', 'Public library'));
+        col.appendChild(fold.node); col.appendChild(labelsBox);
+        drawLabels(lastItems);
+      },
+      home: function () {
+        chipsAway = false;
+        el.insertBefore(labelsBox, pullStrip); el.insertBefore(fold.node, pullStrip);
+        drawLabels(lastItems);
+      }
+    };
 
     /** The Concepts a paper has: any of a Concept's keywords among its keyword tags, or in its title, abstract or journal. */
     function conceptKeys(x) {
@@ -6989,14 +7056,19 @@
       return out;
     }
 
-    var PAGE_TITLES = ['Concepts', 'Keywords', 'Journals', 'Authors'];
+    var PAGE_TITLES = ['Concepts and keywords', 'Journals', 'Authors'];
     var openBoxes = {};   // the boxes opened during this visit (all start folded)
     /** What a paper is filed under on a filter page: [{ key, name }]. */
-    function filedUnder(x, page) {
-      if (page === 0) { var cs = {}; S.concepts().forEach(function (c) { cs['c:' + U.fold(c.name)] = c.name; }); return conceptKeys(x).map(function (k) { return { key: k, name: cs[k] || k.slice(2) }; }); }
-      if (page === 1) return tagsOf(x).map(function (t) { return { key: 't:' + U.fold(t), name: t }; });
+    // (page 0, Concepts and keywords: its Concepts, or its keywords when it is in none; both when chips are chosen)
+    function filedUnder(x, page, both) {
+      if (page === 0) {
+        var cs = {}; S.concepts().forEach(function (c) { cs['c:' + U.fold(c.name)] = c.name; });
+        var con = conceptKeys(x).map(function (k) { return { key: k, name: cs[k] || k.slice(2) }; });
+        var tg = tagsOf(x).map(function (t) { return { key: 't:' + U.fold(t), name: t }; });
+        return both ? con.concat(tg) : con.length ? con : tg;
+      }
       // journals: where the paper itself appeared (not the journal you read that brought it, which may be none)
-      if (page === 2) { var jn = x.ref && M.cleanJournal(x.ref.journal || ''); return jn ? [{ key: 'j:' + U.fold(jn), name: shortJournal(jn) }] : []; }
+      if (page === 1) { var jn = x.ref && M.cleanJournal(x.ref.journal || ''); return jn ? [{ key: 'j:' + U.fold(jn), name: shortJournal(jn) }] : []; }
       var roles = ['published', 'shared', 'sent'];
       return (x.sources || []).filter(function (src) { return roles.indexOf(src.role) >= 0; }).map(function (src) { return { key: src.key, name: src.name }; });
     }
@@ -7017,9 +7089,9 @@
       // chips chosen on this page: only their boxes (a paper by two chosen authors stands in both)
       var only = picked.length && activeAt === page ? picked : null;
       list.forEach(function (x) {
-        var under = filedUnder(x, page);
+        var under = filedUnder(x, page, !!only);
         if (only) {
-          if (page === 2) {   // a journal chosen may be the one you read that brought the paper
+          if (page === 1) {   // a journal chosen may be the one you read that brought the paper
             var names = {}, read = readNames().journals;
             Object.keys(read).forEach(function (k) { names[journalKey(read[k])] = shortJournal(M.cleanJournal(read[k])); });
             under.forEach(function (u) { names[u.key] = u.name; });
@@ -7035,8 +7107,15 @@
       });
       // Concepts in the order they were made; the rest by how many papers
       var gs = order.map(function (k) { return groups[k]; });
-      if (page === 0) { var at = {}; S.concepts().forEach(function (c, i) { at['c:' + U.fold(c.name)] = i; }); gs.sort(function (a, b) { return at[a.key] - at[b.key]; }); }
-      else gs.sort(function (a, b) { return b.items.length - a.items.length || a.name.localeCompare(b.name); });
+      if (page === 0) {
+        var at = {}; S.concepts().forEach(function (c, i) { at['c:' + U.fold(c.name)] = i; });
+        gs.sort(function (a, b) {
+          var ca = at[a.key] !== undefined, cb = at[b.key] !== undefined;
+          if (ca && cb) return at[a.key] - at[b.key];
+          if (ca !== cb) return ca ? -1 : 1;
+          return b.items.length - a.items.length || a.name.localeCompare(b.name);
+        });
+      } else gs.sort(function (a, b) { return b.items.length - a.items.length || a.name.localeCompare(b.name); });
       if (!gs.length && !none.length && !news.length) return;
       var host = h('div.boxes-host');
       body.appendChild(host);
@@ -7072,7 +7151,7 @@
               open = true; openBoxes[key] = true; paint();
               var card = list.children[i];
               if (card) { if (!card.classList.contains('is-open')) toggleFeedPreview(card, x, boxCtx); root.setTimeout(function () { card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60); }
-            }) }, cite(x), (page !== 2 || uncategorised) && x.ref && x.ref.journal ? h('i.shelf-cite-journal', ' ' + shortJournal(x.ref.journal)) : null));
+            }) }, cite(x), (page !== 1 || uncategorised) && x.ref && x.ref.journal ? h('i.shelf-cite-journal', ' ' + shortJournal(x.ref.journal)) : null));
           });
           if (!allCites && items.length > CITES) cites.appendChild(h('button.shelf-cite.is-more', { type: 'button', onclick: guard(function () { allCites = true; D.clear(cites); paint(); }) },
             'and ' + plural(items.length - CITES, 'more paper')));
@@ -7165,12 +7244,11 @@
       D.toast('Removed from your Public library');
     }
 
-    /** A paper's chips on a filter page: 0 Concepts, 1 Keywords, 2 Journals, 3 Authors (and those who share with you). */
+    /** A paper's chips on a filter page: 0 Concepts and keywords, 1 Journals, 2 Authors (and those who share with you). */
     var AUTHOR_ROLES = ['published', 'shared', 'sent'];
     function chipsOn(x, page) {
-      if (page === 0) return conceptKeys(x);
-      if (page === 1) return tagsOf(x).map(function (t) { return 't:' + U.fold(t); });
-      if (page === 2) return journalKeys(x);
+      if (page === 0) return conceptKeys(x).concat(tagsOf(x).map(function (t) { return 't:' + U.fold(t); }));
+      if (page === 1) return journalKeys(x);
       return (x.sources || []).filter(function (src) { return AUTHOR_ROLES.indexOf(src.role) >= 0; })
         .map(function (src) { return src.key; });
     }
@@ -8304,7 +8382,7 @@
     var filterOpen = S.getMeta('library_filter_open', '1') !== '0';
     var fold = foldHandle(function () {
       filterOpen = !filterOpen; S.setMeta('library_filter_open', filterOpen ? '1' : '0'); paintFilter();
-    }, ['Concepts', 'Keywords', 'Journals', 'Authors'], guard(function (i) {
+    }, ['Keywords', 'Journals', 'Authors'], guard(function (i) {
       // the topic slider: that page's chips slide in (the swipe's own way), and the shelves follow
       if (i === libPage) return;
       var to = kwPages.children[i].offsetLeft - kwPages.children[0].offsetLeft;
@@ -8351,14 +8429,15 @@
     var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0; }, function () {
       openMainMenu();
     }, 'Menu', [boxBtn]);
-    // four pages side by side, swiped between: Concepts, Keywords, Journals, then the
+    // three pages side by side, swiped between: Concepts and keywords (one page: the Concepts first), Journals, then the
     // authors you read or follow. Each page's name switches all its chips off or on. The time strip sits under them.
     var cloudC = h('div.label-cloud', { role: 'group', 'aria-label': 'Concepts' });
     var cloudK = h('div.label-cloud', { role: 'group', 'aria-label': 'Keywords' });
     var cloudJ = h('div.label-cloud', { role: 'group', 'aria-label': 'Journals' });
     var cloudA = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read or follow' });
-    var PAGES = [['c:', 'Concepts', [cloudC]], ['', 'Keywords', [cloudK]], ['j:', 'Journals', [cloudJ]], ['a:', 'Authors', [cloudA]]];
-    function onPage(k, prefix) { return prefix ? k.indexOf(prefix) === 0 : !/^[cja]:/.test(k); }
+    var PAGES = [['k', 'Keywords', [cloudC, cloudK]], ['j:', 'Journals', [cloudJ]], ['a:', 'Authors', [cloudA]]];
+    // prefix 'k': a Concept or a keyword (the first page); '': a keyword only; 'c:', 'j:', 'a:': a Concept, journal, author
+    function onPage(k, prefix) { return prefix === 'k' ? k.indexOf('c:') === 0 || !/^[cja]:/.test(k) : prefix ? k.indexOf(prefix) === 0 : !/^[cja]:/.test(k); }
     // a keyword's key: its folded name, set apart when it happens to start like a Concept, journal or author key (A:B testing)
     function kwKey(t) { var k = U.fold(t); return /^[cja]:/.test(k) ? '\u0001' + k : k; }
     // each page: its name, and at its right a small square: a cross while chips of the page are on (tapped: they go
@@ -8373,7 +8452,8 @@
         var i = PAGES.indexOf(pg);
         headMemo = null;
         if (activePage() === i && path.length) { go([]); return; }
-        var keys = Array.prototype.map.call(pg[2][0].querySelectorAll('.label-chip[data-key]'), function (c) { return c.getAttribute('data-key'); });
+        var keys = [];
+        pg[2].forEach(function (cl) { Array.prototype.forEach.call(cl.querySelectorAll('.label-chip[data-key]'), function (c) { var k = c.getAttribute('data-key'); if (keys.indexOf(k) < 0) keys.push(k); }); });
         if (keys.length) go(keys);
       }) }, 'All');
       allBtn.paint = function (on) { allBtn.textContent = on ? 'None' : 'All'; allBtn.setAttribute('aria-label', on ? 'Every chip of ' + pg[1] + ' off' : 'Every chip of ' + pg[1] + ' on'); };
@@ -8387,11 +8467,12 @@
       return holdHead(h('div.kw-page' + (i ? '.kw-page' + (i + 1) : '.kw-page1'), h('div.filter-sec.is-open', heads[i], h('div.filter-body', pg[2]))));
     }));
     fitPages(kwPages);
-    var libPage = 0, pageTimer = null;   // the page shown, which also decides the shelves: Concepts to begin with
+    var libPage = 0, pageTimer = null;   // the page shown, which also decides the shelves: Concepts and keywords to begin with
     var pager = h('div.lib-pager', { 'aria-hidden': 'true' }, PAGES.map(function () { return h('span'); }));
     function paintPager() {
       Array.prototype.forEach.call(pager.children, function (d, i) { d.classList.toggle('is-on', i === libPage); });
       fold.label(PAGES[libPage][1]);
+      muteRow();
     }
     kwPages.addEventListener('scroll', function () {
       var w = kwPages.clientWidth || 1, i = Math.round(kwPages.scrollLeft / w);
@@ -8444,12 +8525,31 @@
     // swiping the shelves sideways goes to the next (or previous) topic page, and the shelves follow
     function paintFilter() {
       var on = path.length > 0 || SPANS[span][0] > 0 || starsOnly > 0;
-      fold.paint(filterOpen, on);
-      labelsBox.classList.toggle('is-open', filterOpen);
-      el.classList.toggle('has-filter-open', filterOpen);
-      labelsBox.setAttribute('aria-hidden', filterOpen ? 'false' : 'true');
-      if ('inert' in labelsBox) labelsBox.inert = !filterOpen;
+      var open = filterOpen || chipsAway;   // (in the left column of a wide screen: always open)
+      fold.paint(open, on);
+      labelsBox.classList.toggle('is-open', open);
+      el.classList.toggle('has-filter-open', open && !chipsAway);
+      labelsBox.setAttribute('aria-hidden', open ? 'false' : 'true');
+      if ('inert' in labelsBox) labelsBox.inert = !open;
+      muteRow();
     }
+    // the matches under the search wait while the first page shows them itself (Concepts with their trees, then keywords)
+    function muteRow() { kwRow.node.classList.toggle('is-muted', (filterOpen || chipsAway) && libPage === 0); }
+    // a wide screen: the chips and their sliders go to the left column, the papers fill this one
+    var chipsAway = false;
+    view.chipParts = {
+      away: function (col) {
+        chipsAway = true;
+        col.appendChild(h('p.chipcol-title', mineHere ? 'Personal library' : firstName(visit.name) + '\u2019s library'));
+        col.appendChild(fold.node); col.appendChild(labelsBox);
+        paintFilter();
+      },
+      home: function () {
+        chipsAway = false;
+        el.insertBefore(labelsBox, body); el.insertBefore(fold.node, body);
+        paintFilter();
+      }
+    };
     var observer = null;
 
     function setSpan(i) {
@@ -8493,6 +8593,12 @@
       if (activePage() !== pageOf(key)) { go([key]); return; }
       go(path.indexOf(key) >= 0 ? path.filter(function (k) { return k !== key; }) : path.concat([key]));
     }
+    /** A chip tapped among the matches of the search: the search box empties and that chip alone is on. */
+    function fromSearch(key) {
+      top.set(''); folderQuery = ''; kwRow.update('');
+      headMemo = null;
+      go([key]);
+    }
     /** Only the papers with this keyword (a keyword tapped on a paper's page). */
     view.showTag = function (t) {
       headMemo = null;
@@ -8521,10 +8627,11 @@
 
     // holding a keyword opens its menu (Concepts); a tap chooses it. No dragging.
     var CHIP_HOLD_MS = 450;
-    function chip(name, key, isOn, kind) {
+    function chip(name, key, isOn, kind, tap) {
       var c = h('button.label-chip', { type: 'button', 'class': (isOn ? 'is-on' : '') + (kind === 'concept' ? ' is-concept' : ''), 'aria-pressed': isOn ? 'true' : 'false',
         'data-key': key, style: '--c:' + labelColour(name) }, name);
       cloudOf[key] = 1;
+      if (kind === 'found' || (kind && tap)) { c.addEventListener('click', guard(function () { fromSearch(key); })); return c; }
       if (kind) { c.addEventListener('click', guard(function () { toggleKey(key); })); return c; }
       var timer = null, from = null, held = false;
       function stop() { if (timer) { root.clearTimeout(timer); timer = null; } }
@@ -8574,7 +8681,7 @@
     }
     function buildIndex(list, concepts, who) {
       var names = {};
-      var cs = concepts.map(function (c) { return { key: 'c:' + U.fold(c.name), name: c.name, words: c.words.map(kwKey) }; });
+      var cs = concepts.map(function (c) { return { key: 'c:' + U.fold(c.name), name: c.name, words: c.words.map(kwKey), labels: c.words.slice() }; });
       cs.forEach(function (c) { names[c.key] = c.name; });
       who.forEach(function (a) { names[a.key] = a.name; });
       // which of the people you read an author name is: worked out once per name (the same names recur across papers)
@@ -8609,7 +8716,47 @@
     /** The filters, page by page; a chip that is on is solid, one switched off outlined. Concepts: the same chips, dashed. */
     // the chips stay as they are when the papers' index is the same and every chip switched on has one: only their
     // on and off change (rebuilding thousands of chips took a third of a second on a big library)
-    var labelsFor = null, cloudOf = {};
+    var labelsFor = null, labelsQ = null, cloudOf = {};
+    /**
+     * The first page: Concepts (dashed) first, then the keywords in none of them, then the rest. While the search has
+     * three letters or more: the Concepts that match (by name or by one of their keywords), each with the tree of its
+     * keywords under it, then the keywords that match (by name or alias).
+     */
+    function drawWords(ix, counts, byCount, q) {
+      var names = ix.names;
+      var inConcept = {};
+      ix.concepts.forEach(function (c) { c.words.forEach(function (w) { inConcept[w] = 1; }); });
+      var kws = Object.keys(counts).filter(function (k) { return onPage(k, ''); }).sort(byCount);
+      cloudC.classList.toggle('is-found', !!q);
+      if (!q) {
+        ix.concepts.forEach(function (c) { cloudC.appendChild(chip(c.name, c.key, isOn(c.key, 0), 'concept')); });
+        if (!ix.concepts.length) cloudC.appendChild(h('p.kw-hint', 'No Concepts yet. Hold a keyword to make one.'));
+        var free = kws.filter(function (k) { return !inConcept[k]; }), rest = kws.filter(function (k) { return inConcept[k]; });
+        free.forEach(function (k) { cloudK.appendChild(chip(names[k] || k, k, isOn(k, 0), null)); });
+        if (free.length && rest.length) cloudK.appendChild(h('span.words-break', { 'aria-hidden': 'true' }));
+        rest.forEach(function (k) { cloudK.appendChild(chip(names[k] || k, k, isOn(k, 0), null)); });
+        if (!kws.length) cloudK.appendChild(h('p.kw-hint', 'No keywords here.'));
+        return;
+      }
+      // (every keyword of the library, not only those of the papers the search finds: a tap empties the search)
+      var all = {}, order = [];
+      S.tagCounts().forEach(function (t) { var k = kwKey(t.tag); if (!all[k]) { all[k] = t.tag; order.push(k); } });
+      function hit(name) { return U.fold(name).indexOf(q) >= 0 || S.aliasesOf(name).some(function (a) { return U.fold(a).indexOf(q) >= 0; }); }
+      var shown = {};
+      ix.concepts.forEach(function (c) {
+        if (U.fold(c.name).indexOf(q) < 0 && !c.labels.some(hit)) return;
+        var words = c.words.filter(function (k) { return all[k]; });
+        var tree = h('div.chip-tree', { role: 'group', 'aria-label': 'Keywords of ' + c.name });
+        words.forEach(function (k, i) {
+          shown[k] = 1;
+          tree.appendChild(h('div.chip-tree-line' + (i === words.length - 1 ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
+            chip(all[k], k, isOn(k, 0), 'found')));
+        });
+        cloudC.appendChild(h('div.chip-tree-box', chip(c.name, c.key, isOn(c.key, 0), 'concept', true), tree));
+      });
+      order.forEach(function (k) { if (!shown[k] && !/^[cja]:/.test(k) && hit(all[k])) cloudK.appendChild(chip(all[k], k, isOn(k, 0), 'found')); });
+      if (!cloudC.firstChild && !cloudK.firstChild) cloudK.appendChild(h('p.kw-hint', 'No Concept or keyword has these letters.'));
+    }
     function drawLabels(ix, inside) {
       var names = ix.names;
       // one state for every topic: a cross while chips are on (on any topic), the round arrow while they can come back
@@ -8617,19 +8764,20 @@
       PAGES.forEach(function (pg, i) { heads[i].classList.toggle('has-on', !!path.length); heads[i].box.paint(headState, pg[1]); heads[i].allBtn.paint(activePage() === i && !!path.length); });
       // the chips drawn anew: All / None to a free spot again
       root.setTimeout(function () { Array.prototype.forEach.call(kwPages.children, placeAll); }, 0);
-      if (labelsFor === ix && path.every(function (k) { return cloudOf[k]; })) {
+      var q = U.fold(folderQuery || '').trim();
+      if (q.length < 3) q = '';
+      if (labelsFor === ix && labelsQ === q && path.every(function (k) { return cloudOf[k]; })) {
         [cloudC, cloudK, cloudJ, cloudA].forEach(function (cl, i) {
-          Array.prototype.forEach.call(cl.children, function (c) {
+          Array.prototype.forEach.call(cl.querySelectorAll('.label-chip[data-key]'), function (c) {
             var k = c.getAttribute('data-key');
-            if (!k) return;
-            var on = isOn(k, i);
+            var on = isOn(k, [0, 0, 1, 2][i]);
             if (c.classList.contains('is-on') !== on) { c.classList.toggle('is-on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); }
           });
         });
         paintPager(); paintFilter();
         return;
       }
-      labelsFor = ix; cloudOf = {};
+      labelsFor = ix; labelsQ = q; cloudOf = {};
       [cloudC, cloudK, cloudJ, cloudA].forEach(D.clear);
       // every chip of the papers in view stays, chosen or not (as in the Public library), in a steady order:
       // how many of these papers carry it (and those chosen, even at none)
@@ -8637,30 +8785,18 @@
       ix.list.forEach(function (p) { Object.keys(p.keys).forEach(function (k) { counts[k] = (counts[k] || 0) + 1; }); });
       path.forEach(function (k) { if (!counts[k]) counts[k] = 0; });
       function byCount(a, b) { return counts[b] - counts[a] || String(names[a]).localeCompare(String(names[b])); }
-      // Concepts, in the order they were made
-      ix.concepts.forEach(function (c) { cloudC.appendChild(chip(c.name, c.key, isOn(c.key, 0), 'concept')); });
-      if (!ix.concepts.length) cloudC.appendChild(h('p.kw-hint', 'No Concepts yet. Hold a keyword to make one.'));
-      // Keywords: those these papers have, most papers first
-      Object.keys(counts).filter(function (k) { return onPage(k, ''); }).sort(byCount)
-        .forEach(function (k) { cloudK.appendChild(chip(names[k] || k, k, isOn(k, 1), null)); });
-      if (!cloudK.firstChild) cloudK.appendChild(h('p.kw-hint', 'No keywords here.'));
+      drawWords(ix, counts, byCount, q);
       // Journals, then the authors you read or follow: those these papers have, most papers first
       Object.keys(counts).filter(function (k) { return k.indexOf('j:') === 0; }).sort(byCount)
-        .forEach(function (k) { cloudJ.appendChild(chip(names[k] || k.slice(2), k, isOn(k, 2), 'plain')); });
+        .forEach(function (k) { cloudJ.appendChild(chip(names[k] || k.slice(2), k, isOn(k, 1), 'plain')); });
       if (!cloudJ.firstChild) cloudJ.appendChild(h('p.kw-hint', 'No journal on these papers.'));
       Object.keys(counts).filter(function (k) { return k.indexOf('a:') === 0; }).sort(byCount)
-        .forEach(function (k) { cloudA.appendChild(chip(names[k] || k.slice(2), k, isOn(k, 3), 'plain')); });
+        .forEach(function (k) { cloudA.appendChild(chip(names[k] || k.slice(2), k, isOn(k, 2), 'plain')); });
       if (!cloudA.firstChild) cloudA.appendChild(h('p.kw-hint', ix.authors.length ? 'None of the authors you read or follow wrote these papers.' : 'You do not read or follow any author yet. Find them with the search in Search logic.'));
-      // opened where it was left (Keywords the first time)
+      // opened where it was left
       if (!pagedOnce && S.stats().count) {
         pagedOnce = true;
-        // no Concepts yet: Keywords first (Concepts would put every paper in Uncategorized)
-        var toKeywords = libPage === 0 && !path.length && !S.concepts().length;
-        if (toKeywords) { libPage = 1; fold.label(PAGES[1][1]); }
-        root.setTimeout(guard(function () {
-          kwPages.scrollLeft = kwPages.children[libPage].offsetLeft - kwPages.children[0].offsetLeft;
-          if (toKeywords) render(true);
-        }), 0);
+        root.setTimeout(guard(function () { kwPages.scrollLeft = kwPages.children[libPage].offsetLeft - kwPages.children[0].offsetLeft; }), 0);
       }
       paintPager();
       paintFilter();
@@ -8876,7 +9012,17 @@
       // with two of them is in both), not the other chips these papers have
       var chosenOnPage = path.filter(function (k) { return onPage(k, prefix); });
       var picks;
-      if (prefix === '' && !chosenOnPage.length) {
+      if (prefix === 'k' && !chosenOnPage.length) {
+        // Concepts and keywords, none chosen: a box per Concept (in their order), then the keywords that together cover
+        // most of the papers in no Concept
+        var csets = {};
+        inside.forEach(function (p) { ix.concepts.forEach(function (c) { if (p.keys[c.key] && !skip[c.key]) (csets[c.key] = csets[c.key] || []).push(p.id); }); });
+        picks = ix.concepts.filter(function (c) { return csets[c.key]; }).map(function (c) { return { key: c.key, name: c.name, ids: csets[c.key] }; });
+        var inC = {};
+        picks.forEach(function (pk) { pk.ids.forEach(function (id) { inC[id] = 1; }); });
+        var others = inside.filter(function (p) { return !inC[p.id]; }).map(function (p) { var k = {}; Object.keys(p.keys).forEach(function (x) { if (onPage(x, '')) k[x] = 1; }); return { id: p.id, keys: k }; });
+        if (others.length) picks = picks.concat(G.cover(others, ix.names, skip, 10));
+      } else if (prefix === '' && !chosenOnPage.length) {
         // keywords: the ones that together cover most of these papers
         var kwOnly = inside.map(function (p) { var k = {}; Object.keys(p.keys).forEach(function (x) { if (onPage(x, '')) k[x] = 1; }); return { id: p.id, keys: k }; });
         picks = G.cover(kwOnly, ix.names, skip, 10);

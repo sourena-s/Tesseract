@@ -46,7 +46,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 250));
   await wait(700);
   s = await sizes();
   ok(Math.abs(s.strip - s.pages[1]) <= 1, 'on Keywords, as high as Keywords: ' + s.strip);
-  ok(/Ageing/.test(await page.textContent('.view-folders .kw-page2')), 'its chips are there');
+  ok(/Ageing/.test(await page.textContent('.view-folders .kw-page1')), 'its chips are there');
 
   // ---- a new Concept makes the Concepts page taller: the strip follows when it is shown
   await page.evaluate(() => { const p = document.querySelector('.view-folders .kw-pages'); p.scrollLeft = 0; });

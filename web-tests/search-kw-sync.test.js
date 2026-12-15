@@ -47,6 +47,26 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   ok(au && /243, 182, 63/.test(au.col), 'the marks in colour');
   await page.fill('.view-folders .search-input', ''); await wait(500);
 
+  // ---- the chips open: the first page shows the matches itself, each Concept with its keywords' tree, and the row waits
+  if (!(await page.$('.view-folders .fold-handle.is-open'))) { await page.click('.view-folders .fold-btn'); await wait(500); }
+  await page.fill('.view-folders .search-input', 'gli'); await wait(600);
+  const tree = await page.evaluate(() => { const b = document.querySelector('.view-folders .kw-page1 .chip-tree-box'); return b ? b.querySelector('.is-concept').textContent + ':' + [...b.querySelectorAll('.chip-tree .label-chip')].map((c) => c.textContent).join(',') : ''; });
+  ok(tree === 'Glia:Microglia,Astrocytes' && !(await page.isVisible(row)), 'three letters, chips open: the Concept with its keywords\u2019 tree, no row: ' + tree);
+  const plain = await page.$$eval('.view-folders .kw-page1 .label-cloud:not(.is-found) .label-chip', (n) => n.map((c) => c.textContent));
+  ok(plain.join() === '', 'the keywords that match are in the tree, not again: ' + plain.join());
+  await page.locator('.view-folders .chip-tree .label-chip', { hasText: 'Astrocytes' }).click(); await wait(600);
+  const after = await page.$$eval('.view-folders .pcard .pcard-title', (n) => n.filter((t) => t.offsetWidth).map((t) => t.textContent));
+  ok(await page.inputValue('.view-folders .search-input') === '' && after.length === 1 && /Astrocytes in sleep/.test(after[0]), 'a keyword of the tree tapped: the search empty, its papers: ' + after.join(' | '));
+  await page.fill('.view-folders .search-input', ''); await wait(400);
+  const off = await page.$$eval('.view-folders .kw-page1 .label-chip.is-on', (n) => n.map((c) => c.textContent));
+  for (const t of off) await page.locator('.view-folders .kw-page1 .label-chip.is-on', { hasText: t }).first().click();
+  await wait(400);
+  // no search: the Concepts first (dashed), then the keywords in none of them, then the rest
+  const order = await page.evaluate(() => [...document.querySelectorAll('.view-folders .kw-page1 .label-chip, .view-folders .kw-page1 .words-break')].map((c) => c.classList.contains('words-break') ? '|' : c.textContent + (getComputedStyle(c).borderTopStyle === 'dashed' ? '*' : '')).join(','));
+  ok(order === 'Glia*,Retina,Sleep,|,Astrocytes,Microglia' || order === 'Glia*,Sleep,Retina,|,Astrocytes,Microglia' || /^Glia\*,[A-Za-z]+,[A-Za-z]+,\|,[A-Za-z]+,[A-Za-z]+$/.test(order) && /\|,(Astrocytes,Microglia|Microglia,Astrocytes)$/.test(order), 'Concepts, then keywords in none, then the rest: ' + order);
+  // folded: the matches show in a row under the search
+  await page.click('.view-folders .fold-btn'); await wait(500);
+
   // ---- the search box
   await page.fill('.view-folders .search-input', 'gl'); await wait(500);
   ok(!(await page.isVisible(row)), 'two letters: no chips yet');

@@ -59,7 +59,7 @@ async function phone() {
     const fold = document.querySelector('.view-feed .fold-btn');
     if (fold.getAttribute('aria-expanded') !== 'true') fold.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
     await wait(300);
-    const c = document.querySelector('.view-feed .kw-page3 .label-chip');
+    const c = document.querySelector('.view-feed .kw-page2 .label-chip');
     if (!c) return null;
     window.__follows = 0;
     c.click();
