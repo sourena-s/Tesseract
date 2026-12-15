@@ -6919,8 +6919,10 @@
        * keywords under it, then the keywords that match.
        */
       function wordChips(cons, tags) {
-        var words = {}, inConcept = {}, tagAt = {};
-        S.concepts().forEach(function (c) { words['c:' + U.fold(c.name)] = c.words; c.words.forEach(function (w) { inConcept['t:' + U.fold(w)] = 1; }); });
+        var words = {}, inConcept = {}, tagAt = {}, same = {};
+        S.concepts().forEach(function (c) { same['t:' + U.fold(c.name)] = 1; words['c:' + U.fold(c.name)] = c.words; c.words.forEach(function (w) { inConcept['t:' + U.fold(w)] = 1; }); });
+        // a keyword spelled exactly as a Concept: merged into it (the Concept's chip stands for both)
+        tags = tags.filter(function (t) { return !same[t.key]; });
         tags.forEach(function (t) { tagAt[t.key] = t; });
         var q = U.fold(feedQuery || '').trim();
         if (q.length < 3 || simple()) {
@@ -6946,7 +6948,9 @@
         });
         var found = tags.filter(function (t) { return !shown[t.key] && hit(t.name); });
         if (!boxes.length && !found.length) return [h('p.kw-hint', 'No Concept or keyword has these letters.')];
-        return [h('div.label-cloud.words-concepts.is-found', boxes), h('div.label-cloud.words-keywords', chipsOf(found, 0, true))];
+        var out2 = [h('div.label-cloud.words-concepts.is-found.is-grid', boxes), h('div.label-cloud.words-keywords.is-grid', chipsOf(found, 0, true))];
+        root.setTimeout(function () { out2.forEach(gridChips); }, 0);
+        return out2;
       }
       var pages = h('div.kw-pages.feed-pages', secs.map(function (sec, i) { return holdHead(h('div.kw-page' + (i ? '.kw-page' + (i + 1) : '.kw-page1'), sec)); }));
       if (feedPage < 0) feedPage = 0;
@@ -7005,12 +7009,13 @@
       away: function (col) {
         chipsAway = true;
         col.appendChild(h('p.chipcol-title', 'Public library'));
-        col.appendChild(fold.node); col.appendChild(labelsBox);
+        col.appendChild(top.node); col.appendChild(kwRow.node); col.appendChild(fold.node); col.appendChild(labelsBox);
         drawLabels(lastItems);
       },
       home: function () {
         chipsAway = false;
         el.insertBefore(labelsBox, pullStrip); el.insertBefore(fold.node, pullStrip);
+        el.insertBefore(kwRow.node, el.firstChild); el.insertBefore(top.node, el.firstChild);
         drawLabels(lastItems);
       }
     };
@@ -7024,6 +7029,8 @@
       // in the text: whole words, British and American alike, as the reading logic matches (Tau is not Taurine)
       var said = null;
       var out = cs.filter(function (c) {
+        // a keyword spelled as the Concept is the Concept (one chip, never a leaf of its own tree)
+        if (tags.indexOf(U.fold(c.name)) >= 0) return true;
         return c.words.some(function (w) {
           if (!w) return false;
           if (tags.indexOf(U.fold(w)) >= 0) return true;
@@ -7917,6 +7924,38 @@
   }
 
   /**
+   * Side by side, while searching: the Concept trees and the keywords on one grid, rows a chip high and columns of
+   * one width. A tree takes as many columns as its widest line needs, and a row per chip (and an empty one under it);
+   * the trees go one after another to the right, then below, filling the gaps.
+   */
+  var GRID_COL = 150, GRID_GAP = 10;
+  function gridChips(cloud) {
+    if (!cloud || !cloud.isConnected) return;
+    var on = cloud.classList.contains('is-grid') && !!(cloud.closest && cloud.closest('.chipcol'));
+    var items = Array.prototype.filter.call(cloud.children, function (c) { return c.classList.contains('chip-tree-box') || c.classList.contains('label-chip'); });
+    items.forEach(function (c) { c.style.gridColumn = ''; c.style.gridRow = ''; });
+    cloud.classList.toggle('grid-on', false);
+    if (!on || !items.length) { cloud.style.removeProperty('--gcols'); return; }
+    var w = cloud.clientWidth;
+    if (!w) return;
+    var cols = Math.max(1, Math.floor((w + GRID_GAP) / (GRID_COL + GRID_GAP)));
+    var colW = (w - (cols - 1) * GRID_GAP) / cols;
+    // each one's own width, measured before the grid holds it
+    var need = items.map(function (c) { c.style.width = 'max-content'; var n = c.offsetWidth; c.style.width = ''; return n; });
+    cloud.style.setProperty('--gcols', String(cols));
+    cloud.classList.add('grid-on');
+    items.forEach(function (c, k) {
+      c.style.gridColumn = 'span ' + Math.min(cols, Math.max(1, Math.ceil((need[k] + GRID_GAP) / (colW + GRID_GAP))));
+      if (c.classList.contains('chip-tree-box')) c.style.gridRow = 'span ' + (c.querySelectorAll('.chip-tree-line').length + 2);
+    });
+  }
+  var gridTimer = null;
+  root.addEventListener('resize', function () {
+    root.clearTimeout(gridTimer);
+    gridTimer = root.setTimeout(function () { Array.prototype.forEach.call(doc.querySelectorAll('.label-cloud.is-grid'), gridChips); }, 150);
+  });
+
+  /**
    * A paper's tools, the same in both libraries, left to right: the pen, the PDF (with a saved note, in the Personal
    * library) and the publisher's link. On the citation's last line, at its right, when they fit there (the citation is
    * never cut or narrowed for them); else at the end of the keywords' (or sources') row. An open paper of the Personal
@@ -8541,12 +8580,13 @@
       away: function (col) {
         chipsAway = true;
         col.appendChild(h('p.chipcol-title', mineHere ? 'Personal library' : firstName(visit.name) + '\u2019s library'));
-        col.appendChild(fold.node); col.appendChild(labelsBox);
+        col.appendChild(top.node); col.appendChild(kwRow.node); col.appendChild(fold.node); col.appendChild(labelsBox);
         paintFilter();
       },
       home: function () {
         chipsAway = false;
         el.insertBefore(labelsBox, body); el.insertBefore(fold.node, body);
+        el.insertBefore(kwRow.node, el.firstChild); el.insertBefore(top.node, el.firstChild);
         paintFilter();
       }
     };
@@ -8681,7 +8721,7 @@
     }
     function buildIndex(list, concepts, who) {
       var names = {};
-      var cs = concepts.map(function (c) { return { key: 'c:' + U.fold(c.name), name: c.name, words: c.words.map(kwKey), labels: c.words.slice() }; });
+      var cs = concepts.map(function (c) { return { key: 'c:' + U.fold(c.name), name: c.name, words: c.words.map(kwKey), labels: c.words.slice(), same: kwKey(c.name) }; });
       cs.forEach(function (c) { names[c.key] = c.name; });
       who.forEach(function (a) { names[a.key] = a.name; });
       // which of the people you read an author name is: worked out once per name (the same names recur across papers)
@@ -8702,7 +8742,7 @@
       var out = list.map(function (p) {
         var keys = {};
         p.tags.forEach(function (t) { var k = kwKey(t); keys[k] = 1; if (!names[k]) names[k] = t; });
-        cs.forEach(function (c) { if (c.words.some(function (w) { return keys[w]; })) keys[c.key] = 1; });
+        cs.forEach(function (c) { if (keys[c.same] || c.words.some(function (w) { return keys[w]; })) keys[c.key] = 1; });
         if (p.journal) {
           var j = journalOf[p.journal] || (journalOf[p.journal] = M.cleanJournal(p.journal));
           var jk = 'j:' + U.fold(j); keys[jk] = 1; if (!names[jk]) names[jk] = shortJournal(j);
@@ -8724,9 +8764,12 @@
      */
     function drawWords(ix, counts, byCount, q) {
       var names = ix.names;
-      var inConcept = {};
-      ix.concepts.forEach(function (c) { c.words.forEach(function (w) { inConcept[w] = 1; }); });
-      var kws = Object.keys(counts).filter(function (k) { return onPage(k, ''); }).sort(byCount);
+      var inConcept = {}, same = {};
+      ix.concepts.forEach(function (c) { same[c.same] = 1; c.words.forEach(function (w) { inConcept[w] = 1; }); });
+      // a keyword spelled exactly as a Concept: merged into it (the Concept's chip stands for both, never a leaf)
+      var kws = Object.keys(counts).filter(function (k) { return onPage(k, '') && !same[k]; }).sort(byCount);
+      cloudK.classList.toggle('is-grid', !!q);
+      cloudC.classList.toggle('is-grid', !!q);
       cloudC.classList.toggle('is-found', !!q);
       if (!q) {
         ix.concepts.forEach(function (c) { cloudC.appendChild(chip(c.name, c.key, isOn(c.key, 0), 'concept')); });
@@ -8740,7 +8783,7 @@
       }
       // (every keyword of the library, not only those of the papers the search finds: a tap empties the search)
       var all = {}, order = [];
-      S.tagCounts().forEach(function (t) { var k = kwKey(t.tag); if (!all[k]) { all[k] = t.tag; order.push(k); } });
+      S.tagCounts().forEach(function (t) { var k = kwKey(t.tag); if (!all[k] && !same[k]) { all[k] = t.tag; order.push(k); } });
       function hit(name) { return U.fold(name).indexOf(q) >= 0 || S.aliasesOf(name).some(function (a) { return U.fold(a).indexOf(q) >= 0; }); }
       var shown = {};
       ix.concepts.forEach(function (c) {
@@ -8756,6 +8799,7 @@
       });
       order.forEach(function (k) { if (!shown[k] && !/^[cja]:/.test(k) && hit(all[k])) cloudK.appendChild(chip(all[k], k, isOn(k, 0), 'found')); });
       if (!cloudC.firstChild && !cloudK.firstChild) cloudK.appendChild(h('p.kw-hint', 'No Concept or keyword has these letters.'));
+      root.setTimeout(function () { gridChips(cloudC); gridChips(cloudK); }, 0);
     }
     function drawLabels(ix, inside) {
       var names = ix.names;

@@ -97,14 +97,14 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   ok(await count(again) === 1, 'the library survived the unreadable start');
 
   // Back and Esc close sheets and screens; keys switch tabs
-  await again.click('.view-folders .ribbon-menu');
+  await again.click('.view-folders:not(.is-hidden) .ribbon-menu, .chipcol:not(.is-hidden) .ribbon-menu');
   await again.waitForTimeout(250);
   ok(await again.$('.overlay'), 'a sheet opens');
   await again.goBack();
   await again.waitForTimeout(300);
   ok(!(await again.$('.overlay')), 'Back closes the sheet');
   ok(await again.$('.view-folders:not(.is-hidden)'), 'and stays in Tesseract');
-  await again.click('.view-folders .ribbon-menu');
+  await again.click('.view-folders:not(.is-hidden) .ribbon-menu, .chipcol:not(.is-hidden) .ribbon-menu');
   await again.waitForTimeout(250);
   await again.keyboard.press('Escape');
   await again.waitForTimeout(250);

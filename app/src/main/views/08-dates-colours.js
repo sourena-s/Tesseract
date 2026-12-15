@@ -408,6 +408,38 @@
   }
 
   /**
+   * Side by side, while searching: the Concept trees and the keywords on one grid, rows a chip high and columns of
+   * one width. A tree takes as many columns as its widest line needs, and a row per chip (and an empty one under it);
+   * the trees go one after another to the right, then below, filling the gaps.
+   */
+  var GRID_COL = 150, GRID_GAP = 10;
+  function gridChips(cloud) {
+    if (!cloud || !cloud.isConnected) return;
+    var on = cloud.classList.contains('is-grid') && !!(cloud.closest && cloud.closest('.chipcol'));
+    var items = Array.prototype.filter.call(cloud.children, function (c) { return c.classList.contains('chip-tree-box') || c.classList.contains('label-chip'); });
+    items.forEach(function (c) { c.style.gridColumn = ''; c.style.gridRow = ''; });
+    cloud.classList.toggle('grid-on', false);
+    if (!on || !items.length) { cloud.style.removeProperty('--gcols'); return; }
+    var w = cloud.clientWidth;
+    if (!w) return;
+    var cols = Math.max(1, Math.floor((w + GRID_GAP) / (GRID_COL + GRID_GAP)));
+    var colW = (w - (cols - 1) * GRID_GAP) / cols;
+    // each one's own width, measured before the grid holds it
+    var need = items.map(function (c) { c.style.width = 'max-content'; var n = c.offsetWidth; c.style.width = ''; return n; });
+    cloud.style.setProperty('--gcols', String(cols));
+    cloud.classList.add('grid-on');
+    items.forEach(function (c, k) {
+      c.style.gridColumn = 'span ' + Math.min(cols, Math.max(1, Math.ceil((need[k] + GRID_GAP) / (colW + GRID_GAP))));
+      if (c.classList.contains('chip-tree-box')) c.style.gridRow = 'span ' + (c.querySelectorAll('.chip-tree-line').length + 2);
+    });
+  }
+  var gridTimer = null;
+  root.addEventListener('resize', function () {
+    root.clearTimeout(gridTimer);
+    gridTimer = root.setTimeout(function () { Array.prototype.forEach.call(doc.querySelectorAll('.label-cloud.is-grid'), gridChips); }, 150);
+  });
+
+  /**
    * A paper's tools, the same in both libraries, left to right: the pen, the PDF (with a saved note, in the Personal
    * library) and the publisher's link. On the citation's last line, at its right, when they fit there (the citation is
    * never cut or narrowed for them); else at the end of the keywords' (or sources') row. An open paper of the Personal

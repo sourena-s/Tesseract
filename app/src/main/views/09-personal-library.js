@@ -374,12 +374,13 @@
       away: function (col) {
         chipsAway = true;
         col.appendChild(h('p.chipcol-title', mineHere ? 'Personal library' : firstName(visit.name) + '\u2019s library'));
-        col.appendChild(fold.node); col.appendChild(labelsBox);
+        col.appendChild(top.node); col.appendChild(kwRow.node); col.appendChild(fold.node); col.appendChild(labelsBox);
         paintFilter();
       },
       home: function () {
         chipsAway = false;
         el.insertBefore(labelsBox, body); el.insertBefore(fold.node, body);
+        el.insertBefore(kwRow.node, el.firstChild); el.insertBefore(top.node, el.firstChild);
         paintFilter();
       }
     };
@@ -514,7 +515,7 @@
     }
     function buildIndex(list, concepts, who) {
       var names = {};
-      var cs = concepts.map(function (c) { return { key: 'c:' + U.fold(c.name), name: c.name, words: c.words.map(kwKey), labels: c.words.slice() }; });
+      var cs = concepts.map(function (c) { return { key: 'c:' + U.fold(c.name), name: c.name, words: c.words.map(kwKey), labels: c.words.slice(), same: kwKey(c.name) }; });
       cs.forEach(function (c) { names[c.key] = c.name; });
       who.forEach(function (a) { names[a.key] = a.name; });
       // which of the people you read an author name is: worked out once per name (the same names recur across papers)
@@ -535,7 +536,7 @@
       var out = list.map(function (p) {
         var keys = {};
         p.tags.forEach(function (t) { var k = kwKey(t); keys[k] = 1; if (!names[k]) names[k] = t; });
-        cs.forEach(function (c) { if (c.words.some(function (w) { return keys[w]; })) keys[c.key] = 1; });
+        cs.forEach(function (c) { if (keys[c.same] || c.words.some(function (w) { return keys[w]; })) keys[c.key] = 1; });
         if (p.journal) {
           var j = journalOf[p.journal] || (journalOf[p.journal] = M.cleanJournal(p.journal));
           var jk = 'j:' + U.fold(j); keys[jk] = 1; if (!names[jk]) names[jk] = shortJournal(j);
@@ -557,9 +558,12 @@
      */
     function drawWords(ix, counts, byCount, q) {
       var names = ix.names;
-      var inConcept = {};
-      ix.concepts.forEach(function (c) { c.words.forEach(function (w) { inConcept[w] = 1; }); });
-      var kws = Object.keys(counts).filter(function (k) { return onPage(k, ''); }).sort(byCount);
+      var inConcept = {}, same = {};
+      ix.concepts.forEach(function (c) { same[c.same] = 1; c.words.forEach(function (w) { inConcept[w] = 1; }); });
+      // a keyword spelled exactly as a Concept: merged into it (the Concept's chip stands for both, never a leaf)
+      var kws = Object.keys(counts).filter(function (k) { return onPage(k, '') && !same[k]; }).sort(byCount);
+      cloudK.classList.toggle('is-grid', !!q);
+      cloudC.classList.toggle('is-grid', !!q);
       cloudC.classList.toggle('is-found', !!q);
       if (!q) {
         ix.concepts.forEach(function (c) { cloudC.appendChild(chip(c.name, c.key, isOn(c.key, 0), 'concept')); });
@@ -573,7 +577,7 @@
       }
       // (every keyword of the library, not only those of the papers the search finds: a tap empties the search)
       var all = {}, order = [];
-      S.tagCounts().forEach(function (t) { var k = kwKey(t.tag); if (!all[k]) { all[k] = t.tag; order.push(k); } });
+      S.tagCounts().forEach(function (t) { var k = kwKey(t.tag); if (!all[k] && !same[k]) { all[k] = t.tag; order.push(k); } });
       function hit(name) { return U.fold(name).indexOf(q) >= 0 || S.aliasesOf(name).some(function (a) { return U.fold(a).indexOf(q) >= 0; }); }
       var shown = {};
       ix.concepts.forEach(function (c) {
@@ -589,6 +593,7 @@
       });
       order.forEach(function (k) { if (!shown[k] && !/^[cja]:/.test(k) && hit(all[k])) cloudK.appendChild(chip(all[k], k, isOn(k, 0), 'found')); });
       if (!cloudC.firstChild && !cloudK.firstChild) cloudK.appendChild(h('p.kw-hint', 'No Concept or keyword has these letters.'));
+      root.setTimeout(function () { gridChips(cloudC); gridChips(cloudK); }, 0);
     }
     function drawLabels(ix, inside) {
       var names = ix.names;
