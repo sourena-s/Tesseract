@@ -960,18 +960,21 @@
       else if (noMore && !feedQuery) body.appendChild(h('p.case-status.search-note.caught-up', icon('check', 14), 'You\u2019re all caught up'));
       // (the Simple version with nothing read: only your network's papers are here, and there are no older ones to fetch)
       else if (!feedQuery && bridge.feedMore && !demo && !(simple() && !S.follows().length)) body.appendChild(h('button.btn.btn-quiet.btn-block.feed-load-more', { type: 'button', onclick: guard(loadOlder) }, 'Load more'));
-      if (done.length) {
-        // copied to the Personal library before this visit: after a green line, a green box, folded to author et al. rows
-        body.appendChild(h('div.moved-part', feedBox('Moved to Personal library', '\u0000moved', done.slice(0, 300), false, '#3fae6a')));
+      // the papers one by one (not in boxes): these too, as paper cards under their line; in boxes: each in its box,
+      // folded to author et al. rows
+      function part(cls, name, key, items, uncategorised, colour) {
+        if (boxView) { body.appendChild(h('div.' + cls, feedBox(name, key, items, uncategorised, colour))); return; }
+        var sorted = items.slice().sort(function (a, b) { return pubKey(b.ref).localeCompare(pubKey(a.ref)); });
+        var group = h('div.' + cls + '.is-cards', h('p.tail-title', name, h('span.tail-count', ' ' + sorted.length)));
+        sorted.forEach(function (x) { group.appendChild(feedCard(x)); });
+        body.appendChild(group);
       }
-      if (notices && notices.length) {
-        // corrections, withdrawals and other notices, not papers: last, in a purple box folded to author et al. rows
-        body.appendChild(h('div.notice-part', feedBox('Corrections and notices', '\u0000notices', sameOnce(notices).slice(0, 300), false, '#9b7cf0')));
-      }
-      if (lowPart.length) {
-        // out of scope: after the orange line, a grey box, folded to first author et al. (year) rows, opened to the papers
-        body.appendChild(h('div.low-part', feedBox('Out of scope', '\u0000low', lowPart.slice(0, 300), true)));
-      }
+      // copied to the Personal library before this visit: after a green line
+      if (done.length) part('moved-part', 'Moved to Personal library', '\u0000moved', done.slice(0, 300), false, '#3fae6a');
+      // corrections, withdrawals and other notices, not papers: last, after a purple line
+      if (notices && notices.length) part('notice-part', 'Corrections and notices', '\u0000notices', sameOnce(notices).slice(0, 300), false, '#9b7cf0');
+      // out of scope: after the orange line
+      if (lowPart.length) part('low-part', 'Out of scope', '\u0000low', lowPart.slice(0, 300), true);
     }
     /**
      * Scrolled near the end: the next papers are added under the ones already drawn. Those stay as they are (an open

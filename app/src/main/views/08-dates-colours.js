@@ -329,7 +329,7 @@
     var box = h('div.pcard-preview');
     if (!r) return box;
     box.appendChild(h('div.pv-note-area'));   // your note, shown or written here (My note / Add note)
-    if ((r.authors || []).length) box.appendChild(authorLine(r.authors, true));
+    if ((r.authors || []).length) box.appendChild(authorLine(r.authors, true, null, r));
     var src = M.sourceLine(r);
     var line = [src, r.year, r.doi ? 'doi:' + r.doi : ''].filter(function (x) { return x; }).join(', ');
     if (line) box.appendChild(h('p.pv-source.selectable', line));

@@ -2984,3 +2984,16 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 
 /* a paper's keywords switched on above: first, in chips; its other keywords stay coloured words */
 .pcard-tags .ltag.is-picked { border: 1px solid var(--c) !important; border-radius: 5px; padding: 0 6px; }
+
+/* the papers one by one: the moved, notices and out-of-scope papers as cards, each group under its line and name */
+.moved-part.is-cards, .notice-part.is-cards, .low-part.is-cards { margin: 18px 0 6px; padding-top: 6px; }
+.is-cards > .tail-title { margin: 0 16px 8px; }
+.tail-count { font-weight: 400; }
+.notice-part.is-cards { border-top: 2px solid #9b7cf0; }
+.tail-title { font-size: var(--fs-s); font-weight: 600; color: var(--text-3); }
+
+/* an open paper: 1 the first author, 2 the corresponding author, their institutions under the names */
+.pv-sup { font-size: 0.7em; font-weight: 700; color: #F3B63F; margin-left: 1px; vertical-align: super; line-height: 0; }
+.pv-affil { margin: 2px 0 0; font-size: var(--fs-s); line-height: 1.4; color: var(--text-3); }
+.pv-affil .pv-sup { margin: 0 2px 0 0; }
+html[data-theme="day"] .pv-sup { color: #b0730c; }

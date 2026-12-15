@@ -608,8 +608,20 @@ final class Feed {
                 JSONObject a = as.optJSONObject(i);
                 JSONObject au = a == null ? null : a.optJSONObject("author");
                 if (au == null) continue;
-                out.put(new JSONObject().put("author", new JSONObject().put("id", au.optString("id", "")).put("display_name", au.optString("display_name", "")))
-                    .put("author_position", a.optString("author_position", "")).put("is_corresponding", a.optBoolean("is_corresponding", false)));
+                JSONObject one = new JSONObject().put("author", new JSONObject().put("id", au.optString("id", "")).put("display_name", au.optString("display_name", "")))
+                    .put("author_position", a.optString("author_position", "")).put("is_corresponding", a.optBoolean("is_corresponding", false));
+                // the institution, for the first and the corresponding authors (shown under the authors of an open paper)
+                if ("first".equals(a.optString("author_position", "")) || a.optBoolean("is_corresponding", false)) {
+                    JSONArray insts = a.optJSONArray("institutions");
+                    JSONObject inst = insts == null ? null : insts.optJSONObject(0);
+                    String name = inst == null ? "" : inst.optString("display_name", "");
+                    if (name.isEmpty()) {
+                        JSONArray raw = a.optJSONArray("raw_affiliation_strings");
+                        name = raw == null ? "" : raw.optString(0, "");
+                    }
+                    if (!name.isEmpty()) one.put("inst", name.length() > 200 ? name.substring(0, 200) : name);
+                }
+                out.put(one);
             }
             w.put("authorships", out);
             JSONObject pl = o.optJSONObject("primary_location");

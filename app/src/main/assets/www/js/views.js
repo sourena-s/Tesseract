@@ -6167,15 +6167,27 @@
    * read or follow (highlighted when mark is set), and the last (senior) author always show; a gap reads "\u2026".
    */
   var MAX_AUTHORS = 12;
-  function authorLine(authors, mark, rec) {
+  /**
+   * The open paper's authors. paper (when it carries them): the first author marked 1 and the corresponding author 2,
+   * their institutions in lines under the authors, the marks in colour.
+   */
+  function authorLine(authors, mark, rec, paper) {
     var list = authors || [];
     var line = h('p.pv-authors.selectable');
+    var af = paper && paper.affil ? paper.affil : null;
+    var sups = {};
+    if (af) {
+      if (af.first) sups[0] = ['1'];
+      if (af.corr && af.corrAt >= 0 && af.corrAt < list.length) (sups[af.corrAt] = sups[af.corrAt] || []).push('2');
+    }
     var known = list.map(function (a) { return knownAuthor(a); });
     var keep = list.map(function (a, i) { return list.length <= MAX_AUTHORS || i === list.length - 1 || known[i]; });
     // fill up with the first authors, as many as fit
     var room = MAX_AUTHORS - keep.filter(Boolean).length;
     for (var i = 0; i < list.length && room > 0; i++) if (!keep[i]) { keep[i] = true; room--; }
     var gap = false, first = true, hidden = 0;
+    // the marked authors are always shown
+    Object.keys(sups).forEach(function (k) { if (!keep[k]) { keep[k] = true; } });
     list.forEach(function (a, i) {
       if (!keep[i]) { gap = true; hidden++; return; }
       var p = String(a).split(','), name = p.length > 1 ? (p[1].trim() + ' ' + p[0].trim()) : a;
@@ -6183,12 +6195,18 @@
       else if (gap) line.appendChild(doc.createTextNode('\u2026, '));
       gap = false; first = false;
       line.appendChild(mark && known[i] ? h('mark.pv-known', name) : doc.createTextNode(name));
+      if (sups[i]) line.appendChild(h('sup.pv-sup', sups[i].join(',')));
       var orcid = rec && TESS.records ? TESS.records.orcidOf(rec, a) : '';
       if (orcid) line.appendChild(h('button.orcid-mark', { type: 'button', title: 'ORCID ' + orcid, 'aria-label': 'ORCID of ' + name,
         onclick: guard(function (e) { e.stopPropagation(); bridge.openUrl('https://orcid.org/' + orcid); }) }, 'iD'));
     });
     if (hidden) line.appendChild(h('span.pv-more', ' and ' + plural(hidden, 'other')));
-    return line;
+    if (!af || (!af.first && !af.corr)) return line;
+    // under the names: 1 the first author's institution, 2 the corresponding author's (once when it is the same author)
+    var wrap = h('div.pv-authors-block', line);
+    if (af.first) wrap.appendChild(h('p.pv-affil.selectable', h('sup.pv-sup', af.corr && af.corrAt === 0 ? '1,2' : '1'), ' ' + af.first));
+    if (af.corr && af.corrAt !== 0) wrap.appendChild(h('p.pv-affil.selectable', h('sup.pv-sup', '2'), ' ' + af.corr));
+    return wrap;
   }
 
   function abstractNode(text) {
@@ -6236,7 +6254,7 @@
         } else none.textContent = 'No abstract came with this paper, and none was found online.';
       }
       var al = box.querySelector('.pv-authors');
-      if (al && rec.orcids && rec.orcids.length) al.parentNode.replaceChild(authorLine(r.authors, true, rec), al);
+      if (al && rec.orcids && rec.orcids.length) al.parentNode.replaceChild(authorLine(r.authors, true, rec, r), al);
       if (rec.retracted) { r.retracted = true; markRetracted(card, true); }
       var shown = box.querySelector('.pv-notices');
       if (!shown) {
@@ -6289,7 +6307,7 @@
   function feedPreview(x, ctx) {
     var r = x.ref, share = x.share;
     var box = h('div.pcard-preview');
-    if ((r.authors || []).length) box.appendChild(authorLine(r.authors, true));
+    if ((r.authors || []).length) box.appendChild(authorLine(r.authors, true, null, r));
     var line = [M.sourceLine(r), r.year, r.doi ? 'doi:' + r.doi : ''].filter(function (v) { return v; }).join(', ');
     if (line) box.appendChild(h('p.pv-source.selectable', line));
     if (share && share.by) {
@@ -7295,18 +7313,21 @@
       else if (noMore && !feedQuery) body.appendChild(h('p.case-status.search-note.caught-up', icon('check', 14), 'You\u2019re all caught up'));
       // (the Simple version with nothing read: only your network's papers are here, and there are no older ones to fetch)
       else if (!feedQuery && bridge.feedMore && !demo && !(simple() && !S.follows().length)) body.appendChild(h('button.btn.btn-quiet.btn-block.feed-load-more', { type: 'button', onclick: guard(loadOlder) }, 'Load more'));
-      if (done.length) {
-        // copied to the Personal library before this visit: after a green line, a green box, folded to author et al. rows
-        body.appendChild(h('div.moved-part', feedBox('Moved to Personal library', '\u0000moved', done.slice(0, 300), false, '#3fae6a')));
+      // the papers one by one (not in boxes): these too, as paper cards under their line; in boxes: each in its box,
+      // folded to author et al. rows
+      function part(cls, name, key, items, uncategorised, colour) {
+        if (boxView) { body.appendChild(h('div.' + cls, feedBox(name, key, items, uncategorised, colour))); return; }
+        var sorted = items.slice().sort(function (a, b) { return pubKey(b.ref).localeCompare(pubKey(a.ref)); });
+        var group = h('div.' + cls + '.is-cards', h('p.tail-title', name, h('span.tail-count', ' ' + sorted.length)));
+        sorted.forEach(function (x) { group.appendChild(feedCard(x)); });
+        body.appendChild(group);
       }
-      if (notices && notices.length) {
-        // corrections, withdrawals and other notices, not papers: last, in a purple box folded to author et al. rows
-        body.appendChild(h('div.notice-part', feedBox('Corrections and notices', '\u0000notices', sameOnce(notices).slice(0, 300), false, '#9b7cf0')));
-      }
-      if (lowPart.length) {
-        // out of scope: after the orange line, a grey box, folded to first author et al. (year) rows, opened to the papers
-        body.appendChild(h('div.low-part', feedBox('Out of scope', '\u0000low', lowPart.slice(0, 300), true)));
-      }
+      // copied to the Personal library before this visit: after a green line
+      if (done.length) part('moved-part', 'Moved to Personal library', '\u0000moved', done.slice(0, 300), false, '#3fae6a');
+      // corrections, withdrawals and other notices, not papers: last, after a purple line
+      if (notices && notices.length) part('notice-part', 'Corrections and notices', '\u0000notices', sameOnce(notices).slice(0, 300), false, '#9b7cf0');
+      // out of scope: after the orange line
+      if (lowPart.length) part('low-part', 'Out of scope', '\u0000low', lowPart.slice(0, 300), true);
     }
     /**
      * Scrolled near the end: the next papers are added under the ones already drawn. Those stay as they are (an open
@@ -7739,7 +7760,7 @@
     var box = h('div.pcard-preview');
     if (!r) return box;
     box.appendChild(h('div.pv-note-area'));   // your note, shown or written here (My note / Add note)
-    if ((r.authors || []).length) box.appendChild(authorLine(r.authors, true));
+    if ((r.authors || []).length) box.appendChild(authorLine(r.authors, true, null, r));
     var src = M.sourceLine(r);
     var line = [src, r.year, r.doi ? 'doi:' + r.doi : ''].filter(function (x) { return x; }).join(', ');
     if (line) box.appendChild(h('p.pv-source.selectable', line));
