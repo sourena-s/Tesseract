@@ -254,7 +254,12 @@
       boxBtn.setAttribute('aria-label', boxView ? 'Show the papers one by one' : 'Show the papers in boxes');
     }
     paintBoxBtn();
-    var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; render(); body.scrollTop = 0; }, function () {
+    // the Concepts and keywords that match what is typed: one tapped filters the papers by it
+    var kwRow = kwMatchRow(function (kind, name) {
+      top.set(''); folderQuery = ''; kwRow.update('');
+      go([kind === 'c' ? 'c:' + U.fold(name) : kwKey(name)]);
+    });
+    var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0; }, function () {
       openMainMenu();
     }, 'Menu', [boxBtn]);
     // four pages side by side, swiped between: Concepts, Keywords, Journals, then the
@@ -315,7 +320,7 @@
     var body = h('div.view-body.paper-list', { role: 'list' });
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
     // (papers are added from the three-stripe menu: Add papers)
-    var el = h('section.view.view-folders', top.node, labelsBox, fold.node, body);
+    var el = h('section.view.view-folders', top.node, kwRow.node, labelsBox, fold.node, body);
     // held papers are chosen to be deleted together (not dragged onto a label); leaving, papers swiped left are removed
     var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed) };
     // a note being written: the chips fold away (for now; the setting stays)

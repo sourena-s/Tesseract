@@ -9,13 +9,15 @@
   var BACKOFF = [5000, 30000, 120000, 600000];   // after a failed upload: wait longer each time, then try again
 
   /** Whether the copy `which` (local or server) has changes to write now; flush: the app is being put away. */
-  var SERVER_QUIET = 120000, SERVER_LONGEST = 600000;
+  var SERVER_QUIET = 20000, SERVER_LONGEST = 120000;
+  // how often a device looks whether another one saved a newer copy on the account (only while it is on screen)
+  var CHECK_EVERY = 60000;
   function ready(which, changed, now, flush) {
     var dirty = which + 'Dirty';
     if (!changed || changed <= keep[which]) { keep[dirty] = 0; return false; }
     if (!keep[dirty]) keep[dirty] = now;
     // the copy in your folder: a few seconds after a change; the copy on your account (the whole library over the
-    // network): after two quiet minutes, at least every ten, and at once when the app is put away
+    // network): after 20 quiet seconds, at least every two minutes, and at once when the app is put away
     // (the first copy to an account goes as soon as the folder's, so a new account is never long without one)
     var slow = which === 'server' && keep.server > 0;
     var quiet = slow ? SERVER_QUIET : QUIET, longest = slow ? SERVER_LONGEST : LONGEST;
@@ -26,7 +28,19 @@
    * (papers and what you read are added, nothing is removed), so a new or emptied phone or browser never replaces a
    * fuller copy. Skipped when the account copy is the one this device saved last; tried again later when offline.
    */
-  var pull = { done: false, busy: false, tried: 0 };
+  var pull = { done: false, busy: false, tried: 0, checked: 0 };
+  /**
+   * Another device's changes: while this one is on screen, every minute (and when it comes back on screen) it asks
+   * the account when its copy was last saved; a copy newer than the one this device knows is brought in as at the
+   * first start (papers and what you read are added, nothing is removed).
+   */
+  function checkAccount(now) {
+    if (!pull.done || pull.busy || keep.busy || doc.hidden || now - pull.checked < CHECK_EVERY) return;
+    pull.checked = now;
+    pull.done = false; pull.tried = 0;
+    pullFirst();
+  }
+  doc.addEventListener('visibilitychange', function () { if (!doc.hidden) pull.checked = 0; });
   function pullFirst() {
     if (pull.done || pull.busy || !accountReady() || Date.now() - pull.tried < 30000) return;
     pull.busy = true;
@@ -169,6 +183,8 @@
       return text;
     }
     if (accountReady() && pull.done && !flush) keepNotes(now);
+    // (before anything else: a device where nothing changed still looks for the others' changes)
+    if (accountReady() && !visit) checkAccount(now);
     if (!changed && !force) return;
     if (hasDataFolder() && (force || ready('local', changed, now, flush)) && hasSome()) {
       keep.local = Math.max(changed, 1);
