@@ -60,9 +60,11 @@ const NEURON = { id: 'https://openalex.org/W4414671868', doi: 'https://doi.org/1
   await dots(pc); await pc.locator('.pcard-title').click(); await wait(300);
   ok(!(await pc.evaluate((c) => c.classList.contains('is-open'))) && !(await pc.locator(':scope > .pcard-toolwin').isVisible()), 'a tap on the paper itself only folds it (the paper stays closed)');
   await pc.locator('.pcard-title').click(); await wait(500);
-  ok(await pc.evaluate((c) => c.classList.contains('is-open')) && await pc.locator('.pcard-head > .acts-side .pcard-link').isVisible() && !(await pc.locator(':scope > .pcard-dots').isVisible()), 'an open paper: no dots; its tools in a column beside the title');
-  const order = await pc.evaluate((c) => [...c.querySelectorAll('.acts-side .pcard-link, .acts-side .pcard-pdf, .acts-side .pcard-edit')].filter((b) => b.offsetWidth).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((b) => b.classList.contains('pcard-link') ? 'link' : b.classList.contains('pcard-pdf') ? 'pdf' : 'pen'));
-  ok(order.join() === 'link,pdf,pen' || order.join() === 'link,pen', 'top to bottom: the link, the PDF, the pen: ' + order.join());
+  ok(await pc.evaluate((c) => c.classList.contains('is-open') && !c.classList.contains('tools-side') && !c.classList.contains('tools-open')) && await pc.locator(':scope > .pcard-dots').isVisible(), 'an open paper: still the three dots, nothing opened by itself');
+  await dots(pc);
+  const order = await pc.evaluate((c) => [...c.querySelectorAll('.pcard-toolwin .pcard-link, .pcard-toolwin .pcard-pdf, .pcard-toolwin .pcard-edit')].filter((b) => b.offsetWidth).map((b) => b.classList.contains('pcard-link') ? 'link' : b.classList.contains('pcard-pdf') ? 'pdf' : 'pen'));
+  ok(order.length >= 2 && order.indexOf('link') >= 0 && order.indexOf('pen') >= 0, 'its dots tapped: the tools: ' + order.join());
+  await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await wait(300);
   await pc.locator('.pcard-title').click(); await wait(500);
   await dots(pc);
   const calls = () => page.evaluate(() => window.Android.__calls.filter((c) => c[0] === 'openUrl' || c[0] === 'downloadPdf' || c[0] === 'openPdf').map((c) => c[0] + ' ' + (Array.isArray(c[2]) ? c[2].join(',') : c[1])));

@@ -75,7 +75,10 @@ async function firstStart() {
   ok(await first.locator('.pcard-toolwin .pcard-link').isVisible() && await first.locator('.pcard-toolwin .pcard-edit').isVisible(), 'tapped: its link and its pen');
   await page.mouse.click(200, 40); await wait(200);
   await first.click(); await wait(700);
-  ok(/Owls see well/.test(await first.textContent()) && await first.locator('.acts-side .pcard-pdf').isVisible(), 'tapped: its abstract, and Find PDF in its tools beside the title');
+  ok(/Owls see well/.test(await first.textContent()) && await first.locator(':scope > .pcard-dots').isVisible(), 'tapped: its abstract, the three dots kept');
+  await first.locator(':scope > .pcard-dots').click(); await wait(300);
+  ok(await first.locator('.pcard-toolwin .pcard-pdf').isVisible(), 'the dots tapped: Find PDF in its tools');
+  await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await wait(300);
   await first.locator('.pcard-title').click(); await wait(500);
   // the pen: the record, without AI, Concepts or keywords; what the paper has is kept
   await page.evaluate(() => { window.__asked = []; window.Android.__ai = (u, b) => { window.__asked.push(b); return { status: 200, body: '{}' }; }; window.Android.secretSet('gemini_key', 'K'); });

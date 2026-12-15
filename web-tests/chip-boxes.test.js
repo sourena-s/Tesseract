@@ -13,7 +13,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   const page = app.page, wait = (ms) => page.waitForTimeout(ms || 400);
   await page.evaluate(() => {
     const S = TESS.store;
-    S.setConcepts([{ name: 'Dementia', words: ['Tau', 'Amyloid'] }, { name: 'Eyes', words: ['Vision'] }, { name: 'Sleep', words: ['Melatonin'] }]);
+    S.setConcepts([{ name: 'Dementia', words: ['Tau', 'Amyloid'] }, { name: 'Eyes', words: ['Vision'] }, { name: 'Sleep', words: ['Melatonin'] }, { name: 'Proteins', words: ['Tau'] }]);
     S.insert({ type: 'article', title: 'Tau alone', doi: '10.1/a', journal: 'Brain', year: 2025, authors: ['Alba, T'], tags: ['Tau'] });
     S.insert({ type: 'article', title: 'Vision alone', doi: '10.1/b', journal: 'Brain', year: 2024, authors: ['Strix, B'], tags: ['Vision'] });
     S.insert({ type: 'article', title: 'Tau and vision', doi: '10.1/c', journal: 'Brain', year: 2023, authors: ['Noctua, A'], tags: ['Tau', 'Vision'] });
@@ -37,6 +37,9 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await tap('Dementia');
   const leaves = await page.$$eval('.view-folders .kw-page1 .chip-tree-box .chip-tree .label-chip', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '+' : '')));
   ok(leaves.join() === 'Tau+,Amyloid+', 'Dementia on: its tree, its leaves on: ' + leaves.join());
+  const trees = await page.$$eval('.view-folders .kw-page1 .chip-tree-box > .label-chip', (n) => n.map((c) => c.textContent));
+  const below = await page.evaluate(() => { const t = document.querySelector('.view-folders .kw-page1 .chip-tree-box'), c = [...t.parentNode.children].filter((x) => x !== t && x.classList.contains('label-chip')); return c.length && c.every((x) => x.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1); });
+  ok(trees.join() === 'Dementia' && below, 'only its tree opens (not Proteins, which shares Tau), the other Concepts below it: ' + trees.join());
   await tap('Amyloid'); await tap('Eyes');
   let b = await names('.view-folders');
   ok(JSON.stringify(b) === '["Dementia","Eyes"]' && JSON.stringify(await counts('.view-folders')) === '["2","2"]', 'Personal, Dementia with Tau only and Eyes: their two boxes, the paper with both in each (' + b + ' ' + await counts('.view-folders') + ')');

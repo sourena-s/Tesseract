@@ -45,6 +45,17 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   ok(au && /Bubo Strix1/.test(au.line) && /Asio Otus2/.test(au.line), 'the first author marked 1, the corresponding author 2: ' + (au && au.line));
   ok(au && au.aff.join('|') === '1 Leiden University|2 Erasmus MC', 'their institutions under the names: ' + (au && au.aff.join('|')));
   ok(au && /243, 182, 63/.test(au.col), 'the marks in colour');
+  // the first author corresponding: only 1, one line; someone else at the same institution: 1 too, the line once
+  await page.evaluate(() => TESS.store.importRefs([
+    TESS.model.normalizeRef({ type: 'article', title: 'Owls nest alone', doi: '10.5555/af.2', authors: ['Strix, Bubo', 'Alba, Tyto'], affil: { first: 'Leiden University', corr: 'Leiden University', corrAt: 0 } }),
+    TESS.model.normalizeRef({ type: 'article', title: 'Owls nest together', doi: '10.5555/af.3', authors: ['Strix, Bubo', 'Alba, Tyto'], affil: { first: 'Leiden University', corr: 'Leiden University', corrAt: 1 } })]));
+  for (const [t, want] of [['alone', 'Bubo Strix1, Tyto Alba'], ['together', 'Bubo Strix1, Tyto Alba1']]) {
+    await page.fill('.view-folders .search-input', 'nest ' + t); await wait(700);
+    await page.locator('.view-folders .pcard', { hasText: 'Owls nest ' + t }).locator('.pcard-title').click(); await wait(600);
+    const r = await page.evaluate(() => { const c = document.querySelector('.view-folders .pcard.is-open'); return c ? c.querySelector('.pv-authors').textContent + ' | ' + [...c.querySelectorAll('.pv-affil')].map((p) => p.textContent).join('|') : ''; });
+    ok(r === want + ' | 1 Leiden University', 'one number per institution, each line once (' + t + '): ' + r);
+    await page.locator('.view-folders .pcard.is-open .pcard-title').click(); await wait(400);
+  }
   await page.fill('.view-folders .search-input', ''); await wait(500);
 
   // ---- the chips open: the first page shows the matches itself, each Concept with its keywords' tree, and the row waits
@@ -103,7 +114,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   // back on screen (as when the laptop's tab is looked at again): it asks the account at once
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   ok(await until(() => page.evaluate(() => TESS.store.all({}).some((r) => r.doi === '10.5555/phone.1')), 12000), 'the paper added on the other device is here');
-  ok(await page.evaluate(() => TESS.store.all({}).length) === 5, 'and nothing was removed');
+  ok(await page.evaluate(() => TESS.store.all({}).length) === 7, 'and nothing was removed');
 
   // ---- the split bar: three places; a tap or hold on an empty place among the chips; bright yellow up or down
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);

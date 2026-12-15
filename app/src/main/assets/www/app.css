@@ -3061,5 +3061,11 @@ html[data-theme="day"] .pv-sup { color: #b0730c; }
 body.is-wide .chipcol .topic-btn { width: auto; padding: 0 10px; }
 body.is-wide .chipcol .topic-btn .topic-word { display: inline; }
 body.is-simple .topic-btn { display: none !important; }
-.view.split-full > .fold-handle { margin-bottom: 8px; }
+/* all the way down: the split bar stays at the bottom, its yellow button clear of the tabs */
+.view.split-full > .fold-handle { flex: none !important; display: flex !important; margin-bottom: 18px; position: relative; z-index: 3; }
 .view-feed.is-net .topic-btn { display: none !important; }
+/* a tree takes its own row: the other chips below it, not beside it */
+.label-cloud > .chip-tree-box.is-on-tree { flex: 0 0 100%; margin-right: 0; }
+/* ORCID beside an author: the same green iD, small and raised like a superscript */
+.orcid-mark { width: 10px; height: 10px; margin: 0 1px 0 1px; font: 700 6px/1 var(--sans); vertical-align: .6em; letter-spacing: -.02em; position: relative; }
+.orcid-mark::after { content: ''; position: absolute; inset: -8px; }   /* still easy to tap */
