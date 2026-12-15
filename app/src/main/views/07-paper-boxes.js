@@ -600,7 +600,7 @@
     return h('button.pcard-share-chip.tool-share', { type: 'button', 'aria-label': 'Share this paper', onclick: guard(function (e) {
       if (e) e.stopPropagation();   // the paper itself does not open
       shareBox(card, x, ctx);
-    }) }, icon('share', 13), 'Share');
+    }) }, icon('share', 16));
   }
   /** Share for a paper's dots: a paper swiped right, or saved to your Personal library by a swipe. */
   function shareLead(card) {
