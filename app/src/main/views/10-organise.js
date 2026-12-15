@@ -1706,6 +1706,24 @@
     function nameDialog(title, lead, start, confirmLabel, done) {
       var input = h('input.input.org-dialog-input', { type: 'text', 'aria-label': title, autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done', placeholder: 'Keyword name' });
       input.value = start || '';
+      // in place: the tools' bar shows the line, the box and its tick and cross while the name is typed
+      if (bar && bar.isConnected && !bar.hidden) {
+        var ok = h('button.org-kw-ok', { type: 'button', 'aria-label': confirmLabel }, icon('check', 18));
+        var no = h('button.org-kw-no', { type: 'button', 'aria-label': 'Cancel' }, icon('close', 18));
+        [ok, no].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
+        var row = h('div.org-name-row', lead ? h('p.org-dialog-lead', lead) : null, h('span.org-kw-new.org-name-box', input, ok, no));
+        bar.classList.add('is-naming');
+        bar.appendChild(row);
+        var finish = function (v) { if (row.parentNode) row.parentNode.removeChild(row); bar.classList.remove('is-naming'); input.blur(); if (v) done(v); };
+        ok.addEventListener('click', guard(function () { finish(input.value.replace(/\s+/g, ' ').trim()); }));
+        no.addEventListener('click', function () { finish(''); });
+        input.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); guard(function () { finish(input.value.replace(/\s+/g, ' ').trim()); })(); }
+          else if (e.key === 'Escape') finish('');
+        });
+        root.setTimeout(function () { input.focus(); input.select(); }, 60);
+        return;
+      }
       var entry = D.dialog({ title: title, confirm: confirmLabel,
         body: h('div', lead ? h('p.org-dialog-lead', lead) : null, input),
         onConfirm: guard(function () {
