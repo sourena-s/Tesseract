@@ -112,16 +112,34 @@
    * stops the topics (Concepts, Keywords, Journals, Authors); sliding or tapping it picks the topic, and the wide arrow
    * under it folds the filters away or opens them. label(name) moves the knob to that topic.
    */
-  function foldHandle(onTap, names, onPick) {
-    var label = h('span.fold-label');
-    // the toggle: a small button on the middle of the thick line; a tap opens or folds the chips (a drag too)
+  // the chip window's height: a third of the tallest the screen has been this way round, not of what the keyboard
+  // leaves (the keyboard used to shrink it, and the split moved each time it came and went)
+  var tallest = 0, wideAs = 0;
+  function chipsHeight() {
+    var w = root.innerWidth, hh = root.innerHeight;
+    if (Math.abs(w - wideAs) > 40) { wideAs = w; tallest = 0; }   // turned round: measured again
+    if (hh > tallest) {
+      tallest = hh;
+      root.document.documentElement.style.setProperty('--chips-h', Math.max(44, Math.round((tallest - 150) / 3 - 40)) + 'px');
+    }
+  }
+  root.addEventListener('resize', chipsHeight);
+  chipsHeight();
+
+  /**
+   * The split bar between the chips and the papers: three places, folded up (papers only), in the middle (as it was)
+   * and all the way down (chips only). Its button: a tap opens or folds; a drag down or up moves one place
+   * (onDrag(+1 / -1)). Bright yellow when all the way up or down. names: the topics (Keywords, Journals, Authors),
+   * chosen with a button beside the search box (fold.topic), tapped through in turn.
+   */
+  function foldHandle(onTap, names, onPick, onDrag) {
     var grip = h('span.fold-grip', { 'aria-hidden': 'true' }, icon('down', 14));
-    var btn = h('button.fold-btn', { type: 'button' }, names ? null : label, grip);
-    var drag = null, isOpen = false;
+    var btn = h('button.fold-btn', { type: 'button' }, grip);
+    var drag = null, place = 0;   // 0 folded up, 1 the middle, 2 all the way down
     btn.addEventListener('click', guard(function (e) {
       if (e.detail === 0) { onTap(); return; }   // the keyboard
       if (drag && drag.done) return;
-      onTap();   // open or folded: a tap does the other
+      onTap();
     }));
     btn.addEventListener('pointerdown', function (e) {
       if (e.button) return;
@@ -131,32 +149,65 @@
     btn.addEventListener('pointermove', function (e) {
       if (!drag || drag.done || e.pointerId !== drag.id) return;
       var dy = e.clientY - drag.y;
-      // follows the finger a little, the way it may go
-      var pull = isOpen ? Math.max(-22, Math.min(0, dy)) : Math.min(22, Math.max(0, dy));
+      // follows the finger a little, the ways it may go
+      var lo = place > 0 ? -22 : 0, hi = place < 2 ? 22 : 0;
+      var pull = Math.max(lo, Math.min(hi, dy));
       grip.style.transform = pull ? 'translateY(' + pull + 'px)' : '';
       btn.classList.toggle('is-pulling', !!pull);
-      if ((isOpen && dy < -24) || (!isOpen && dy > 24)) { drag.done = true; grip.style.transform = ''; btn.classList.remove('is-pulling'); guard(onTap)(); }
+      var dir = dy > 24 && place < 2 ? 1 : dy < -24 && place > 0 ? -1 : 0;
+      if (dir) {
+        drag.done = true; grip.style.transform = ''; btn.classList.remove('is-pulling');
+        if (onDrag) guard(onDrag)(dir); else guard(onTap)();
+      }
     });
     function end() { grip.style.transform = ''; btn.classList.remove('is-pulling'); if (drag && !drag.done) drag = null; else root.setTimeout(function () { drag = null; }, 0); }
     btn.addEventListener('pointerup', end);
     btn.addEventListener('pointercancel', end);
-    // with topics: the slider, and under it one wide grip (the whole width) that folds the topics away or opens them
-    var btns = [btn];
-    var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic') : null;
-    var node = names ? h('div.fold-handle.has-topics', slider.node, btn) : h('div.fold-handle', h('span.fold-line'), btn, h('span.fold-line'));
-    return { node: node, label: function (t) {
-      if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); return; }
-      label.textContent = t || ''; label.hidden = !t;
-    }, below: function (el) { node.insertBefore(el, btn); },   // the time slider, under the topic slider
-    paint: function (open, active) {
-      isOpen = !!open;
-      node.classList.toggle('is-open', open);
-      node.classList.toggle('has-filter', !!active && !open);
-      btns.forEach(function (b) {
-        b.setAttribute('aria-expanded', open ? 'true' : 'false');
-        b.setAttribute('aria-label', open ? 'Fold the filters away' : 'Show the filters');
-      });
-    } };
+    // the topic: a button beside the search box, tapped through Keywords, Journals, Authors
+    var TOPIC_ICONS = ['tag', 'journal', 'author'];
+    var topicAt = 0, topic = null;
+    if (names) {
+      topic = h('button.icon-btn.topic-btn', { type: 'button', onclick: guard(function () { onPick((topicAt + 1) % names.length); }) });
+    }
+    function paintTopic(i) {
+      if (!topic) return;
+      topicAt = i;
+      D.clear(topic);
+      topic.appendChild(icon(TOPIC_ICONS[i] || 'tag', 20));
+      topic.appendChild(h('span.topic-word', names[i]));
+      topic.setAttribute('aria-label', 'Chips: ' + names[i] + '. Tap for ' + names[(i + 1) % names.length]);
+    }
+    paintTopic(0);
+    var node = names ? h('div.fold-handle.has-topics', btn) : h('div.fold-handle', h('span.fold-line'), btn, h('span.fold-line'));
+    return { node: node, topic: topic, label: function (t) { if (names) { var i = names.indexOf(t); if (i >= 0) paintTopic(i); } },
+      below: function (el) { node.insertBefore(el, btn); },   // the time slider
+      paint: function (open, active, full) {
+        place = !open ? 0 : full ? 2 : 1;
+        node.classList.toggle('is-open', !!open);
+        node.classList.toggle('is-full', !!(open && full));
+        btn.classList.toggle('is-edge', place !== 1);   // all the way up or down: bright yellow
+        node.classList.toggle('has-filter', !!active && !open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.setAttribute('aria-label', open ? 'Fold the filters away' : 'Show the filters');
+      } };
+  }
+
+  /** Wired to a chip window: a tap or a hold on an empty place in it sends the split all the way down, then all the way up. */
+  function emptyTapSplits(box, onEmpty) {
+    var hold = null, held = false;
+    function empty(t) { return !(t.closest && t.closest('button, a, input, textarea, select, label, [role=button], .chip-tree-line, .lib-span')); }
+    box.addEventListener('pointerdown', function (e) {
+      held = false;
+      if (e.button || !empty(e.target)) return;
+      var x = e.clientX, y = e.clientY;
+      root.clearTimeout(hold);
+      hold = root.setTimeout(function () { held = true; guard(onEmpty)(); }, 550);
+      box.addEventListener('pointermove', function mv(m) { if (Math.abs(m.clientX - x) + Math.abs(m.clientY - y) > 10) { root.clearTimeout(hold); box.removeEventListener('pointermove', mv); } });
+    });
+    function stop() { root.clearTimeout(hold); }
+    box.addEventListener('pointerup', stop);
+    box.addEventListener('pointercancel', stop);
+    box.addEventListener('click', function (e) { if (held) { held = false; return; } if (empty(e.target)) guard(onEmpty)(); });
   }
 
   function spanSlider(at, onSet) {
@@ -213,15 +264,26 @@
     var span = SPAN_ALL;
     // as in the Public library: the arrow between the chips and the papers opens and folds the filters; X takes them off
     var filterOpen = S.getMeta('library_filter_open', '1') !== '0';
+    var splitFull = false;   // the split all the way down: the chips alone
+    function setSplit(open, full) {
+      filterOpen = open; splitFull = open && full;
+      S.setMeta('library_filter_open', filterOpen ? '1' : '0'); paintFilter();
+    }
     var fold = foldHandle(function () {
-      filterOpen = !filterOpen; S.setMeta('library_filter_open', filterOpen ? '1' : '0'); paintFilter();
+      // a tap: folded up opens to the middle; the middle folds up; all the way down comes back to the middle
+      setSplit(!filterOpen || splitFull, false);
     }, ['Keywords', 'Journals', 'Authors'], guard(function (i) {
       // the topic slider: that page's chips slide in (the swipe's own way), and the shelves follow
       if (i === libPage) return;
       var to = kwPages.children[i].offsetLeft - kwPages.children[0].offsetLeft;
       if (kwPages.clientWidth) { kwPages.slideTo(i); return; }   // the scroll does the rest
       libPage = i; paintPager(); kwPages.scrollLeft = to; render(true);   // the filters folded away: the papers alone
-    }));
+    }), function (dir) {
+      // dragged one place down or up: folded up, the middle, all the way down
+      var at = !filterOpen ? 0 : splitFull ? 2 : 1;
+      at = Math.max(0, Math.min(2, at + dir));
+      setSplit(at > 0, at === 2);
+    });
     // on the split bar, at its left: one button; tapped, it goes all papers, then only one star, only two, only three,
     // and back (another member's library: their stars are not shared, so it hides)
     var starsOnly = 0;   // all papers at first
@@ -261,7 +323,7 @@
     });
     var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0; }, function () {
       openMainMenu();
-    }, 'Menu', [boxBtn]);
+    }, 'Menu', [fold.topic, boxBtn]);
     // three pages side by side, swiped between: Concepts and keywords (one page: the Concepts first), Journals, then the
     // authors you read or follow. Each page's name switches all its chips off or on. The time strip sits under them.
     var cloudC = h('div.label-cloud', { role: 'group', 'aria-label': 'Concepts' });
@@ -320,6 +382,8 @@
     var labelsBox = h('div.labels-top.filter-panel.lib-top',
       h('div.labels-inner', pager, h('div.feed-filters', h('div.filter-secs', kwPages))));
     fold.below(slider.node);
+    // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
+    emptyTapSplits(labelsBox, function () { if (chipsAway) return; if (splitFull) setSplit(false, false); else setSplit(true, true); });
     var body = h('div.view-body.paper-list', { role: 'list' });
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
     // (papers are added from the three-stripe menu: Add papers)
@@ -358,10 +422,12 @@
     // swiping the shelves sideways goes to the next (or previous) topic page, and the shelves follow
     function paintFilter() {
       var on = path.length > 0 || SPANS[span][0] > 0 || starsOnly > 0;
+      if (!filterOpen) splitFull = false;
       var open = filterOpen || chipsAway;   // (in the left column of a wide screen: always open)
-      fold.paint(open, on);
+      fold.paint(open, on, splitFull && !chipsAway);
       labelsBox.classList.toggle('is-open', open);
       el.classList.toggle('has-filter-open', open && !chipsAway);
+      el.classList.toggle('split-full', open && splitFull && !chipsAway);
       labelsBox.setAttribute('aria-hidden', open ? 'false' : 'true');
       if ('inert' in labelsBox) labelsBox.inert = !open;
       muteRow();
@@ -401,6 +467,7 @@
 
     /** Choose these keywords: kept in the history, so the back button steps through it. */
     function go(next) {
+      next = withLeaves(next, path);
       hist = hist.slice(0, hi + 1);
       hist.push(next.slice());
       hi = hist.length - 1;
@@ -415,8 +482,33 @@
     function pageOf(k) { for (var i = 0; i < PAGES.length; i++) if (onPage(k, PAGES[i][0])) return i; return -1; }
     /** The page whose chips filter (-1: none). */
     function activePage() { return path.length ? pageOf(path[0]) : -1; }
+    // a Concept switched on brings all its keywords (its tree's leaves) on; each can then be switched off and on alone,
+    // and the Concept stands for the leaves on (and a keyword spelled as it). cmap: the Concepts by key (buildIndex).
+    var cmap = {};
+    function leavesOf(k) {
+      if (k.indexOf('c:') !== 0) return null;
+      if (!cmap[k]) S.concepts().forEach(function (c) { if ('c:' + U.fold(c.name) === k) cmap[k] = { key: k, words: c.words.map(kwKey), same: kwKey(c.name) }; });
+      return cmap[k] || null;
+    }
+    /** next, with the leaves of each Concept just switched on (not on in before) switched on too. */
+    function withLeaves(next, before) {
+      var out = next.slice();
+      next.forEach(function (k) {
+        var c = before.indexOf(k) < 0 && leavesOf(k);
+        if (c) c.words.forEach(function (w) { if (out.indexOf(w) < 0) out.push(w); });
+      });
+      return out;
+    }
+    /** A keyword on only as a leaf of a Concept that is on (it makes no box or filter of its own). */
+    function absorbed(k) { return k.indexOf('c:') !== 0 && path.some(function (c) { var x = leavesOf(c); return x && x.words.indexOf(k) >= 0; }); }
+    /** Whether a paper has a chip; a Concept on: one of its leaves that are on, or the keyword spelled as it. */
+    function hasKey(p, k) {
+      var c = path.indexOf(k) >= 0 && leavesOf(k);
+      if (!c) return !!p.keys[k];
+      return !!(p.keys[c.same] || c.words.some(function (w) { return path.indexOf(w) >= 0 && p.keys[w]; }));
+    }
     /** A paper stays if it has one of the chips switched on (or none is). */
-    function keeps(p) { return !path.length || path.some(function (k) { return p.keys[k]; }); }
+    function keeps(p) { return !path.length || path.some(function (k) { return hasKey(p, k); }); }
     // one page filters at a time: the chips of every other page show off. headMemo: the chips switched off by a page's
     // square, to bring back
     var headMemo = null;
@@ -425,7 +517,10 @@
     function toggleKey(key) {
       headMemo = null;
       if (activePage() !== pageOf(key)) { go([key]); return; }
-      go(path.indexOf(key) >= 0 ? path.filter(function (k) { return k !== key; }) : path.concat([key]));
+      var c = leavesOf(key);
+      // a Concept off: its leaves go with it (on again: all of them again)
+      if (path.indexOf(key) >= 0) go(path.filter(function (k) { return k !== key && !(c && c.words.indexOf(k) >= 0); }));
+      else go(path.concat([key]));
     }
     /** A chip tapped among the matches of the search: the search box empties and that chip alone is on. */
     function fromSearch(key) {
@@ -544,18 +639,22 @@
         if (who.length) (p.authors || []).forEach(function (n) { readersIn(n).forEach(function (k) { keys[k] = 1; }); });
         return { id: p.id, keys: keys, date: p.date, priority: p.priority || 0 };
       });
+      cmap = {};
+      cs.forEach(function (c) { cmap[c.key] = c; });
       return { list: out, names: names, concepts: cs, authors: who };
     }
 
     /** The filters, page by page; a chip that is on is solid, one switched off outlined. Concepts: the same chips, dashed. */
     // the chips stay as they are when the papers' index is the same and every chip switched on has one: only their
     // on and off change (rebuilding thousands of chips took a third of a second on a big library)
-    var labelsFor = null, labelsQ = null, cloudOf = {};
+    var labelsFor = null, labelsQ = null, labelsOpen = null, cloudOf = {};
     /**
      * The first page: Concepts (dashed) first, then the keywords in none of them, then the rest. While the search has
      * three letters or more: the Concepts that match (by name or by one of their keywords), each with the tree of its
      * keywords under it, then the keywords that match (by name or alias).
      */
+    function conceptOpen(c) { return isOn(c.key, 0) || c.words.some(function (w) { return isOn(w, 0); }); }
+    function openSig(ix) { return ix.concepts.filter(conceptOpen).map(function (c) { return c.key; }).join('|'); }
     function drawWords(ix, counts, byCount, q) {
       var names = ix.names;
       var inConcept = {}, same = {};
@@ -566,13 +665,23 @@
       cloudC.classList.toggle('is-grid', !!q);
       cloudC.classList.toggle('is-found', !!q);
       if (!q) {
-        ix.concepts.forEach(function (c) { cloudC.appendChild(chip(c.name, c.key, isOn(c.key, 0), 'concept')); });
+        // a Concept on (or one of its keywords): its tree, the leaves under it; the others one chip each
+        ix.concepts.forEach(function (c) {
+          var cc = chip(c.name, c.key, isOn(c.key, 0), 'concept');
+          if (!conceptOpen(c)) { cloudC.appendChild(cc); return; }
+          var words = c.words.filter(function (w) { return counts[w] !== undefined || isOn(w, 0); });
+          var tree = h('div.chip-tree', { role: 'group', 'aria-label': 'Keywords of ' + c.name });
+          words.forEach(function (k, i) {
+            tree.appendChild(h('div.chip-tree-line' + (i === words.length - 1 ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
+              chip(names[k] || c.labels[c.words.indexOf(k)] || k, k, isOn(k, 0), null)));
+          });
+          cloudC.appendChild(h('div.chip-tree-box.is-on-tree', cc, tree));
+        });
         if (!ix.concepts.length) cloudC.appendChild(h('p.kw-hint', 'No Concepts yet. Hold a keyword to make one.'));
-        var free = kws.filter(function (k) { return !inConcept[k]; }), rest = kws.filter(function (k) { return inConcept[k]; });
+        // under the line: only the keywords in no Concept (the others are in their Concept's tree)
+        var free = kws.filter(function (k) { return !inConcept[k]; });
         free.forEach(function (k) { cloudK.appendChild(chip(names[k] || k, k, isOn(k, 0), null)); });
-        if (free.length && rest.length) cloudK.appendChild(h('span.words-break', { 'aria-hidden': 'true' }));
-        rest.forEach(function (k) { cloudK.appendChild(chip(names[k] || k, k, isOn(k, 0), null)); });
-        if (!kws.length) cloudK.appendChild(h('p.kw-hint', 'No keywords here.'));
+        if (!free.length) cloudK.appendChild(h('p.kw-hint', kws.length ? 'Every keyword here is in a Concept.' : 'No keywords here.'));
         return;
       }
       // (every keyword of the library, not only those of the papers the search finds: a tap empties the search)
@@ -604,7 +713,7 @@
       root.setTimeout(function () { Array.prototype.forEach.call(kwPages.children, placeAll); }, 0);
       var q = U.fold(folderQuery || '').trim();
       if (q.length < 3) q = '';
-      if (labelsFor === ix && labelsQ === q && path.every(function (k) { return cloudOf[k]; })) {
+      if (labelsFor === ix && labelsQ === q && labelsOpen === openSig(ix) && path.every(function (k) { return cloudOf[k]; })) {
         [cloudC, cloudK, cloudJ, cloudA].forEach(function (cl, i) {
           Array.prototype.forEach.call(cl.querySelectorAll('.label-chip[data-key]'), function (c) {
             var k = c.getAttribute('data-key');
@@ -615,7 +724,7 @@
         paintPager(); paintFilter();
         return;
       }
-      labelsFor = ix; labelsQ = q; cloudOf = {};
+      labelsFor = ix; labelsQ = q; labelsOpen = openSig(ix); cloudOf = {};
       [cloudC, cloudK, cloudJ, cloudA].forEach(D.clear);
       // every chip of the papers in view stays, chosen or not (as in the Public library), in a steady order:
       // how many of these papers carry it (and those chosen, even at none)
@@ -848,7 +957,7 @@
       path.forEach(function (k) { if (prefix !== 'j:' || !onPage(k, 'j:')) skip[k] = 1; });
       // chips chosen on the page shown (Concepts, keywords, journals or authors): the boxes are those chosen (a paper
       // with two of them is in both), not the other chips these papers have
-      var chosenOnPage = path.filter(function (k) { return onPage(k, prefix); });
+      var chosenOnPage = path.filter(function (k) { return onPage(k, prefix) && !absorbed(k); });
       var picks;
       if (prefix === 'k' && !chosenOnPage.length) {
         // Concepts and keywords, none chosen: a box per Concept (in their order), then the keywords that together cover
@@ -866,10 +975,10 @@
         picks = G.cover(kwOnly, ix.names, skip, 10);
       } else {
         var sets = {};
-        inside.forEach(function (p) { Object.keys(p.keys).forEach(function (k) {
-          if (!onPage(k, prefix)) return;
-          if (chosenOnPage.length ? chosenOnPage.indexOf(k) >= 0 : !skip[k]) (sets[k] = sets[k] || []).push(p.id);
-        }); });
+        inside.forEach(function (p) {
+          if (chosenOnPage.length) { chosenOnPage.forEach(function (k) { if (hasKey(p, k)) (sets[k] = sets[k] || []).push(p.id); }); return; }
+          Object.keys(p.keys).forEach(function (k) { if (onPage(k, prefix) && !skip[k]) (sets[k] = sets[k] || []).push(p.id); });
+        });
         // chosen: in the order they were chosen; else Concepts in their own order, the rest by how many papers
         var keys = chosenOnPage.length ? chosenOnPage.filter(function (k) { return sets[k]; }) : prefix === 'c:' ? ix.concepts.map(function (c) { return c.key; }).filter(function (k) { return sets[k]; })
           : Object.keys(sets).sort(function (a, b) { return sets[b].length - sets[a].length || String(ix.names[a]).localeCompare(String(ix.names[b])); });

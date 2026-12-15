@@ -2505,7 +2505,6 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .profile-switches { padding-right: 12px; }
 .switch-row { gap: 6px; }
 /* the Public library's network, in place of the chips and the topic slider (the timeline stays) */
-.view-feed.is-net .fold-handle.has-topics > .lib-span:first-child { display: none; }   /* the topic slider; the timeline stays */
 .feed-net { padding: 2px 0 4px; }
 .feed-net-graph { display: block; width: 100%; max-height: 300px; touch-action: manipulation; }
 .feed-net-node { cursor: pointer; }
@@ -3038,3 +3037,29 @@ html[data-theme="day"] .pv-sup { color: #b0730c; }
 .pcard-acts.acts-side > .pcard-corner > .pcard-pdf { min-height: 24px !important; height: 24px !important; }
 .pcard-acts.acts-side .icon { width: 14px; height: 14px; }
 .pcard-acts.acts-side .pcard-pdf .icon { width: 12px; height: 12px; }
+/* a Concept on: its tree among the other Concepts */
+.label-cloud > .chip-tree-box.is-on-tree { flex-basis: auto; margin: 2px 6px 4px 0; }
+.label-cloud:has(> .chip-tree-box) { align-items: flex-start; }
+
+/* ---- the split bar: three places (folded up, the middle, all the way down) */
+/* the chip window: a third of the tallest the screen has been this way round (views.js sets --chips-h), so the
+   keyboard coming and going does not move the split */
+.kw-pages { height: var(--chips-h, calc((100dvh - 150px) / 3 - 40px)) !important; }
+/* all the way down: the chips alone, down to the bar */
+.view.split-full > .view-body, .view.split-full > .pull-refresh { display: none !important; }
+.view.split-full > .labels-top.filter-panel { flex: 1 1 auto !important; min-height: 0; max-height: none !important; display: flex; flex-direction: column; }
+.view.split-full .labels-inner, .view.split-full .labels-inner > .label-cloud:not(.year-row), .view.split-full .feed-filters, .view.split-full .filter-secs { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.view.split-full .labels-inner > :not(.label-cloud):not(.feed-filters), .view.split-full .labels-inner > .year-row { flex: none; }
+.view.split-full .kw-pages { height: auto !important; flex: 1 1 auto; min-height: 0; }
+.view.split-full .kw-page { height: auto; }
+.view.split-full .fold-btn .icon { transform: rotate(180deg); }
+/* all the way up or down: its button bright yellow */
+.fold-handle .fold-btn.is-edge { background: #ffd60a !important; border-color: #ffd60a !important; color: #111 !important; }
+/* the topic (Keywords, Journals, Authors): a button beside the search box, tapped through in turn */
+.topic-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; color: var(--amber); }
+.topic-btn .topic-word { display: none; font-size: var(--fs-s); font-weight: 600; }
+body.is-wide .chipcol .topic-btn { width: auto; padding: 0 10px; }
+body.is-wide .chipcol .topic-btn .topic-word { display: inline; }
+body.is-simple .topic-btn { display: none !important; }
+.view.split-full > .fold-handle { margin-bottom: 8px; }
+.view-feed.is-net .topic-btn { display: none !important; }

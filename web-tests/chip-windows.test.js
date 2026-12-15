@@ -14,12 +14,13 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   const page = app.page, wait = (ms) => page.waitForTimeout(ms || 400);
   await page.evaluate(() => {
     const S = TESS.store;
-    for (let i = 0; i < 30; i++) S.insert({ type: 'article', title: 'Paper ' + i, doi: '10.1/' + i, journal: 'Brain', year: 2025, authors: ['Alba, Tyto'], tags: ['Sleep ' + (i % 13)] });
+    for (let i = 0; i < 30; i++) S.insert({ type: 'article', title: 'Paper ' + i, doi: '10.1/' + i, journal: 'Brain', year: 2025, authors: ['Alba, Tyto'], tags: ['Sleep ' + (i % 13), 'Free keyword ' + (i % 11)] });
     S.setConcepts(Array.from({ length: 24 }, (_, i) => ({ name: (i % 2 ? '\u00c9tude jygq ' : '\u00c5ngstr\u00f6m Qpy ') + i, words: ['Sleep ' + (i % 13)] })));
   });
   await page.click('.tab[data-root=library]'); await wait(); await page.click('.tab[data-root=folders]'); await wait(900);
-  const sel = '.view-folders .kw-page1 .label-chip:not(.label-clear)';
+  const sel = '.view-folders .kw-page1 .filter-body > .label-cloud:nth-child(2) .label-chip:not(.label-clear)';   // the keywords in no Concept (a Concept on opens its tree)
   const box = () => page.$$eval(sel, (n) => n.slice(0, 2).map((x) => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: getComputedStyle(x).fontWeight }; }));
+  await page.locator(sel).nth(0).evaluate((c) => c.scrollIntoView({ block: 'center' })); await wait(200);   // (below the Concepts: in sight first)
   const off = await box();
   await page.locator(sel).nth(0).click(); await wait(); await page.locator(sel).nth(1).click(); await wait();
   const on = await box();
@@ -29,7 +30,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   ok(rows[2] <= 22.5, 'compact chips (' + rows[2] + 'px high)');
   const clear = await page.$$eval(sel, (n) => n.slice(0, 2).map((x) => { const b = x.getBoundingClientRect(), w = parseFloat(getComputedStyle(x).borderTopWidth), g = document.createRange(); g.selectNodeContents(x.firstChild); const t = g.getBoundingClientRect(); return Math.min(t.top - b.top - w, b.bottom - w - t.bottom); }));
   ok(clear.every((c) => c >= 0.9), 'no letter touches the border when on (' + clear + ')');
-  ok(JSON.stringify(off.map((x) => [x.l, x.r, x.t, x.b])) === JSON.stringify(on.map((x) => [x.l, x.r, x.t, x.b])), 'a chip keeps its size and place when switched on');
+  ok(JSON.stringify(off.map((x) => [x.l, x.r, x.t, x.b])) === JSON.stringify(on.map((x) => [x.l, x.r, x.t, x.b])), 'a chip keeps its size and place when switched on ' + JSON.stringify(off) + JSON.stringify(on));
   ok(on[0].w === off[0].w, 'the label no bolder when on (' + off[0].w + ' -> ' + on[0].w + ')');
   const page1 = '.view-folders .kw-page1';
   const inner = page1 + ' .filter-body';
@@ -42,7 +43,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   // every topic: the split in the same place, the cross the same and in the same place
   const look = () => page.evaluate(() => { const vis = [...document.querySelectorAll('.view-folders .kw-page')].find((p) => { const r = p.getBoundingClientRect(); return r.left >= 0 && r.left < 50; }); const c = vis.querySelector('.filter-all').getBoundingClientRect(); return [Math.round(c.right), Math.round(document.querySelector('.view-folders .fold-handle').getBoundingClientRect().top)].join(); });
   const seen = [];
-  for (const t of ['Journals', 'Authors', 'Keywords']) { await page.locator('.view-folders .fold-handle .lib-span-tick', { hasText: t }).click({ force: true }); await wait(500); seen.push(await look()); }
+  for (const t of ['Journals', 'Authors', 'Keywords']) { await page.click('.view-folders .topic-btn'); await wait(500); seen.push(await look()); }
   ok(seen.every((x) => Math.abs(parseInt(x, 10) - parseInt(seen[0], 10)) <= 6 && x.split(',')[1] === seen[0].split(',')[1]), 'every topic: the split fixed, All / None at the same right edge (it moves up or down to a free spot) (' + seen + ')');
   // the toggle: a tap folds the open chips, and opens them again; no grip lines
   ok(!(await page.$('.view-folders .fold-grip-bar')), 'no grip lines');

@@ -32,10 +32,16 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await page.click('.tab[data-root=library]'); await wait(); await page.click('.tab[data-root=folders]'); await wait(800);
   if (!(await page.$('.view-folders .view-body .shelf-box'))) { await page.click('.view-folders .feed-boxes, .view-folders [aria-label*="boxes"]'); await wait(600); }
   await pageTo('.view-folders', 0); await wait(700);
-  for (const k of ['Tau', 'Vision']) { await page.locator('.view-folders .kw-page1 .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
+  // a Concept on: its tree, every leaf on; a leaf switched off narrows the Concept to the leaves still on
+  const tap = async (k) => { await page.locator('.view-folders .kw-page1 .label-chip', { hasText: new RegExp('^' + k + '$') }).first().evaluate((c) => c.click()); await wait(500); };
+  await tap('Dementia');
+  const leaves = await page.$$eval('.view-folders .kw-page1 .chip-tree-box .chip-tree .label-chip', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '+' : '')));
+  ok(leaves.join() === 'Tau+,Amyloid+', 'Dementia on: its tree, its leaves on: ' + leaves.join());
+  await tap('Amyloid'); await tap('Eyes');
   let b = await names('.view-folders');
-  ok(JSON.stringify(b) === '["Tau","Vision"]' && JSON.stringify(await counts('.view-folders')) === '["2","2"]', 'Personal, keywords Tau and Vision: their two boxes, the paper with both in each (' + b + ')');
-  for (const k of ['Tau', 'Vision']) { await page.locator('.view-folders .kw-page1 .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(400); }
+  ok(JSON.stringify(b) === '["Dementia","Eyes"]' && JSON.stringify(await counts('.view-folders')) === '["2","2"]', 'Personal, Dementia with Tau only and Eyes: their two boxes, the paper with both in each (' + b + ' ' + await counts('.view-folders') + ')');
+  await tap('Dementia'); await tap('Eyes');
+  ok(!(await page.$('.view-folders .kw-page1 .label-chip.is-on')) && !(await page.$('.view-folders .kw-page1 .chip-tree-box')), 'off again: the leaves with them, no trees');
   await pageTo('.view-folders', 0); await wait(700);
   for (const k of ['Dementia', 'Eyes']) { await page.locator('.view-folders .kw-page1 .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
   b = await names('.view-folders');
@@ -46,20 +52,27 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await page.click('.tab[data-root=folders]'); await wait(400); await page.click('.tab[data-root=feed]'); await wait(800);
   if (!(await page.$('.view-feed .view-body .shelf-box'))) { await page.click('.view-feed .feed-boxes'); await wait(600); }
   await pageTo('.view-feed', 0); await wait(700);
-  for (const k of ['Tau', 'Vision']) { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
+  const ftap = async (k) => { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k + '$') }).first().evaluate((c) => c.click()); await wait(500); };
+  await ftap('Dementia');
+  ok((await page.$$eval('.view-feed .feed-pages > :nth-child(1) .chip-tree .label-chip', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '+' : '')))).join() === 'Tau+,Amyloid+', 'Public, Dementia on: its tree, its leaves on');
+  await ftap('Amyloid'); await ftap('Eyes');
   b = await names('.view-feed');
-  ok(JSON.stringify(b.slice().sort()) === '["Tau","Vision"]' && !b.includes('Uncategorized'), 'Public, keywords Tau and Vision: their two boxes (' + b + ')');
-  for (const k of ['Tau', 'Vision']) { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(400); }
+  ok(JSON.stringify(b) === '["Dementia","Eyes"]', 'Public, Dementia with Tau only and Eyes: their two boxes (' + b + ')');
+  await ftap('Dementia'); await ftap('Eyes');
   await pageTo('.view-feed', 0); await wait(700);
   for (const k of ['Dementia', 'Eyes']) { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
   b = await names('.view-feed');
   ok(JSON.stringify(b) === '["Dementia","Eyes"]', 'Public, Concepts Dementia and Eyes: their two boxes, no Uncategorized (' + b + ')');
-  // the separator is a topic slider: tapping Journals there shows the journals, chips and boxes
-  ok(await page.evaluate(() => { const f = document.querySelector('.view-feed .fold-handle'); return f.classList.contains('is-open') || (getComputedStyle(f.querySelector('.lib-span')).display === 'none' && f.querySelectorAll('.fold-btn').length === 1); }), 'folded: no topic names, one arrow');
+  async function tapTopic(v, name) {
+    for (let i = 0; i < 3; i++) {
+      if ((await page.getAttribute(v + ' .topic-btn', 'aria-label')).startsWith('Chips: ' + name)) return;
+      await page.click(v + ' .topic-btn'); await wait(60);
+    }
+  }  // the topic is a button beside the search box: tapped through Keywords, Journals, Authors; Journals: chips and boxes by journal
+  ok(await page.isVisible('.view-feed .topic-btn') && !(await page.$('.view-feed .fold-handle .lib-span-tick:text-is("Journals")')), 'the topic: a button beside the search, no slider on the split');
   if (!(await page.$('.view-feed .fold-handle.is-open'))) { await dragFold(page, '.view-feed', 1); await wait(600); }
-  const tk = await page.locator('.view-feed .fold-handle .lib-span-tick', { hasText: 'Journals' }).boundingBox();
-  await page.mouse.click(tk.x + tk.width / 2, tk.y + tk.height / 2); await wait(900);
-  ok(await page.textContent('.view-feed .fold-handle .lib-span-knob') === 'Journals' && (await names('.view-feed')).join() === 'Brain', 'the topic slider: Journals, and the boxes by journal');
+  await tapTopic('.view-feed', 'Journals'); await wait(900);
+  ok(/^Chips: Journals/.test(await page.getAttribute('.view-feed .topic-btn', 'aria-label')) && (await names('.view-feed')).join() === 'Brain', 'the topic button: Journals, and the boxes by journal');
   // topics are chosen with the slider, not swiped: a finger swipe on the chips leaves the page as it is; a tap on a
   // topic shows its page at once, its chips coming in from a little above, the chips not drawn again (no flash)
   const cdp = await page.context().newCDPSession(page);
@@ -69,11 +82,8 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
     for (let i = 1; i <= 5; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 5, y }] }); await page.waitForTimeout(16); }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   }
-  const at = (v) => page.textContent(v + ' .fold-handle .lib-span-knob');
-  async function tapTopic(v, name) {
-    const t = await page.locator(v + ' .fold-handle .lib-span-tick', { hasText: name }).boundingBox();
-    await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2);
-  }
+  const at = async (v) => ((await page.getAttribute(v + ' .topic-btn', 'aria-label')) || '').replace(/^Chips: ([A-Za-z]+).*/, '$1');
+
   for (const v of ['.view-folders', '.view-feed']) {
     await page.click(v === '.view-feed' ? '.tab[data-root=feed]' : '.tab[data-root=folders]'); await wait(900);
     if (!(await page.$(v + ' .fold-handle.is-open'))) { await dragFold(page, v, 1); await wait(600); }
