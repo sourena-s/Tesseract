@@ -2983,7 +2983,7 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .pcard-acts.acts-side > .pcard-corner > .pcard-pdf { width: 100% !important; max-width: none !important; min-width: 0 !important; flex: 1 1 auto; }
 
 /* a paper's keywords switched on above: first, in chips; its other keywords stay coloured words */
-.pcard-tags .ltag.is-picked { border: 1px solid var(--c) !important; border-radius: 5px; padding: 0 6px; }
+.pcard-tags .ltag.is-picked { border: 0 !important; border-radius: 0 !important; padding: 0 4px; background: color-mix(in srgb, var(--c) 22%, transparent) !important; }
 
 /* the papers one by one: the moved, notices and out-of-scope papers as cards, each group under its line and name */
 .moved-part.is-cards, .notice-part.is-cards, .low-part.is-cards { margin: 18px 0 6px; padding-top: 6px; }
@@ -3024,3 +3024,17 @@ html[data-theme="day"] .pv-sup { color: #b0730c; }
 .chip-tree-line.is-end .chip-tree-cell::before { bottom: 50%; }
 .chip-tree-cell::after { content: ''; position: absolute; left: 0; right: 4px; top: 50%; border-top: 1px solid color-mix(in srgb, var(--text-3) 70%, transparent); }
 .search-kw-row.is-muted { display: none; }
+
+/* the tools under the three dots, and their column on an open paper: smaller boxes (one size each way) */
+.pcard-toolwin .pcard-edit, .pcard-toolwin .pcard-pdf, .pcard-toolwin .pcard-link { width: 36px !important; min-width: 36px !important; max-width: 36px !important; height: 26px !important; min-height: 26px !important; }
+.pcard-toolwin > .tool-share { width: 30px; height: 26px; }
+.pcard-toolwin .pcard-edit .icon, .pcard-toolwin .pcard-link .icon { width: 15px; height: 15px; }
+.pcard-toolwin .pcard-pdf .icon { width: 13px; height: 13px; }
+.pcard-toolwin .tool-share .icon { width: 14px; height: 14px; }
+.pcard.tools-side > .pcard-head { padding-right: 64px; min-height: 128px; }
+.pcard.has-dots.tools-side .pcard-head > .pcard-acts.acts-side, .pcard.tools-side .pcard-head > .pcard-acts.acts-side { width: 50px; bottom: auto; justify-content: flex-start; gap: 5px; }
+.pcard-acts.acts-side > *, .pcard-acts.acts-side > .tool-share { flex: none !important; height: 24px !important; min-height: 24px !important; }
+.pcard-acts.acts-side > * > button, .pcard-acts.acts-side > button, .pcard-acts.acts-side > a, .pcard-acts.acts-side .pcard-link,
+.pcard-acts.acts-side > .pcard-corner > .pcard-pdf { min-height: 24px !important; height: 24px !important; }
+.pcard-acts.acts-side .icon { width: 14px; height: 14px; }
+.pcard-acts.acts-side .pcard-pdf .icon { width: 12px; height: 12px; }
