@@ -38,7 +38,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click('.view-library .org-inline-apply button'); await wait(300);
   await page.click('.overlay-dialog .dialog-buttons .btn-primary'); await wait(700);
   let st = await page.evaluate(() => ({ tags: TESS.store.tagCounts().map((t) => t.tag + ':' + t.count), al: TESS.store.aliasesOf('Alzheimer\u2019s disease'), cs: TESS.store.concepts()[0].words }));
-  ok(st.tags.join('|') === 'Alzheimer\u2019s disease:4|Tau:1', 'every paper carries the main name: ' + st.tags.join(', '));
+  ok(st.tags.filter((t) => t !== 'Dementia:0').join('|') === 'Alzheimer\u2019s disease:4|Tau:1', 'every paper carries the main name (and the Concept\u2019s own keyword): ' + st.tags.join(', '));
   ok(st.al.sort().join('|') === 'AD|Alzheimer', 'the others kept as its aliases: ' + st.al);
   ok(st.cs.join('|') === 'Alzheimer\u2019s disease', 'the Concept has the main name: ' + st.cs);
   // a keyword tapped: its Concepts above a line, its aliases below, to forget one or add one; kept on Save

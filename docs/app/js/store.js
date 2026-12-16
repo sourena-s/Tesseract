@@ -1209,6 +1209,11 @@
       seen[key] = one;
       clean.push(one);
     });
+    // a Concept added, whichever way it was made: a keyword of its name in the keywords too (it is the Concept's own:
+    // chips and trees show it as the Concept, not as a leaf)
+    var before = {};
+    concepts().forEach(function (c) { before[U.fold(c.name)] = 1; });
+    clean.forEach(function (c) { if (!before[U.fold(c.name)]) addTag(c.name); });   // (nothing when it is there already)
     setMeta('concepts', JSON.stringify(clean));
     var uses = /@/.test(getMeta('journal_groups', '') + getMeta('author_groups', ''));
     batch([

@@ -411,6 +411,7 @@
       S.tagCounts().forEach(function (t) {
         var w = t.tag;
         if (shown.some(function (x) { return U.fold(x) === U.fold(w); }) && has(w)) return;
+        if (U.fold(w) === U.fold(c.name)) return;   // (its own name is the Concept itself, never one of its keywords)
         var box = h('input', { type: 'checkbox' });
         box.checked = has(w);
         box.addEventListener('change', guard(function () { if (!set(w, box.checked)) box.checked = has(w); draw(); }));
@@ -454,8 +455,9 @@
     }
     // (all): every keyword, or every Concept, as a group of its own, so any one of them lets a paper through (union,
     // not intersection); tapped again, those groups go
-    var allKw = S.tagCounts().map(function (t) { return t.tag; });
     var cs = S.concepts();
+    // (a keyword spelled as a Concept is that Concept: it comes with the Concepts' All)
+    var allKw = S.tagCounts().map(function (t) { return t.tag; }).filter(function (t) { return !cs.some(function (c) { return U.fold(c.name) === U.fold(t); }); });
     var allCs = cs.map(function (c) { return '@' + c.name; });
     function has(w) { return groups.some(function (g) { return U.fold(g) === U.fold(w); }); }
     function allOn(l) { return l.length > 0 && l.every(has); }
