@@ -35,16 +35,17 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   // a Concept on: its tree, every leaf on; a leaf switched off narrows the Concept to the leaves still on
   const tap = async (k) => { await page.locator('.view-folders .kw-page1 .label-chip', { hasText: new RegExp('^' + k + '$') }).first().evaluate((c) => c.click()); await wait(500); };
   await tap('Dementia');
-  const leaves = await page.$$eval('.view-folders .kw-page1 .chip-tree-box .chip-tree .label-chip', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '+' : '')));
-  ok(leaves.join() === 'Tau+,Amyloid+', 'Dementia on: its tree, its leaves on: ' + leaves.join());
-  const trees = await page.$$eval('.view-folders .kw-page1 .chip-tree-box > .label-chip', (n) => n.map((c) => c.textContent));
-  const below = await page.evaluate(() => { const t = document.querySelector('.view-folders .kw-page1 .chip-tree-box'), c = [...t.parentNode.children].filter((x) => x !== t && x.classList.contains('label-chip')); return c.length && c.every((x) => x.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1); });
-  ok(trees.join() === 'Dementia' && below, 'only its tree opens (not Proteins, which shares Tau), the other Concepts below it: ' + trees.join());
-  await tap('Amyloid'); await tap('Eyes');
+  const leaves = await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '+' : '')));
+  ok(leaves.join() === 'Tau+,Amyloid+', 'Dementia on: its tree in a window, its leaves on: ' + leaves.join());
+  ok(await page.$eval('.concept-window .cw-title', (t) => t.textContent) === 'Dementia' && !(await page.$('.view-folders .kw-page1 .chip-tree-box')), 'only its window (not Proteins, which shares Tau); nothing opens among the chips');
+  await page.locator('.concept-window .label-chip', { hasText: /^Amyloid$/ }).evaluate((c) => c.click()); await wait(500);
+  ok(await page.$eval('.view-folders .kw-page1 .label-chip.is-concept[data-key="c:dementia"]', (c) => c.classList.contains('is-part')), 'some of its keywords off: Dementia dashed');
+  await tap('Eyes');
   let b = await names('.view-folders');
   ok(JSON.stringify(b) === '["Dementia","Eyes"]' && JSON.stringify(await counts('.view-folders')) === '["2","2"]', 'Personal, Dementia with Tau only and Eyes: their two boxes, the paper with both in each (' + b + ' ' + await counts('.view-folders') + ')');
   await tap('Dementia'); await tap('Eyes');
-  ok(!(await page.$('.view-folders .kw-page1 .label-chip.is-on')) && !(await page.$('.view-folders .kw-page1 .chip-tree-box')), 'off again: the leaves with them, no trees');
+  ok(!(await page.$('.view-folders .kw-page1 .label-chip.is-on')), 'off again: the leaves with them');
+  await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await wait(200);
   await pageTo('.view-folders', 0); await wait(700);
   for (const k of ['Dementia', 'Eyes']) { await page.locator('.view-folders .kw-page1 .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
   b = await names('.view-folders');
@@ -57,11 +58,12 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await pageTo('.view-feed', 0); await wait(700);
   const ftap = async (k) => { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k + '$') }).first().evaluate((c) => c.click()); await wait(500); };
   await ftap('Dementia');
-  ok((await page.$$eval('.view-feed .feed-pages > :nth-child(1) .chip-tree .label-chip', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '+' : '')))).join() === 'Tau+,Amyloid+', 'Public, Dementia on: its tree, its leaves on');
-  await ftap('Amyloid'); await ftap('Eyes');
+  ok((await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '+' : '')))).join() === 'Tau+,Amyloid+', 'Public, Dementia on: its tree in a window, its leaves on');
+  await page.locator('.concept-window .label-chip', { hasText: /^Amyloid$/ }).evaluate((c) => c.click()); await wait(500); await ftap('Eyes');
   b = await names('.view-feed');
   ok(JSON.stringify(b) === '["Dementia","Eyes"]', 'Public, Dementia with Tau only and Eyes: their two boxes (' + b + ')');
   await ftap('Dementia'); await ftap('Eyes');
+  await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await wait(200);
   await pageTo('.view-feed', 0); await wait(700);
   for (const k of ['Dementia', 'Eyes']) { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
   b = await names('.view-feed');

@@ -518,11 +518,14 @@
       }
       // every chip starts off (outlined) and nothing is filtered; tapping one switches it on: only its papers, and
       // those of the others switched on with it
-      function chipsOf(list, i, found) {
+      function chipsOf(list, i, found, onTap) {
         return list.map(function (src) {
           var on = isOn(src.key, i);
-          return h('button.label-chip', { type: 'button', 'class': (on ? 'is-on' : '') + (src.key.indexOf('c:') === 0 ? ' is-concept' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-key': src.key, style: '--c:' + labelColour(src.name),
+          var isC = src.key.indexOf('c:') === 0, held = false;
+          var el = h('button.label-chip', { type: 'button', 'class': (on ? 'is-on' : '') + (isC ? ' is-concept' : '') + (isC && partP(src.key) ? ' is-part' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-key': src.key, style: '--c:' + labelColour(src.name),
             onclick: guard(function () {
+              if (held) { held = false; return; }   // the click that ends a hold
+              if (onTap) { onTap(src.key); return; }
               // among the matches of the search: the search box empties and this chip alone is on
               if (found) { top.set(''); feedQuery = ''; kwRow.update(''); picked = withLeavesP([src.key]); activeAt = i; headMemo = null; render(); body.scrollTop = 0; return; }
               // on or off; on a page other than the one that filters, that filter goes and this chip alone is on
@@ -533,8 +536,27 @@
               if (!on) picked = withLeavesP(picked.concat([src.key]));
               if (!picked.length) activeAt = -1;
               headMemo = null;
+              // a Concept switched on: its tree in a window for three seconds
+              if (isC && !on && i === 0) showTreeP(src.key, el, true); else if (isC) closeConceptWindow();
               redraw();
+              var w = conceptWindowOpen(); if (w) w.refresh();
             }) }, src.name);
+          // a Concept held: its tree in a window until closed
+          if (isC && !found && i === 0) {
+            var timer = null, from = null;
+            var stop = function () { if (timer) { root.clearTimeout(timer); timer = null; } };
+            el.addEventListener('pointerdown', function (e) {
+              if (e.button !== 0) return;
+              held = false; from = [e.clientX, e.clientY]; stop();
+              timer = root.setTimeout(guard(function () { timer = null; held = true; showTreeP(src.key, el, false); }), CHIP_HOLD_MS);
+            });
+            el.addEventListener('pointermove', function (e) { if (from && (Math.abs(e.clientX - from[0]) > 8 || Math.abs(e.clientY - from[1]) > 8)) stop(); });
+            el.addEventListener('pointerup', stop);
+            el.addEventListener('pointercancel', stop);
+            el.addEventListener('pointerleave', stop);
+            el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+          }
+          return el;
         });
       }
       // the keyword tags the papers carry (what each journal's keywords matched)
@@ -548,6 +570,12 @@
       tags.sort(function (a, b) { return a.name.localeCompare(b.name); });
       var conSeen = {};
       conceptsOf(items).forEach(function (c) { conSeen[c.key] = 1; });
+      // the keywords in no Concept (nor spelled as one): one more Concept, No concept
+      var inAnyC = {};
+      S.concepts().forEach(function (c) { inAnyC['t:' + U.fold(c.name)] = 1; c.words.forEach(function (w) { inAnyC['t:' + U.fold(w)] = 1; }); });
+      lastTags = tags;
+      freeTags = tags.filter(function (t) { return !inAnyC[t.key]; });
+      if (freeTags.length) conSeen[NONE_P] = 1;
       // (a Concept's leaves stay on with it: it may match by the words in the text, not only by keywords)
       picked = picked.filter(function (k) { return seen[k] || tagSeen[k] || conSeen[k] || absorbedP(k); });
       if (!picked.length) activeAt = -1;
@@ -577,24 +605,10 @@
         tags.forEach(function (t) { tagAt[t.key] = t; });
         var q = U.fold(feedQuery || '').trim();
         if (q.length < 3 || simple()) {
-          // a Concept on (or one of its keywords): its tree, the leaves under it; under the line only the keywords in no Concept
-          var free = tags.filter(function (t) { return !inConcept[t.key]; });
-          var row = cons.map(function (c) {
-            var leaves = (words[c.key] || []).filter(function (w) { return U.fold(w) !== U.fold(c.name); })
-              .map(function (w) { return tagAt['t:' + U.fold(w)] || { key: 't:' + U.fold(w), name: w }; });
-            // (a keyword on as a leaf of another Concept that is on does not open this one: only one on alone does)
-            var open = isOn(c.key, 0) || leaves.some(function (t) { return isOn(t.key, 0) && !absorbedP(t.key); });
-            if (!open) return chipsOf([c], 0)[0];
-            var tree = h('div.chip-tree', { role: 'group', 'aria-label': 'Keywords of ' + c.name });
-            chipsOf(leaves, 0).forEach(function (chip, i) {
-              tree.appendChild(h('div.chip-tree-line' + (i === leaves.length - 1 ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }), chip));
-            });
-            return h('div.chip-tree-box.is-on-tree', chipsOf([c], 0), tree);
-          });
-          // the trees first, each a row of its own; the other Concepts below them
-          row = row.filter(function (n) { return n.classList.contains('chip-tree-box'); }).concat(row.filter(function (n) { return !n.classList.contains('chip-tree-box'); }));
-          var out = [h('div.label-cloud.words-concepts', cons.length ? row : h('p.kw-hint', 'No Concepts here. Hold a keyword to make one.'))];
-          out.push(h('div.label-cloud.words-keywords', chipsOf(free, 0), free.length ? null : h('p.kw-hint', tags.length ? 'Every keyword here is in a Concept.' : 'No keywords on these papers.')));
+          // the Concepts only, each one chip (its tree in a window when tapped or held), then No concept
+          var row = chipsOf(cons, 0);
+          if (freeTags.length) row = row.concat(chipsOf([{ key: NONE_P, name: 'No concept' }], 0));
+          var out = [h('div.label-cloud.words-concepts', row.length ? row : h('p.kw-hint', 'No keywords on these papers.'))];
           return out;
         }
         function hit(name) { return U.fold(name).indexOf(q) >= 0 || S.aliasesOf(name).some(function (a) { return U.fold(a).indexOf(q) >= 0; }); }
@@ -738,6 +752,7 @@
         var cs = {}; S.concepts().forEach(function (c) { cs['c:' + U.fold(c.name)] = c.name; });
         var con = conceptKeys(x).map(function (k) { return { key: k, name: cs[k] || k.slice(2) }; });
         var tg = tagsOf(x).map(function (t) { return { key: 't:' + U.fold(t), name: t }; });
+        if (both && freeTags.some(function (t) { return tg.some(function (g) { return g.key === t.key; }); })) con.push({ key: NONE_P, name: 'No concept' });
         return both ? con.concat(tg) : con.length ? con : tg;
       }
       // journals: where the paper itself appeared (not the journal you read that brought it, which may be none)
@@ -977,7 +992,52 @@
     var activeAt = -1;     // the page whose chips filter (-1: none); all the chips switched on are on it
     // a Concept switched on brings all its keywords (its tree's leaves) on; each can then be switched off and on alone,
     // and the Concept stands for the leaves on (and a keyword spelled as it)
+    var CHIP_HOLD_MS = 450;
+    var NONE_P = 'c:\u0002none';   // the keywords in no Concept, as one more Concept, last
+    var freeTags = [], lastTags = [];
+    /** The keywords a Concept's window shows: its own, on these papers or not (it may match by words in the text). */
+    function treeLeaves(k) {
+      if (k === NONE_P) return freeTags;
+      var at = {};
+      lastTags.forEach(function (t) { at[t.key] = t; });
+      var c = S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0];
+      if (!c) return [];
+      return c.words.filter(function (w) { return U.fold(w) !== U.fold(c.name); })
+        .map(function (w) { return at['t:' + U.fold(w)] || { key: 't:' + U.fold(w), name: w }; });
+    }
+    /** Some, not all, of a Concept's keywords on. */
+    function partP(k) {
+      if (picked.indexOf(k) < 0) return false;
+      var ls = treeLeaves(k);
+      return ls.some(function (t) { return picked.indexOf(t.key) >= 0; }) && ls.some(function (t) { return picked.indexOf(t.key) < 0; });
+    }
+    /** A Concept's tree in the window over the chips; its keywords tapped on or off there. */
+    function showTreeP(k, anchor, timed) {
+      var name = k === NONE_P ? 'No concept' : (S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0] || {}).name || k.slice(2);
+      conceptWindow(anchor, name, function (box) {
+        var ls = treeLeaves(k);
+        if (!ls.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
+        ls.forEach(function (t, i) {
+          var on = picked.indexOf(t.key) >= 0;
+          box.appendChild(h('div.chip-tree-line' + (i === ls.length - 1 ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
+            h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
+              onclick: guard(function () { tapLeafP(k, t.key); }) }, t.name)));
+        });
+      }, timed);
+    }
+    /** A keyword tapped in a Concept's window: on or off; the Concept on while one of its keywords is. */
+    function tapLeafP(ck, leaf) {
+      var was = picked.indexOf(leaf) >= 0;
+      var next = (activeAt === 0 ? picked : []).filter(function (k) { return k !== leaf && k !== ck; });
+      if (!was) next.push(leaf);
+      if (treeLeaves(ck).some(function (t) { return next.indexOf(t.key) >= 0; })) next.push(ck);
+      picked = next; activeAt = picked.length ? 0 : -1;
+      headMemo = null;
+      draw(lastItems, lastWaiting);
+      var w = conceptWindowOpen(); if (w) w.refresh();
+    }
     function leavesP(k) {
+      if (k === NONE_P) return { words: freeTags.map(function (t) { return t.name; }), keys: freeTags.map(function (t) { return t.key; }), same: '\u0000' };
       if (k.indexOf('c:') !== 0) return null;
       var c = S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0];
       return c ? { words: c.words, keys: c.words.map(function (w) { return 't:' + U.fold(w); }), same: U.fold(c.name) } : null;

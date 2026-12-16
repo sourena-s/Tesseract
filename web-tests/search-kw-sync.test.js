@@ -74,7 +74,23 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   await wait(400);
   // no search: the Concepts first (dashed), then only the keywords in none of them (the others in their trees)
   const order = await page.evaluate(() => [...document.querySelectorAll('.view-folders .kw-page1 .label-chip, .view-folders .kw-page1 .words-break')].map((c) => c.classList.contains('words-break') ? '|' : c.textContent + (getComputedStyle(c).borderTopStyle === 'dashed' ? '*' : '')).join(','));
-  ok(order === 'Glia*,Retina,Sleep' || order === 'Glia*,Sleep,Retina', 'Concepts, then only the keywords in none of them: ' + order);
+  ok(order === 'Glia,No concept', 'the Concepts only, then No concept (no keywords of their own section): ' + order);
+  // No concept held: its keywords in a window until closed; a Concept tapped: its window for three seconds
+  const nc = page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^No concept$/ });
+  const nb = await nc.boundingBox();
+  await page.mouse.move(nb.x + 10, nb.y + 6); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(300);
+  const win = await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent).sort().join());
+  ok(win === 'Retina,Sleep' && !(await nc.evaluate((c) => c.classList.contains('is-on'))), 'No concept held: its keywords in a window, nothing switched on: ' + win);
+  await wait(3500);
+  ok(!!(await page.$('.concept-window')), 'held: it stays');
+  await page.click('.concept-window .cw-close'); await wait(300);
+  ok(!(await page.$('.concept-window')), 'its close button: gone');
+  await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Glia$/ }).click(); await wait(400);
+  ok(!!(await page.$('.concept-window')) && await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Glia$/ }).evaluate((c) => c.classList.contains('is-on')), 'a Concept tapped: on, and its window');
+  await wait(3300);
+  ok(!(await page.$('.concept-window')), 'three seconds later: the window gone, the Concept still on');
+  await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Glia$/ }).click(); await wait(400);
+  await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await wait(300);
   // a keyword spelled exactly as a Concept is merged into it: one chip, never a leaf of its own tree
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Sleep', words: ['Sleep', 'Astrocytes'] }])));
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);

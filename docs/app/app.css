@@ -3069,3 +3069,17 @@ body.is-simple .topic-btn { display: none !important; }
 /* ORCID beside an author: the same green iD, small and raised like a superscript */
 .orcid-mark { width: 10px; height: 10px; margin: 0 1px 0 1px; font: 700 6px/1 var(--sans); vertical-align: .6em; letter-spacing: -.02em; position: relative; }
 .orcid-mark::after { content: ''; position: absolute; inset: -8px; }   /* still easy to tap */
+
+/* ---- a Concept's tree in a window over the chips */
+.concept-window { position: fixed; z-index: 60; overflow-y: auto; padding: 8px 10px 10px; border-radius: var(--r-l); background: var(--raised); border: 1px solid var(--edge); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+.cw-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.cw-title { flex: 1; font-size: var(--fs-m); font-weight: 600; color: var(--text); }
+.cw-close { flex: none; }
+.concept-window .cw-body { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+/* the first page holds the Concepts only (and No concept): plain until on, thick when on, thick and dashed when only
+   some of its keywords are on */
+.lib-top .label-chip.is-concept, .feed-filters .label-chip.is-concept { border-style: solid !important; }
+/* (drawn as an outline inside the chip: on, it keeps its size and place) */
+.lib-top .label-chip.is-concept.is-on, .feed-filters .label-chip.is-concept.is-on { outline: 3px solid var(--c); outline-offset: -3px; }
+.lib-top .label-chip.is-concept.is-on.is-part, .feed-filters .label-chip.is-concept.is-on.is-part { outline-style: dashed; outline-color: #111; }
+.lib-top .filter-body > .label-cloud:empty, .words-body > .label-cloud:empty { display: none; }

@@ -18,11 +18,12 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
     S.setConcepts(Array.from({ length: 24 }, (_, i) => ({ name: (i % 2 ? '\u00c9tude jygq ' : '\u00c5ngstr\u00f6m Qpy ') + i, words: ['Sleep ' + (i % 13)] })));
   });
   await page.click('.tab[data-root=library]'); await wait(); await page.click('.tab[data-root=folders]'); await wait(900);
-  const sel = '.view-folders .kw-page1 .filter-body > .label-cloud:nth-child(2) .label-chip:not(.label-clear)';   // the keywords in no Concept (a Concept on opens its tree)
+  const sel = '.view-folders .kw-page1 .label-chip.is-concept';   // the Concepts (on: their tree in a window over the chips; nothing moves)
   const box = () => page.$$eval(sel, (n) => n.slice(0, 2).map((x) => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: getComputedStyle(x).fontWeight }; }));
   await page.locator(sel).nth(0).evaluate((c) => c.scrollIntoView({ block: 'center' })); await wait(200);   // (below the Concepts: in sight first)
   const off = await box();
-  await page.locator(sel).nth(0).click(); await wait(); await page.locator(sel).nth(1).click(); await wait();
+  await page.locator(sel).nth(0).evaluate((c) => c.click()); await wait(); await page.locator(sel).nth(1).evaluate((c) => c.click()); await wait();
+  await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await wait(200);   // the window away
   const on = await box();
   ok(Math.abs(on[1].l - on[0].r - 2.5) < 0.6, 'two chips switched on: 2.5px apart side by side (' + on[0].r + ', ' + on[1].l + ')');
   const rows = await page.$$eval(sel, (n) => { const r = n.map((x) => x.getBoundingClientRect()); const next = r.find((b) => b.top > r[0].bottom); return [r[0].bottom, next ? next.top : null, r[0].height]; });

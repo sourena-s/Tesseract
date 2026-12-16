@@ -89,7 +89,9 @@ const CSL = JSON.stringify({ type: 'article-journal', title: 'Sleep and the brai
   await page.evaluate(() => { const M = TESS.model; TESS.store.importRefs([
     M.normalizeRef({ type: 'article', title: 'A paper on memory only', doi: '10.4444/m1', year: 2026, journal: 'Neuron', authors: ['Muller, A.'], tags: ['Memory'] }),
     M.normalizeRef({ type: 'article', title: 'A paper on spindles only', doi: '10.4444/m2', year: 2022, journal: 'Sleep', authors: ['Muller, A.'], tags: ['Spindles'] }),
-    M.normalizeRef({ type: 'article', title: 'A paper by Berg in Sleep', doi: '10.4444/b1', year: 2021, journal: 'Sleep', authors: ['Berg, K.'], tags: ['Spindles', 'Memory'] })]); });
+    M.normalizeRef({ type: 'article', title: 'A paper by Berg in Sleep', doi: '10.4444/b1', year: 2021, journal: 'Sleep', authors: ['Berg, K.'], tags: ['Spindles', 'Memory'] })]);
+    // (the first page holds Concepts only: these two as Concepts of their own name)
+    TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Memory', words: ['Memory'] }, { name: 'Spindles', words: ['Spindles'] }])); });
   // the shared paper's page is open: back to the libraries
   for (let i = 0; i < 3 && !(await page.isVisible('.tab[data-root=folders]')); i++) { await page.locator('button[aria-label=Back]:visible').first().click().catch(() => {}); await wait(400); }
   await page.click('.tab[data-root=network]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
