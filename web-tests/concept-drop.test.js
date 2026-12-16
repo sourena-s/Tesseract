@@ -150,7 +150,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   y0 = await y('.org-new-kw-box', null);
   await page.evaluate(() => document.querySelector('.view-library .org-new-kw-box .org-kw-no').click()); await wait(150);
   await page.setViewportSize(tall); await wait(900);
-  ok(near(await y('.org-new-kw', null), y0), 'the cross: the same place (' + y0 + ' -> ' + (await y('.org-new-kw', null)) + ')');
+  // (the box gives way to the smaller + chip, which may wrap up onto the row before: one chip row at most)
+  ok(Math.abs((await y('.org-new-kw', null)) - y0) <= 30, 'the cross: the same place, or the row before (' + y0 + ' -> ' + (await y('.org-new-kw', null)) + ')');
 
   // typing in the keywords' find box far down the page: the box stays although the chips below it go
   await page.mouse.move(200, 400); await page.mouse.wheel(0, -4000); await wait(400);

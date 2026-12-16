@@ -121,7 +121,7 @@ async function firstStart() {
   ok(/Advanced version/.test(await page.textContent('#toasts')) && await page.$('#toasts .toast-action'), 'said, with Undo');
   ok(await shown(page, '.view-folders .fold-handle') === 1 && await shown(page, '.view-folders .feed-boxes') === 1, 'the chips, the timeline and the boxes button are back');
   ok(await shown(page, '.view-folders .shelf-box') > 0, 'and the boxes, as they were set');
-  ok(await page.evaluate(() => TESS.store.concepts().length === 1 && TESS.store.tagCounts().length === 3), 'the keywords and the Concept were kept');
+  ok(await page.evaluate(() => TESS.store.concepts().length === 1 && TESS.store.tagCounts().length === 4), 'the keywords and the Concept (with its own keyword) were kept');
   const adv = await menu(page, 'folders');
   ok(/^Add papers\|Libraries\|AI services\|Export and settings\|.*Simple version\|Tour\|Terms and privacy$/.test(adv), 'its menu: ' + adv);
   await page.keyboard.press('Escape'); await wait(300);

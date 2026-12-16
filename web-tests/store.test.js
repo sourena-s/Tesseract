@@ -191,6 +191,7 @@ initSqlJs().then(function (SQL) {
   var fk = S.addFollow({ kind: 'author', label: 'A. Noctua', oa: 'filter=author.id:A1', keywords: ['tau, glia', 'mRNA', '@memory'] });
   eq(S.follows().filter(function (f) { return f.id === fk; })[0].keywords, ['Tau, Glia', 'mRNA', '@Memory'], 'the keywords of what you read too');
   eq(S.setConcepts([{ name: 'memory', words: ['hippocampus', 'fMRI'] }])[0], { name: 'Memory', words: ['Hippocampus', 'fMRI'] }, 'and Concepts');
+  ok(S.tagCounts().some(function (t) { return t.tag === 'Memory'; }), 'a new Concept adds a keyword of its name');
   var someId = S.list({}).rows[0].id;
   bridge2.dbExec("UPDATE refs SET tags = ? WHERE id = ?", JSON.stringify(['old keyword\nmRNA', someId]));
   S.setMeta('keyword_capitals', '');

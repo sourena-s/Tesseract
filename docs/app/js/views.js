@@ -1903,6 +1903,7 @@
       S.tagCounts().forEach(function (t) {
         var w = t.tag;
         if (shown.some(function (x) { return U.fold(x) === U.fold(w); }) && has(w)) return;
+        if (U.fold(w) === U.fold(c.name)) return;   // (its own name is the Concept itself, never one of its keywords)
         var box = h('input', { type: 'checkbox' });
         box.checked = has(w);
         box.addEventListener('change', guard(function () { if (!set(w, box.checked)) box.checked = has(w); draw(); }));
@@ -1946,8 +1947,9 @@
     }
     // (all): every keyword, or every Concept, as a group of its own, so any one of them lets a paper through (union,
     // not intersection); tapped again, those groups go
-    var allKw = S.tagCounts().map(function (t) { return t.tag; });
     var cs = S.concepts();
+    // (a keyword spelled as a Concept is that Concept: it comes with the Concepts' All)
+    var allKw = S.tagCounts().map(function (t) { return t.tag; }).filter(function (t) { return !cs.some(function (c) { return U.fold(c.name) === U.fold(t); }); });
     var allCs = cs.map(function (c) { return '@' + c.name; });
     function has(w) { return groups.some(function (g) { return U.fold(g) === U.fold(w); }); }
     function allOn(l) { return l.length > 0 && l.every(has); }
@@ -9766,6 +9768,7 @@
       var out = [], inSome = {};
       S.concepts().forEach(function (c) {
         if (level === 1) out.push('f|c|' + fk(c.name));
+        inSome[fk(c.name)] = 1;   // (a keyword spelled as a Concept is that Concept)
         c.words.forEach(function (w) { inSome[fk(w)] = 1; if (level === 2 && S.aliasesOf(w).length) out.push('f|k|' + fk(c.name) + '|' + fk(w)); });
       });
       var loose = S.tagCounts().map(function (t) { return t.tag; }).filter(function (t) { return !inSome[fk(t)]; });
@@ -10292,7 +10295,8 @@
       paperCount = {}; conceptsOf = {};
       S.tagCounts().forEach(function (t) { paperCount[fk(t.tag)] = t.count; });
       var concepts = S.concepts(), inSome = {}, live = {};
-      concepts.forEach(function (c) { c.words.forEach(function (w) { inSome[fk(w)] = 1; (conceptsOf[fk(w)] = conceptsOf[fk(w)] || []).push(c.name); }); });
+      // (a keyword spelled as a Concept is that Concept: not In no Concept)
+      concepts.forEach(function (c) { inSome[fk(c.name)] = 1; c.words.forEach(function (w) { inSome[fk(w)] = 1; (conceptsOf[fk(w)] = conceptsOf[fk(w)] || []).push(c.name); }); });
       var loose = S.tagCounts().map(function (t) { return t.tag; }).filter(function (t) { return !inSome[fk(t)]; });
       if (!editing) { moving = null; chosen = {}; }
       // what is chosen and no longer there, the box of a line that went: forgotten
@@ -10903,7 +10907,11 @@
       cloud.classList.toggle('is-choosing', choosing);
       // the keywords in at least one Concept first, then a line, then those in none
       var inSome = {};
-      S.concepts().forEach(function (c) { c.words.forEach(function (w) { inSome[U.fold(w)] = 1; }); });
+      S.concepts().forEach(function (c) { inSome[U.fold(c.name)] = 1; c.words.forEach(function (w) { inSome[U.fold(w)] = 1; }); });
+      // (a keyword spelled as a Concept is that Concept: its chip is the Concept's, above)
+      var named = {};
+      S.concepts().forEach(function (c) { named[U.fold(c.name)] = 1; });
+      now = now.filter(function (t) { return !named[U.fold(t)] || sel.some(function (x) { return U.fold(x) === U.fold(t); }); });
       var withC = now.filter(function (t) { return inSome[U.fold(t)]; }), without = now.filter(function (t) { return !inSome[U.fold(t)]; });
       now = withC.concat(without);
       now.forEach(function (t, i) {
