@@ -10320,10 +10320,13 @@
       })]));
       // what the find box keeps
       function kwShown(w) { return !words.length || hit(words, withAliases([w])); }
+      // (a keyword spelled as its Concept is the Concept itself: never a leaf of its own, so it cannot be deleted
+      // as one, taking the Concept with it)
+      function own(c) { return c.words.filter(function (w) { return fk(w) !== fk(c.name); }); }
       var cShown = concepts.map(function (c) {
-        if (!words.length) return { all: true, words: c.words };
-        if (hit(words, [fk(c.name)])) return { all: true, words: c.words };
-        var ws = c.words.filter(kwShown);
+        if (!words.length) return { all: true, words: own(c) };
+        if (hit(words, [fk(c.name)])) return { all: true, words: own(c) };
+        var ws = own(c).filter(kwShown);
         return ws.length ? { all: false, words: ws } : null;
       });
       var looseShown = loose.filter(kwShown);
@@ -10337,7 +10340,7 @@
         var ck = 'c|' + fk(c.name), ci = { kind: 'concept', name: c.name };
         lastTop = false;
         var end = i === lastC && !showLoose;
-        var cf = words.length ? null : { key: 'f|' + ck, n: c.words.length };
+        var cf = words.length || !own(c).length ? null : { key: 'f|' + ck, n: own(c).length };
         out.appendChild(line(0, end, [name('tree-concept', ck, c.name, ci, cf, { kind: 'concept', name: c.name })]));
         lastTop = end;
         if (cf && folded[cf.key]) return;

@@ -221,6 +221,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click(TB + '.tree-tool-edit'); await wait(200);
   await page.click('.view-library .search-tabs [data-sub=concepts]'); await wait(500);
   ok((await page.$$eval('.view-library .concept-cloud .concept-name', (n) => n.map((c) => c.textContent))).join('|') === 'Dementia|Rest|Night', 'the Keywords subtab shows the same Concepts');
+  // a keyword spelled as its Concept is the Concept itself: no leaf of its own name (deleting it took the Concept along)
+  await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Owls', words: ['Owls', 'Tau'] }])));
+  await page.click('.tab[data-root=folders]'); await wait(200); await page.click('.tab[data-root=library]'); await wait(300);
+  await page.click('.view-library .search-tabs [data-sub=tree]'); await wait(400);
+  const ow = await page.$$eval(T + '.tree-line', (n) => n.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + l.textContent.replace(/\d+$/, '')));
+  const at = ow.indexOf('0 Owls');
+  ok(at >= 0 && ow[at + 1] === '1 Tau' && ow.slice(at + 1).every((x) => x !== '1 Owls'), 'the Concept Owls: no leaf named Owls under it: ' + ow.join(' / '));
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('tree: ' + passed + ' passed, ' + failed + ' failed');
