@@ -19,11 +19,40 @@ yy, xx = np.mgrid[0:h, 0:w]
 t = np.clip((xx / w + yy / h) / 2, 0, 1)[..., None]   # 0 at the top left, 1 at the bottom right
 grad = CYAN * (1 - t) + VIOLET * t
 
-line = np.clip((150 - L) / 110, 0, 1)            # the black lines (with their soft edges)
-shade = np.clip((246 - L) / 120, 0, 1) * (1 - line)   # the grey faces: a pale wash of the gradient
-rgb = 255 * (1 - shade[..., None] * 0.55) + grad * shade[..., None] * 0.55
+# the black lines (with their soft edges); the drawing's grain taken out first, so the shaded faces stay clean
+# (and the bevel's light streaks inside the strokes filled: closed with a min then max filter)
+img = Image.fromarray(L.astype('uint8'))
+Lm = np.asarray(img.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MinFilter(11)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(0.8)), float)
+line = np.clip((110 - Lm) / 30, 0, 1)
+# on the inner cube's faces the drawing's grey is grainy: there only the clearly black lines count
+from PIL import ImageDraw as _D
+faces = Image.new('L', (w, h), 0)
+_D.Draw(faces).polygon([(x - X0 + pad, y - Y0 + pad) for x, y in ((628, 383), (830, 495), (830, 735), (628, 848), (425, 735), (425, 495))], fill=255)
+faces = np.asarray(faces.filter(ImageFilter.MinFilter(41)).filter(ImageFilter.GaussianBlur(3)), float) / 255
+Lf = np.asarray(img.filter(ImageFilter.MedianFilter(9)).filter(ImageFilter.GaussianBlur(0.8)), float)
+line = faces * np.clip((70 - Lf) / 30, 0, 1) + (1 - faces) * line
+# inside the inner cube every face is shaded, deeper than the drawing's greys: the lit face lightest, the two grey
+# ones darker, in a deeper tone of the same gradient
+from PIL import ImageDraw as _D
+inner = Image.new('L', (w, h), 0)
+_D.Draw(inner).polygon([(x - X0 + pad, y - Y0 + pad) for x, y in ((628, 383), (830, 495), (830, 735), (628, 848), (425, 735), (425, 495))], fill=255)
+inner = np.asarray(inner.filter(ImageFilter.GaussianBlur(2)), float) / 255
+# flat tones per face (the drawing's greys are grainy): the right face darkest, the top-left one between, the two lit
+# ones lightest
+tones = Image.new('L', (w, h), 0)
+dr = _D.Draw(tones)
+P = lambda pts: [(x - X0 + pad, y - Y0 + pad) for x, y in pts]
+TOP, UR, LR, BOT, LL, UL, MID = (628, 395), (815, 503), (815, 727), (628, 830), (440, 727), (440, 503), (628, 600)
+dr.polygon(P((TOP, UR, MID, UL)), fill=int(255 * 0.34))     # the upper face, its lit right half
+dr.polygon(P((UL, MID, BOT, LL)), fill=int(255 * 0.30))     # the left face, lit
+dr.polygon(P((TOP, MID, UL)), fill=int(255 * 0.62))         # the upper face's shaded left half
+dr.polygon(P((MID, UR, LR, BOT)), fill=int(255 * 0.86))     # the right face, in shadow
+grey = np.asarray(tones.filter(ImageFilter.GaussianBlur(1.5)), float) / 255
+shade = inner * grey * (1 - line)
+deep = grad * 0.62
+rgb = 255 * (1 - shade[..., None]) + deep * shade[..., None]
 rgb = rgb * (1 - line[..., None]) + grad * line[..., None]
-alpha = np.clip(line + shade * 0.55, 0, 1)
+alpha = np.clip(line + shade, 0, 1)
 
 mark = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype('uint8'), 'RGBA')
 mono = Image.fromarray(np.dstack([np.full((h, w, 3), 255), line * 255]).astype('uint8'), 'RGBA')
