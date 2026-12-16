@@ -192,6 +192,52 @@
       } };
   }
 
+  /**
+   * A Concept's tree in a small window over the chips (nothing under it moves): a close button in its corner, and a
+   * tap outside closes it too; timed: it goes by itself after three seconds unless touched. fill(box) draws its
+   * content, again on refresh().
+   */
+  var openWin = null;
+  function conceptWindowOpen() { return openWin; }
+  function closeConceptWindow() {
+    var w = openWin;
+    if (!w) return;
+    openWin = null;
+    root.clearTimeout(w.timer);
+    root.document.removeEventListener('pointerdown', w.outside, true);
+    if (w.node.parentNode) w.node.parentNode.removeChild(w.node);
+  }
+  function conceptWindow(anchor, title, fill, timed) {
+    closeConceptWindow();
+    var doc = root.document;
+    var box = h('div.cw-body.label-cloud');
+    var node = h('div.concept-window', { role: 'dialog', 'aria-label': 'Keywords of ' + title },
+      h('div.cw-head', h('span.cw-title', title), D.iconButton('close', 'Close', guard(closeConceptWindow), 'cw-close')), box);
+    var r = anchor.getBoundingClientRect();
+    var w = { node: node, timer: null, outside: null };
+    function place() {
+      var vw = root.innerWidth, vh = root.innerHeight;
+      var width = Math.min(340, vw - 16);
+      node.style.width = width + 'px';
+      node.style.maxHeight = (vh - 16) + 'px';
+      node.style.left = Math.max(8, Math.min(r.left, vw - width - 8)) + 'px';
+      var top = r.bottom + 6;
+      if (top + node.offsetHeight > vh - 8) top = Math.max(8, r.top - node.offsetHeight - 6);
+      node.style.top = top + 'px';
+    }
+    w.refresh = function () { D.clear(box); fill(box); place(); };
+    w.outside = function (e) { if (!node.contains(e.target)) closeConceptWindow(); };
+    doc.body.appendChild(node);
+    openWin = w;
+    w.refresh();
+    root.setTimeout(function () { if (openWin === w) doc.addEventListener('pointerdown', w.outside, true); }, 0);
+    if (timed) {
+      w.timer = root.setTimeout(function () { if (openWin === w) closeConceptWindow(); }, 3000);
+      node.addEventListener('pointerdown', function () { root.clearTimeout(w.timer); });
+    }
+    return w;
+  }
+
   /** Wired to a chip window: a tap or a hold on an empty place in it sends the split all the way down, then all the way up. */
   function emptyTapSplits(box, onEmpty) {
     var hold = null, held = false;
@@ -485,6 +531,7 @@
     // a Concept switched on brings all its keywords (its tree's leaves) on; each can then be switched off and on alone,
     // and the Concept stands for the leaves on (and a keyword spelled as it). cmap: the Concepts by key (buildIndex).
     var cmap = {};
+    var NONE = 'c:\u0002none';   // the keywords in no Concept, as one more Concept, last
     function leavesOf(k) {
       if (k.indexOf('c:') !== 0) return null;
       if (!cmap[k]) S.concepts().forEach(function (c) { if ('c:' + U.fold(c.name) === k) cmap[k] = { key: k, words: c.words.map(kwKey), same: kwKey(c.name) }; });
@@ -556,7 +603,7 @@
 
     // holding a keyword opens its menu (Concepts); a tap chooses it. No dragging.
     var CHIP_HOLD_MS = 450;
-    function chip(name, key, isOn, kind, tap) {
+    function chip(name, key, isOn, kind, tap, onTap) {
       var c = h('button.label-chip', { type: 'button', 'class': (isOn ? 'is-on' : '') + (kind === 'concept' ? ' is-concept' : ''), 'aria-pressed': isOn ? 'true' : 'false',
         'data-key': key, style: '--c:' + labelColour(name) }, name);
       cloudOf[key] = 1;
@@ -581,9 +628,78 @@
       c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       c.addEventListener('click', guard(function () {
         if (held) { held = false; return; }   // the click that ends a hold
-        toggleKey(key);
+        if (onTap) onTap(key); else toggleKey(key);
       }));
       return c;
+    }
+    /**
+     * A Concept's chip: a tap switches it (and all its keywords) on or off, and shows its tree in a window for three
+     * seconds; a hold shows the window until it is closed. Thick when on; thick and dashed when only some of its
+     * keywords are on.
+     */
+    function conceptChip(c) {
+      var part = partOf(c);
+      var el = h('button.label-chip.is-concept', { type: 'button', 'class': (isOn(c.key, 0) ? 'is-on' : '') + (part ? ' is-part' : ''),
+        'aria-pressed': isOn(c.key, 0) ? 'true' : 'false', 'data-key': c.key, style: '--c:' + labelColour(c.name) }, c.name);
+      cloudOf[c.key] = 1;
+      var timer = null, from = null, held = false;
+      function stop() { if (timer) { root.clearTimeout(timer); timer = null; } }
+      el.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0) return;
+        held = false; from = [e.clientX, e.clientY]; stop();
+        timer = root.setTimeout(guard(function () {
+          timer = null; held = true;
+          if (root.navigator && root.navigator.vibrate) { try { root.navigator.vibrate(18); } catch (er) { /* none */ } }
+          showTree(c.key, el, false);
+        }), CHIP_HOLD_MS);
+      });
+      el.addEventListener('pointermove', function (e) { if (from && (Math.abs(e.clientX - from[0]) > 8 || Math.abs(e.clientY - from[1]) > 8)) stop(); });
+      el.addEventListener('pointerup', stop);
+      el.addEventListener('pointercancel', stop);
+      el.addEventListener('pointerleave', stop);
+      el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      el.addEventListener('click', guard(function () {
+        if (held) { held = false; return; }
+        var was = isOn(c.key, 0);
+        toggleKey(c.key);
+        if (!was && isOn(c.key, 0)) showTree(c.key, el, true);
+        else closeConceptWindow();
+      }));
+      return el;
+    }
+    /** Some, not all, of a Concept's keywords on. */
+    function partOf(c) {
+      var x = leavesOf(c.key);
+      if (!x || !isOn(c.key, 0)) return false;
+      var ws = x.words.filter(function (w) { return cloudHas(w); });
+      return ws.some(function (w) { return !isOn(w, 0); }) && ws.some(function (w) { return isOn(w, 0); });
+    }
+    function cloudHas(w) { return !labelsFor || labelsFor.names[w] !== undefined; }
+    /** The window with a Concept's tree: its keywords, each tapped on or off. */
+    function showTree(key, anchor, timed) {
+      var x = leavesOf(key);
+      if (!x) return;
+      conceptWindow(anchor, x.name || (labelsFor && labelsFor.names[key]) || key.slice(2), function (box) {
+        var ws = x.words.filter(cloudHas);
+        if (!ws.length) { box.appendChild(h('p.kw-hint', 'No keywords on these papers.')); return; }
+        ws.forEach(function (k, i) {
+          var nm = (labelsFor && labelsFor.names[k]) || (x.labels && x.labels[x.words.indexOf(k)]) || k;
+          box.appendChild(h('div.chip-tree-line' + (i === ws.length - 1 ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
+            chip(nm, k, isOn(k, 0), null, false, function (leaf) { tapLeaf(key, leaf); })));
+        });
+      }, timed);
+    }
+    /** A keyword tapped in a Concept's window: on or off; the Concept on while one of its keywords is. */
+    function tapLeaf(ckey, leaf) {
+      var x = leavesOf(ckey);
+      var next = path.filter(function (k) { return k !== leaf && k !== ckey && onPage(k, 'k'); });
+      if (!isOn(leaf, 0)) next.push(leaf);
+      if (x && x.words.some(function (w) { return next.indexOf(w) >= 0; })) next.push(ckey);
+      hist = hist.slice(0, hi + 1); hist.push(next.slice()); hi = hist.length - 1;
+      path = next;
+      render();
+      var w = conceptWindowOpen();
+      if (w) w.refresh();
     }
 
     // what each paper carries: its keywords (folded), and as c:, j: and a: its Concepts (any of their keywords), its
@@ -628,10 +744,19 @@
         return (whoOf[n] = hit);
       }
       var journalOf = {};
+      // the keywords in no Concept (nor spelled as one) gather under a Concept of their own: No concept
+      var inAnyC = {}, free = {}, freeKeys = [];
+      cs.forEach(function (c) { inAnyC[c.same] = 1; c.words.forEach(function (w) { inAnyC[w] = 1; }); });
+      names[NONE] = 'No concept';
       var out = list.map(function (p) {
         var keys = {};
         p.tags.forEach(function (t) { var k = kwKey(t); keys[k] = 1; if (!names[k]) names[k] = t; });
         cs.forEach(function (c) { if (keys[c.same] || c.words.some(function (w) { return keys[w]; })) keys[c.key] = 1; });
+        Object.keys(keys).forEach(function (k) {
+          if (inAnyC[k] || !onPage(k, '')) return;
+          keys[NONE] = 1;
+          if (!free[k]) { free[k] = 1; freeKeys.push(k); }
+        });
         if (p.journal) {
           var j = journalOf[p.journal] || (journalOf[p.journal] = M.cleanJournal(p.journal));
           var jk = 'j:' + U.fold(j); keys[jk] = 1; if (!names[jk]) names[jk] = shortJournal(j);
@@ -641,6 +766,8 @@
       });
       cmap = {};
       cs.forEach(function (c) { cmap[c.key] = c; });
+      freeKeys.sort(function (a, b) { return U.fold(names[a]).localeCompare(U.fold(names[b])); });
+      cmap[NONE] = { key: NONE, name: 'No concept', words: freeKeys, labels: freeKeys.map(function (k) { return names[k]; }), same: '\u0000' };
       return { list: out, names: names, concepts: cs, authors: who };
     }
 
@@ -654,8 +781,7 @@
      * keywords under it, then the keywords that match (by name or alias).
      */
     // (a keyword on as a leaf of another Concept that is on does not open this one: only one on alone does)
-    function conceptOpen(c) { return isOn(c.key, 0) || c.words.some(function (w) { return isOn(w, 0) && !absorbed(w); }); }
-    function openSig(ix) { return ix.concepts.filter(conceptOpen).map(function (c) { return c.key; }).join('|'); }
+    function openSig() { return ''; }
     function drawWords(ix, counts, byCount, q) {
       var names = ix.names;
       var inConcept = {}, same = {};
@@ -666,26 +792,12 @@
       cloudC.classList.toggle('is-grid', !!q);
       cloudC.classList.toggle('is-found', !!q);
       if (!q) {
-        // a Concept on (or one of its keywords): its tree, the leaves under it, first and a row of its own; the other
-        // Concepts below, one chip each
-        var shut = [];
-        ix.concepts.forEach(function (c) {
-          var cc = chip(c.name, c.key, isOn(c.key, 0), 'concept');
-          if (!conceptOpen(c)) { shut.push(cc); return; }
-          var words = c.words.filter(function (w) { return counts[w] !== undefined || isOn(w, 0); });
-          var tree = h('div.chip-tree', { role: 'group', 'aria-label': 'Keywords of ' + c.name });
-          words.forEach(function (k, i) {
-            tree.appendChild(h('div.chip-tree-line' + (i === words.length - 1 ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
-              chip(names[k] || c.labels[c.words.indexOf(k)] || k, k, isOn(k, 0), null)));
-          });
-          cloudC.appendChild(h('div.chip-tree-box.is-on-tree', cc, tree));
-        });
-        shut.forEach(function (cc) { cloudC.appendChild(cc); });
-        if (!ix.concepts.length) cloudC.appendChild(h('p.kw-hint', 'No Concepts yet. Hold a keyword to make one.'));
-        // under the line: only the keywords in no Concept (the others are in their Concept's tree)
-        var free = kws.filter(function (k) { return !inConcept[k]; });
-        free.forEach(function (k) { cloudK.appendChild(chip(names[k] || k, k, isOn(k, 0), null)); });
-        if (!free.length) cloudK.appendChild(h('p.kw-hint', kws.length ? 'Every keyword here is in a Concept.' : 'No keywords here.'));
+        // the Concepts only, each one chip (its tree in a window when tapped or held), then No concept: the keywords in
+        // none of them
+        ix.concepts.forEach(function (c) { cloudC.appendChild(conceptChip(c)); });
+        var none = cmap[NONE];
+        if (none && none.words.length) cloudC.appendChild(conceptChip(none));
+        if (!ix.concepts.length && !(none && none.words.length)) cloudC.appendChild(h('p.kw-hint', 'No keywords here.'));
         return;
       }
       // (every keyword of the library, not only those of the papers the search finds: a tap empties the search)
@@ -723,6 +835,7 @@
             var k = c.getAttribute('data-key');
             var on = isOn(k, [0, 0, 1, 2][i]);
             if (c.classList.contains('is-on') !== on) { c.classList.toggle('is-on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+            if (k.indexOf('c:') === 0) { var cx = leavesOf(k); c.classList.toggle('is-part', !!cx && partOf(cx)); }
           });
         });
         paintPager(); paintFilter();
@@ -919,6 +1032,7 @@
       var exist = {};
       S.tagCounts().forEach(function (t) { var k = kwKey(t.tag); exist[k] = 1; if (!ix.names[k]) ix.names[k] = t.tag; });
       ix.concepts.forEach(function (c) { exist[c.key] = 1; });
+      if (cmap[NONE] && cmap[NONE].words.length) exist[NONE] = 1;
       path = path.filter(function (k) { return exist[k] || /^[ja]:/.test(k); });
       var from = since();
       var inTime = ix.list.filter(function (p) { return (!from || (p.date && p.date >= from)) && (!starsOnly || p.priority === starsOnly); });
