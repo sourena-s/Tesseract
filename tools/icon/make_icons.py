@@ -1,3 +1,5 @@
+# (The app and web icons now come from tools/icon/recolour_icon.py, the owner's drawing recoloured; this script is
+# kept for tesseract.json, the points the app's own mark uses. Running it writes the old icons over the new ones.)
 # Makes every app and web icon: the tesseract (4D cube) as the app shows it with the network on, on white: flat lines,
 # cyan through blue to violet over a soft shadow, its inner cube lit and the rest lighter. The themed (monochrome) icon keeps the narrowing lines.
 #   python3 tools/icon/make_icons.py .
