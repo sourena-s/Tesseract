@@ -6921,11 +6921,7 @@
               held = false; from = [e.clientX, e.clientY]; stop();
               timer = root.setTimeout(guard(function () {
                 timer = null; held = true;
-                // held: on as well (with all its keywords), and its tree in a window under it
-                if (picked.indexOf(src.key) < 0 || activeAt !== 0) { if (activeAt !== 0) picked = []; picked = withLeavesP(picked.concat([src.key])); activeAt = 0; headMemo = null; redraw(); }
-                var now = null;
-                Array.prototype.forEach.call(labelsBox.querySelectorAll('.label-chip.is-concept'), function (c) { if (c.getAttribute('data-key') === src.key) now = c; });
-                showTreeP(src.key, now || el, false);
+                showTreeP(src.key, el, false);   // (held: its tree in a window under it; on or off as it was)
               }), CHIP_HOLD_MS);
             });
             el.addEventListener('pointermove', function (e) { if (from && (Math.abs(e.clientX - from[0]) > 8 || Math.abs(e.clientY - from[1]) > 8)) stop(); });
@@ -7391,6 +7387,7 @@
     }
     /** A Concept's tree in the window over the chips; its keywords tapped on or off there. */
     function showTreeP(k, anchor, timed) {
+      if (!bySingular(treeLeaves(k), function (t) { return t.name; }).length) return;   // no keywords under it: no window
       var name = k === NONE_P ? 'No concept' : (S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0] || {}).name || k.slice(2);
       conceptWindow(anchor, name, function (box) {
         // singular only: a plural goes on and off with its singular, without a branch of its own
@@ -8573,29 +8570,6 @@
         h('span.cw-alias', a)));
     });
   }
-  /** How far a chip is from the start of its row (its row: the chips beside it at the same height). */
-  function rowOf(c) {
-    var p = c.parentNode;
-    if (!p) return [];
-    return Array.prototype.filter.call(p.children, function (x) { return x.offsetTop === c.offsetTop && x.offsetHeight; });
-  }
-  function slideOf(c) {
-    var row = rowOf(c);
-    if (!row.length) return 0;
-    var first = Math.min.apply(null, row.map(function (x) { return x.offsetLeft; }));
-    return c.offsetLeft - first;
-  }
-  /** The chip slid to the start of its row, the rest of the row faded away (fast but smooth); back with unslide. */
-  function slideChip(c, on) {
-    var dx = slideOf(c);
-    rowOf(c).forEach(function (x) { if (x !== c) x.classList.add('cw-faded'); });
-    c.classList.add('cw-slid');
-    c.style.transform = 'translateX(' + (-dx) + 'px)';
-  }
-  function unslide(doc) {
-    Array.prototype.forEach.call(doc.querySelectorAll('.cw-slid'), function (c) { c.style.transform = ''; root.setTimeout(function () { c.classList.remove('cw-slid'); }, 200); });
-    Array.prototype.forEach.call(doc.querySelectorAll('.cw-faded'), function (c) { c.classList.remove('cw-faded'); });
-  }
   var openWin = null;
   function conceptWindowOpen() { return openWin; }
   function closeConceptWindow() {
@@ -8616,18 +8590,21 @@
     // tree's stem from its top edge; a small boxed close button in its corner
     var stem = h('span.cw-stem', { 'aria-hidden': 'true' });
     var node = h('div.concept-window', { role: 'dialog', 'aria-label': 'Keywords of ' + title, style: '--c:' + labelColour(title) },
-      stem, D.iconButton('close', 'Close', guard(closeConceptWindow), 'cw-close'), box);
+      h('div.cw-name', title), stem, D.iconButton('close', 'Close', guard(closeConceptWindow), 'cw-close'), box);
     var r = anchor.getBoundingClientRect();
     var w = { node: node, timer: null, outside: null, key: key, watch: null };
     function place() {
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
       var width = node.offsetWidth;
-      // too near the right edge for the window under it: the chip slides to the start of its row (the others of the
-      // row fade away meanwhile) and the window hangs under it there
-      if (w.slid === undefined) w.slid = r.left + width > vw - 8 && slideOf(anchor) > 0;
-      var dx = w.slid ? slideOf(anchor) : 0;
-      var left = Math.max(8, Math.min(r.left - dx, vw - width - 8));   // under the chip, further left only to fit
+      var left = Math.max(8, Math.min(r.left, vw - width - 8));   // under the chip, further left only to fit
+      // not under the chip (no room): its name again at the top of the window, the stem from there
+      var shifted = Math.abs(left - r.left) > 1;
+      if (shifted !== node.classList.contains('has-name')) {
+        node.classList.toggle('has-name', shifted);
+        width = node.offsetWidth;
+        left = Math.max(8, Math.min(r.left, vw - width - 8));
+      }
       var top = r.bottom + 1;
       node.style.left = left + 'px';
       node.style.top = top + 'px';
@@ -8639,9 +8616,7 @@
       Array.prototype.forEach.call(doc.querySelectorAll('.label-chip.is-concept'), function (c) {
         var on = openWin === w && c.getAttribute('data-key') === w.key;
         if (c.classList.contains('is-linked') !== on) c.classList.toggle('is-linked', on);
-        if (on && w.slid) slideChip(c, true);
       });
-      if (openWin !== w) unslide(doc);
     }
     w.mark = mark;
     w.refresh = function () { D.clear(box); fill(box); place(); mark(); };
@@ -9073,9 +9048,7 @@
         timer = root.setTimeout(guard(function () {
           timer = null; held = true;
           if (root.navigator && root.navigator.vibrate) { try { root.navigator.vibrate(18); } catch (er) { /* none */ } }
-          // held: on as well (with all its keywords), and its tree in a window under it
-          if (!isOn(c.key, 0)) toggleKey(c.key);
-          showTree(c.key, chipByKey(cloudC, c.key) || el, false);
+          showTree(c.key, el, false);   // (held: its tree in a window under it; on or off as it was)
         }), CHIP_HOLD_MS);
       });
       el.addEventListener('pointermove', function (e) { if (from && (Math.abs(e.clientX - from[0]) > 8 || Math.abs(e.clientY - from[1]) > 8)) stop(); });
@@ -9106,7 +9079,7 @@
     }
     function showTree(key, anchor, timed) {
       var x = leavesOf(key);
-      if (!x) return;
+      if (!x || !leafGroups(x).length) return;   // no keywords under it: no window
       conceptWindow(anchor, x.name || (labelsFor && labelsFor.names[key]) || key.slice(2), function (box) {
         // (a keyword spelled as the Concept is the Concept itself: no branch of its own)
         // singular only: a plural goes on and off with its singular, without a branch of its own

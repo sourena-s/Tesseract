@@ -3113,10 +3113,11 @@ body.is-simple .topic-btn { display: none !important; }
 /* only some of a Concept's keywords on: a thick dashed edge (inside the chip, so it keeps its size) */
 .label-chip.is-concept.is-on.is-part { outline: 3px dashed var(--c) !important; outline-offset: -2px !important; border-color: transparent !important; }
 .label-chip.is-concept.is-on.is-part.is-linked { outline-color: #111 !important; }
-/* a chip too near the right edge for its window: it slides to the start of its row while the window shows, the rest
-   of the row fading away; back again when it closes (fast but smooth) */
-.label-chip.is-concept { transition: transform .18s cubic-bezier(.2, .7, .2, 1), opacity .14s ease; }
-.label-cloud > .cw-faded { opacity: 0 !important; pointer-events: none; transition: opacity .12s ease; }
-.label-chip.cw-slid { position: relative; z-index: 2; }
-@media (prefers-reduced-motion: reduce) { .label-chip.is-concept, .label-cloud > .cw-faded { transition: none; } }
+
 .concept-window { animation: cw-in .16s ease both; } @keyframes cw-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } } @media (prefers-reduced-motion: reduce) { .concept-window { animation: none; } }
+
+/* the window not under its chip (no room there): the Concept's name again at its top, the stem from under it */
+.concept-window .cw-name { display: none; }
+.concept-window.has-name .cw-name { display: block; margin: 0 0 2px 0; padding: 0; font-size: var(--fs-xs); line-height: 18px; font-weight: 600;
+  color: var(--c); background: none; border: 0; }
+.concept-window.has-name .cw-stem { display: none; }
