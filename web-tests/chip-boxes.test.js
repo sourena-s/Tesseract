@@ -40,7 +40,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await hold('.view-folders .kw-page1 .label-chip', 'Dementia');
   const leaves = await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '+' : '')));
   ok(leaves.join() === 'Tau+,Amyloid+', 'Dementia on: its tree in a window, its leaves on: ' + leaves.join());
-  ok(await page.$eval('.concept-window .cw-title', (t) => t.textContent) === 'Dementia' && !(await page.$('.view-folders .kw-page1 .chip-tree-box')), 'only its window (not Proteins, which shares Tau); nothing opens among the chips');
+  ok(await page.$eval('.concept-window', (t) => t.getAttribute('aria-label')) === 'Keywords of Dementia' && !(await page.$('.view-folders .kw-page1 .chip-tree-box')), 'only its window (not Proteins, which shares Tau); nothing opens among the chips');
   await page.locator('.concept-window .label-chip', { hasText: /^Amyloid$/ }).evaluate((c) => c.click()); await wait(500);
   ok(await page.$eval('.view-folders .kw-page1 .label-chip.is-concept[data-key="c:dementia"]', (c) => c.classList.contains('is-part')), 'some of its keywords off: Dementia dashed');
   await tap('Eyes');

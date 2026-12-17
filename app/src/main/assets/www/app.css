@@ -3094,3 +3094,11 @@ body.is-simple .topic-btn { display: none !important; }
 .chip-tree-line .chip-tree-cell.is-pass::before { bottom: 0; }
 .concept-window { min-width: 140px; }
 .concept-window .chip-tree-cell::before, .concept-window .chip-tree-cell::after { border-color: var(--text-3) !important; }
+/* the window hangs from its chip: no title, the close button in its corner, the tree's stem up to the top edge and
+   on to the chip by a line (straight down, or slanted when the window sits further left) */
+.concept-window { padding: 4px 30px 6px 7px; }
+.concept-window .cw-close { position: absolute; top: 2px; right: 2px; }
+.concept-window .cw-stem { position: absolute; left: 7px; top: 0; height: 4px; border-left: 1px solid var(--text-3); }
+.cw-link { position: fixed; z-index: 61; pointer-events: none; overflow: visible; }
+.cw-link line { stroke: var(--text-3); stroke-width: 1; }
+.concept-window .cw-head { display: none; }

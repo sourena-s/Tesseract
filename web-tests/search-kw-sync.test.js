@@ -84,10 +84,8 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   const als = await page.$$eval('.concept-window .cw-alias', (n) => n.map((c) => c.textContent).join());
   ok(win === 'Retina,Sleep' && !(await nc.evaluate((c) => c.classList.contains('is-on'))), 'No concept held: its keywords in a window, nothing switched on: ' + win);
   ok(als === 'Slumber', 'a keyword\u2019s aliases on branches under it: ' + als);
-  // a keyword with aliases, held: its own window with them
-  const sb = await page.locator('.concept-window .label-chip', { hasText: /^Sleep$/ }).boundingBox();
-  await page.mouse.move(sb.x + 8, sb.y + 5); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(300);
-  ok(await page.$eval('.concept-window .cw-title', (t) => t.textContent) === 'Sleep' && (await page.$$eval('.concept-window .cw-alias', (n) => n.map((c) => c.textContent).join())) === 'Slumber', 'a keyword with aliases held: its window, its aliases');
+  // no title in the window (the chip above is its title); its stem linked to the chip
+  ok(!(await page.$('.concept-window .cw-title')) && !!(await page.$('.cw-link line')) && !!(await page.$('.concept-window .cw-stem')), 'no title; the stem and its link to the chip');
   await wait(3500);
   ok(!!(await page.$('.concept-window')), 'held: it stays');
   await page.click('.concept-window .cw-close'); await wait(300);
