@@ -7373,33 +7373,34 @@
       lastTags.forEach(function (t) { at[t.key] = t; });
       var c = S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0];
       if (!c) return [];
-      return c.words.filter(function (w) { return U.fold(w) !== U.fold(c.name); })
+      return c.words.filter(function (w) { return U.fold(w) !== U.fold(c.name) && baseOf(w) !== baseOf(c.name); })
         .map(function (w) { return at['t:' + U.fold(w)] || { key: 't:' + U.fold(w), name: w }; });
     }
     /** Some, not all, of a Concept's keywords on. */
     function partP(k) {
       if (picked.indexOf(k) < 0) return false;
-      var ls = treeLeaves(k);
+      var ls = bySingular(treeLeaves(k), function (t) { return t.name; }).map(function (g) { return g.rep; });
       return ls.some(function (t) { return picked.indexOf(t.key) >= 0; }) && ls.some(function (t) { return picked.indexOf(t.key) < 0; });
     }
     /** A Concept's tree in the window over the chips; its keywords tapped on or off there. */
     function showTreeP(k, anchor, timed) {
       var name = k === NONE_P ? 'No concept' : (S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0] || {}).name || k.slice(2);
       conceptWindow(anchor, name, function (box) {
-        var ls = treeLeaves(k);
-        if (!ls.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
-        ls.forEach(function (t, i) {
-          var on = picked.indexOf(t.key) >= 0;
-          treeLeaf(box, i === ls.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
-            onclick: guard(function () { tapLeafP(k, t.key); }) }, t.name), t.name);
+        // singular only: a plural goes on and off with its singular, without a branch of its own
+        var gs = bySingular(treeLeaves(k), function (t) { return t.name; });
+        if (!gs.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
+        gs.forEach(function (g, i) {
+          var t = g.rep, on = picked.indexOf(t.key) >= 0;
+          treeLeaf(box, i === gs.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
+            onclick: guard(function () { tapLeafP(k, g.all.map(function (x) { return x.key; })); }) }, t.name), t.name);
         });
       }, timed);
     }
     /** A keyword tapped in a Concept's window: on or off; the Concept on while one of its keywords is. */
-    function tapLeafP(ck, leaf) {
-      var was = picked.indexOf(leaf) >= 0;
-      var next = (activeAt === 0 ? picked : []).filter(function (k) { return k !== leaf && k !== ck; });
-      if (!was) next.push(leaf);
+    function tapLeafP(ck, leaves) {
+      var was = picked.indexOf(leaves[0]) >= 0;
+      var next = (activeAt === 0 ? picked : []).filter(function (k) { return leaves.indexOf(k) < 0 && k !== ck; });
+      if (!was) next = next.concat(leaves);
       if (treeLeaves(ck).some(function (t) { return next.indexOf(t.key) >= 0; })) next.push(ck);
       picked = next; activeAt = picked.length ? 0 : -1;
       headMemo = null;
@@ -8532,9 +8533,33 @@
    * One keyword in a Concept's window: a branch to its chip, and under it a branch to each of its aliases (the other
    * spellings that count as it; text only, they go on and off with it).
    */
+  /**
+   * Singular only: a plural is no keyword of its own here (the searches of the databases find plurals by themselves).
+   * baseOf: a word's singular, as the search logic makes it (Genes, Gene: gene; Studies, Study: study).
+   */
+  function baseOf(w) {
+    var f = TESS.logic.keyForms(w)[0] || U.fold(w);
+    return f.replace(/(\w{3,})ies$/, '$1y');
+  }
+  /** items grouped by their singular: one shown for each (the singular itself when there, else the shortest). */
+  function bySingular(items, nameOf) {
+    var at = {}, out = [];
+    items.forEach(function (it) {
+      var b = baseOf(nameOf(it));
+      if (!at[b]) { at[b] = { rep: it, all: [] }; out.push(at[b]); }
+      var g = at[b];
+      g.all.push(it);
+      var n = nameOf(it), r = nameOf(g.rep);
+      if (TESS.logic.keyForms(n)[0] === n.toLowerCase() && TESS.logic.keyForms(r)[0] !== r.toLowerCase() || n.length < r.length) g.rep = it;
+    });
+    return out;
+  }
   function treeLeaf(box, last, chipEl, name) {
     box.appendChild(h('div.chip-tree-line' + (last ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }), chipEl));
-    var al = S.aliasesOf(name).filter(function (a) { return U.fold(a) !== U.fold(name); });
+    // its aliases, singular only (none that is only its own plural)
+    var own = baseOf(name);
+    var al = bySingular(S.aliasesOf(name).filter(function (a) { return U.fold(a) !== U.fold(name) && baseOf(a) !== own; }), function (a) { return a; })
+      .map(function (g) { return g.rep; });
     al.forEach(function (a, j) {
       box.appendChild(h('div.chip-tree-line.is-alias' + (j === al.length - 1 ? '.is-end' : ''),
         h('span.chip-tree-cell.is-pass' + (last ? '.is-gone' : ''), { 'aria-hidden': 'true' }), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
@@ -9029,7 +9054,7 @@
     function partOf(c) {
       var x = leavesOf(c.key);
       if (!x || !isOn(c.key, 0)) return false;
-      var ws = x.words.filter(function (w) { return cloudHas(w) && w !== x.same; });
+      var ws = leafGroups(x).map(function (g) { return g.rep; });
       return ws.some(function (w) { return !isOn(w, 0); }) && ws.some(function (w) { return isOn(w, 0); });
     }
     function cloudHas(w) { return !labelsFor || labelsFor.names[w] !== undefined; }
@@ -9039,19 +9064,27 @@
       if (!x) return;
       conceptWindow(anchor, x.name || (labelsFor && labelsFor.names[key]) || key.slice(2), function (box) {
         // (a keyword spelled as the Concept is the Concept itself: no branch of its own)
-        var ws = x.words.filter(function (w) { return cloudHas(w) && w !== x.same; });
-        if (!ws.length) { box.appendChild(h('p.kw-hint', 'No keywords on these papers.')); return; }
-        ws.forEach(function (k, i) {
-          var nm = (labelsFor && labelsFor.names[k]) || (x.labels && x.labels[x.words.indexOf(k)]) || k;
-          treeLeaf(box, i === ws.length - 1, chip(nm, k, isOn(k, 0), null, false, function (leaf) { tapLeaf(key, leaf); }), nm);
+        // singular only: a plural goes on and off with its singular, without a branch of its own
+        var gs = leafGroups(x);
+        if (!gs.length) { box.appendChild(h('p.kw-hint', 'No keywords on these papers.')); return; }
+        gs.forEach(function (g, i) {
+          var nm = nameOfLeaf(x, g.rep);
+          treeLeaf(box, i === gs.length - 1, chip(nm, g.rep, isOn(g.rep, 0), null, false, function () { tapLeaf(key, g.all); }), nm);
         });
       }, timed);
     }
     /** A keyword tapped in a Concept's window: on or off; the Concept on while one of its keywords is. */
-    function tapLeaf(ckey, leaf) {
+    function nameOfLeaf(x, k) { return (labelsFor && labelsFor.names[k]) || (x.labels && x.labels[x.words.indexOf(k)]) || k; }
+    /** A Concept's keywords on these papers, by their singular (its own name left out: that is the Concept). */
+    function leafGroups(x) {
+      var ws = x.words.filter(function (w) { return cloudHas(w) && w !== x.same && baseOf(nameOfLeaf(x, w)) !== baseOf(x.name || ''); });
+      return bySingular(ws, function (w) { return nameOfLeaf(x, w); });
+    }
+    function tapLeaf(ckey, leaves) {
       var x = leavesOf(ckey);
-      var next = path.filter(function (k) { return k !== leaf && k !== ckey && onPage(k, 'k'); });
-      if (!isOn(leaf, 0)) next.push(leaf);
+      var on = isOn(leaves[0], 0);
+      var next = path.filter(function (k) { return leaves.indexOf(k) < 0 && k !== ckey && onPage(k, 'k'); });
+      if (!on) next = next.concat(leaves);
       if (x && x.words.some(function (w) { return next.indexOf(w) >= 0; })) next.push(ckey);
       hist = hist.slice(0, hi + 1); hist.push(next.slice()); hi = hist.length - 1;
       path = next;

@@ -1002,33 +1002,34 @@
       lastTags.forEach(function (t) { at[t.key] = t; });
       var c = S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0];
       if (!c) return [];
-      return c.words.filter(function (w) { return U.fold(w) !== U.fold(c.name); })
+      return c.words.filter(function (w) { return U.fold(w) !== U.fold(c.name) && baseOf(w) !== baseOf(c.name); })
         .map(function (w) { return at['t:' + U.fold(w)] || { key: 't:' + U.fold(w), name: w }; });
     }
     /** Some, not all, of a Concept's keywords on. */
     function partP(k) {
       if (picked.indexOf(k) < 0) return false;
-      var ls = treeLeaves(k);
+      var ls = bySingular(treeLeaves(k), function (t) { return t.name; }).map(function (g) { return g.rep; });
       return ls.some(function (t) { return picked.indexOf(t.key) >= 0; }) && ls.some(function (t) { return picked.indexOf(t.key) < 0; });
     }
     /** A Concept's tree in the window over the chips; its keywords tapped on or off there. */
     function showTreeP(k, anchor, timed) {
       var name = k === NONE_P ? 'No concept' : (S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0] || {}).name || k.slice(2);
       conceptWindow(anchor, name, function (box) {
-        var ls = treeLeaves(k);
-        if (!ls.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
-        ls.forEach(function (t, i) {
-          var on = picked.indexOf(t.key) >= 0;
-          treeLeaf(box, i === ls.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
-            onclick: guard(function () { tapLeafP(k, t.key); }) }, t.name), t.name);
+        // singular only: a plural goes on and off with its singular, without a branch of its own
+        var gs = bySingular(treeLeaves(k), function (t) { return t.name; });
+        if (!gs.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
+        gs.forEach(function (g, i) {
+          var t = g.rep, on = picked.indexOf(t.key) >= 0;
+          treeLeaf(box, i === gs.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
+            onclick: guard(function () { tapLeafP(k, g.all.map(function (x) { return x.key; })); }) }, t.name), t.name);
         });
       }, timed);
     }
     /** A keyword tapped in a Concept's window: on or off; the Concept on while one of its keywords is. */
-    function tapLeafP(ck, leaf) {
-      var was = picked.indexOf(leaf) >= 0;
-      var next = (activeAt === 0 ? picked : []).filter(function (k) { return k !== leaf && k !== ck; });
-      if (!was) next.push(leaf);
+    function tapLeafP(ck, leaves) {
+      var was = picked.indexOf(leaves[0]) >= 0;
+      var next = (activeAt === 0 ? picked : []).filter(function (k) { return leaves.indexOf(k) < 0 && k !== ck; });
+      if (!was) next = next.concat(leaves);
       if (treeLeaves(ck).some(function (t) { return next.indexOf(t.key) >= 0; })) next.push(ck);
       picked = next; activeAt = picked.length ? 0 : -1;
       headMemo = null;

@@ -201,9 +201,33 @@
    * One keyword in a Concept's window: a branch to its chip, and under it a branch to each of its aliases (the other
    * spellings that count as it; text only, they go on and off with it).
    */
+  /**
+   * Singular only: a plural is no keyword of its own here (the searches of the databases find plurals by themselves).
+   * baseOf: a word's singular, as the search logic makes it (Genes, Gene: gene; Studies, Study: study).
+   */
+  function baseOf(w) {
+    var f = TESS.logic.keyForms(w)[0] || U.fold(w);
+    return f.replace(/(\w{3,})ies$/, '$1y');
+  }
+  /** items grouped by their singular: one shown for each (the singular itself when there, else the shortest). */
+  function bySingular(items, nameOf) {
+    var at = {}, out = [];
+    items.forEach(function (it) {
+      var b = baseOf(nameOf(it));
+      if (!at[b]) { at[b] = { rep: it, all: [] }; out.push(at[b]); }
+      var g = at[b];
+      g.all.push(it);
+      var n = nameOf(it), r = nameOf(g.rep);
+      if (TESS.logic.keyForms(n)[0] === n.toLowerCase() && TESS.logic.keyForms(r)[0] !== r.toLowerCase() || n.length < r.length) g.rep = it;
+    });
+    return out;
+  }
   function treeLeaf(box, last, chipEl, name) {
     box.appendChild(h('div.chip-tree-line' + (last ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }), chipEl));
-    var al = S.aliasesOf(name).filter(function (a) { return U.fold(a) !== U.fold(name); });
+    // its aliases, singular only (none that is only its own plural)
+    var own = baseOf(name);
+    var al = bySingular(S.aliasesOf(name).filter(function (a) { return U.fold(a) !== U.fold(name) && baseOf(a) !== own; }), function (a) { return a; })
+      .map(function (g) { return g.rep; });
     al.forEach(function (a, j) {
       box.appendChild(h('div.chip-tree-line.is-alias' + (j === al.length - 1 ? '.is-end' : ''),
         h('span.chip-tree-cell.is-pass' + (last ? '.is-gone' : ''), { 'aria-hidden': 'true' }), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
@@ -698,7 +722,7 @@
     function partOf(c) {
       var x = leavesOf(c.key);
       if (!x || !isOn(c.key, 0)) return false;
-      var ws = x.words.filter(function (w) { return cloudHas(w) && w !== x.same; });
+      var ws = leafGroups(x).map(function (g) { return g.rep; });
       return ws.some(function (w) { return !isOn(w, 0); }) && ws.some(function (w) { return isOn(w, 0); });
     }
     function cloudHas(w) { return !labelsFor || labelsFor.names[w] !== undefined; }
@@ -708,19 +732,27 @@
       if (!x) return;
       conceptWindow(anchor, x.name || (labelsFor && labelsFor.names[key]) || key.slice(2), function (box) {
         // (a keyword spelled as the Concept is the Concept itself: no branch of its own)
-        var ws = x.words.filter(function (w) { return cloudHas(w) && w !== x.same; });
-        if (!ws.length) { box.appendChild(h('p.kw-hint', 'No keywords on these papers.')); return; }
-        ws.forEach(function (k, i) {
-          var nm = (labelsFor && labelsFor.names[k]) || (x.labels && x.labels[x.words.indexOf(k)]) || k;
-          treeLeaf(box, i === ws.length - 1, chip(nm, k, isOn(k, 0), null, false, function (leaf) { tapLeaf(key, leaf); }), nm);
+        // singular only: a plural goes on and off with its singular, without a branch of its own
+        var gs = leafGroups(x);
+        if (!gs.length) { box.appendChild(h('p.kw-hint', 'No keywords on these papers.')); return; }
+        gs.forEach(function (g, i) {
+          var nm = nameOfLeaf(x, g.rep);
+          treeLeaf(box, i === gs.length - 1, chip(nm, g.rep, isOn(g.rep, 0), null, false, function () { tapLeaf(key, g.all); }), nm);
         });
       }, timed);
     }
     /** A keyword tapped in a Concept's window: on or off; the Concept on while one of its keywords is. */
-    function tapLeaf(ckey, leaf) {
+    function nameOfLeaf(x, k) { return (labelsFor && labelsFor.names[k]) || (x.labels && x.labels[x.words.indexOf(k)]) || k; }
+    /** A Concept's keywords on these papers, by their singular (its own name left out: that is the Concept). */
+    function leafGroups(x) {
+      var ws = x.words.filter(function (w) { return cloudHas(w) && w !== x.same && baseOf(nameOfLeaf(x, w)) !== baseOf(x.name || ''); });
+      return bySingular(ws, function (w) { return nameOfLeaf(x, w); });
+    }
+    function tapLeaf(ckey, leaves) {
       var x = leavesOf(ckey);
-      var next = path.filter(function (k) { return k !== leaf && k !== ckey && onPage(k, 'k'); });
-      if (!isOn(leaf, 0)) next.push(leaf);
+      var on = isOn(leaves[0], 0);
+      var next = path.filter(function (k) { return leaves.indexOf(k) < 0 && k !== ckey && onPage(k, 'k'); });
+      if (!on) next = next.concat(leaves);
       if (x && x.words.some(function (w) { return next.indexOf(w) >= 0; })) next.push(ckey);
       hist = hist.slice(0, hi + 1); hist.push(next.slice()); hi = hist.length - 1;
       path = next;

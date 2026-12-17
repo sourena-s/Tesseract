@@ -29,7 +29,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
       M.normalizeRef({ type: 'article', title: 'Astrocytes in sleep', doi: '10.5555/s.2', tags: ['Astrocytes', 'Sleep'] }),
       M.normalizeRef({ type: 'article', title: 'Owl retina', doi: '10.5555/s.3', tags: ['Retina'] })]);
     TESS.store.setConcepts([{ name: 'Glia', words: ['Glia', 'Microglia', 'Astrocytes'] }]);   // (its own name among its keywords, as the Tree makes them)
-    TESS.store.addAliases('Sleep', ['Slumber']);
+    TESS.store.addAliases('Sleep', ['Slumber', 'Slumbers', 'Sleeps']);   // (plurals: not shown, singular only)
   });
   await page.click('.tab[data-root=library]'); await wait(300);
   await page.click('.tab[data-root=folders]'); await wait(600);
@@ -83,7 +83,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   const win = await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent).sort().join());
   const als = await page.$$eval('.concept-window .cw-alias', (n) => n.map((c) => c.textContent).join());
   ok(win === 'Retina,Sleep' && !(await nc.evaluate((c) => c.classList.contains('is-on'))), 'No concept held: its keywords in a window, nothing switched on: ' + win);
-  ok(als === 'Slumber', 'a keyword\u2019s aliases on branches under it: ' + als);
+  ok(als === 'Slumber', 'a keyword\u2019s aliases on branches under it, singular only: ' + als);
   // no title in the window (the chip above is its title); its stem linked to the chip
   ok(!(await page.$('.concept-window .cw-title')) && !!(await page.$('.cw-link line')) && !!(await page.$('.concept-window .cw-stem')), 'no title; the stem and its link to the chip');
   await wait(3500);
