@@ -1019,8 +1019,13 @@
         if (!ls.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
         ls.forEach(function (t, i) {
           var on = picked.indexOf(t.key) >= 0;
-          treeLeaf(box, i === ls.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
-            onclick: guard(function () { tapLeafP(k, t.key); }) }, t.name), t.name);
+          var held = false, timer = null;
+          var leaf = h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
+            onclick: guard(function () { if (held) { held = false; return; } tapLeafP(k, t.key); }) }, t.name);
+          // a keyword with aliases, held: its tree of them in a window
+          leaf.addEventListener('pointerdown', function (e) { if (e.button) return; held = false; root.clearTimeout(timer); timer = root.setTimeout(function () { held = aliasWindow(leaf, t.name); }, CHIP_HOLD_MS); });
+          ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { leaf.addEventListener(ev, function () { root.clearTimeout(timer); }); });
+          treeLeaf(box, i === ls.length - 1, leaf, t.name);
         });
       }, timed);
     }
