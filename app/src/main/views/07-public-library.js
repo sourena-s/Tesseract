@@ -550,11 +550,7 @@
               held = false; from = [e.clientX, e.clientY]; stop();
               timer = root.setTimeout(guard(function () {
                 timer = null; held = true;
-                // held: on as well (with all its keywords), and its tree in a window under it
-                if (picked.indexOf(src.key) < 0 || activeAt !== 0) { if (activeAt !== 0) picked = []; picked = withLeavesP(picked.concat([src.key])); activeAt = 0; headMemo = null; redraw(); }
-                var now = null;
-                Array.prototype.forEach.call(labelsBox.querySelectorAll('.label-chip.is-concept'), function (c) { if (c.getAttribute('data-key') === src.key) now = c; });
-                showTreeP(src.key, now || el, false);
+                showTreeP(src.key, el, false);   // (held: its tree in a window under it; on or off as it was)
               }), CHIP_HOLD_MS);
             });
             el.addEventListener('pointermove', function (e) { if (from && (Math.abs(e.clientX - from[0]) > 8 || Math.abs(e.clientY - from[1]) > 8)) stop(); });
@@ -1020,6 +1016,7 @@
     }
     /** A Concept's tree in the window over the chips; its keywords tapped on or off there. */
     function showTreeP(k, anchor, timed) {
+      if (!bySingular(treeLeaves(k), function (t) { return t.name; }).length) return;   // no keywords under it: no window
       var name = k === NONE_P ? 'No concept' : (S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0] || {}).name || k.slice(2);
       conceptWindow(anchor, name, function (box) {
         // singular only: a plural goes on and off with its singular, without a branch of its own
