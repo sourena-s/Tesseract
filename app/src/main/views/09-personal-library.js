@@ -234,6 +234,29 @@
         h('span.cw-alias', a)));
     });
   }
+  /** How far a chip is from the start of its row (its row: the chips beside it at the same height). */
+  function rowOf(c) {
+    var p = c.parentNode;
+    if (!p) return [];
+    return Array.prototype.filter.call(p.children, function (x) { return x.offsetTop === c.offsetTop && x.offsetHeight; });
+  }
+  function slideOf(c) {
+    var row = rowOf(c);
+    if (!row.length) return 0;
+    var first = Math.min.apply(null, row.map(function (x) { return x.offsetLeft; }));
+    return c.offsetLeft - first;
+  }
+  /** The chip slid to the start of its row, the rest of the row faded away (fast but smooth); back with unslide. */
+  function slideChip(c, on) {
+    var dx = slideOf(c);
+    rowOf(c).forEach(function (x) { if (x !== c) x.classList.add('cw-faded'); });
+    c.classList.add('cw-slid');
+    c.style.transform = 'translateX(' + (-dx) + 'px)';
+  }
+  function unslide(doc) {
+    Array.prototype.forEach.call(doc.querySelectorAll('.cw-slid'), function (c) { c.style.transform = ''; root.setTimeout(function () { c.classList.remove('cw-slid'); }, 200); });
+    Array.prototype.forEach.call(doc.querySelectorAll('.cw-faded'), function (c) { c.classList.remove('cw-faded'); });
+  }
   var openWin = null;
   function conceptWindowOpen() { return openWin; }
   function closeConceptWindow() {
@@ -261,7 +284,11 @@
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
       var width = node.offsetWidth;
-      var left = Math.max(8, Math.min(r.left, vw - width - 8));   // under the chip, further left only to fit
+      // too near the right edge for the window under it: the chip slides to the start of its row (the others of the
+      // row fade away meanwhile) and the window hangs under it there
+      if (w.slid === undefined) w.slid = r.left + width > vw - 8 && slideOf(anchor) > 0;
+      var dx = w.slid ? slideOf(anchor) : 0;
+      var left = Math.max(8, Math.min(r.left - dx, vw - width - 8));   // under the chip, further left only to fit
       var top = r.bottom + 1;
       node.style.left = left + 'px';
       node.style.top = top + 'px';
@@ -273,7 +300,9 @@
       Array.prototype.forEach.call(doc.querySelectorAll('.label-chip.is-concept'), function (c) {
         var on = openWin === w && c.getAttribute('data-key') === w.key;
         if (c.classList.contains('is-linked') !== on) c.classList.toggle('is-linked', on);
+        if (on && w.slid) slideChip(c, true);
       });
+      if (openWin !== w) unslide(doc);
     }
     w.mark = mark;
     w.refresh = function () { D.clear(box); fill(box); place(); mark(); };
