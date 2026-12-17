@@ -3099,6 +3099,17 @@ body.is-simple .topic-btn { display: none !important; }
 .concept-window { padding: 4px 30px 6px 7px; }
 .concept-window .cw-close { position: absolute; top: 2px; right: 2px; }
 .concept-window .cw-stem { position: absolute; left: 7px; top: 0; height: 4px; border-left: 1px solid var(--text-3); }
-.cw-link { position: fixed; z-index: 61; pointer-events: none; overflow: visible; }
-.cw-link line { stroke: var(--text-3); stroke-width: 1; }
 .concept-window .cw-head { display: none; }
+/* the window boxed: a fine edge in the Concept's colour, a thin band of it along the top, square-ish corners */
+.concept-window { border: 1px solid color-mix(in srgb, var(--c) 55%, var(--edge)); border-top: 3px solid var(--c); border-radius: 2px 2px 6px 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .4), 0 0 0 1px rgba(0, 0, 0, .25); padding-top: 6px; }
+.concept-window .cw-stem { height: 6px; }
+/* its close button in a small square */
+.concept-window .cw-close { top: 4px; right: 4px; width: 20px !important; height: 20px !important; border: 1px solid var(--edge) !important; border-radius: 3px !important;
+  background: var(--bg) !important; display: inline-flex; align-items: center; justify-content: center; }
+.concept-window .cw-close .icon { width: 12px; height: 12px; }
+/* the chip it hangs from: lighter while the window shows */
+.label-chip.is-concept.is-linked { background: color-mix(in srgb, var(--c) 45%, #fff) !important; color: #111 !important; border-color: var(--c) !important; }
+/* only some of a Concept's keywords on: a thick dashed edge (inside the chip, so it keeps its size) */
+.label-chip.is-concept.is-on.is-part { outline: 3px dashed var(--c) !important; outline-offset: -2px !important; border-color: transparent !important; }
+.label-chip.is-concept.is-on.is-part.is-linked { outline-color: #111 !important; }

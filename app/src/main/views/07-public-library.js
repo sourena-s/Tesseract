@@ -548,7 +548,14 @@
             el.addEventListener('pointerdown', function (e) {
               if (e.button !== 0) return;
               held = false; from = [e.clientX, e.clientY]; stop();
-              timer = root.setTimeout(guard(function () { timer = null; held = true; showTreeP(src.key, el, false); }), CHIP_HOLD_MS);
+              timer = root.setTimeout(guard(function () {
+                timer = null; held = true;
+                // held: on as well (with all its keywords), and its tree in a window under it
+                if (picked.indexOf(src.key) < 0 || activeAt !== 0) { if (activeAt !== 0) picked = []; picked = withLeavesP(picked.concat([src.key])); activeAt = 0; headMemo = null; redraw(); }
+                var now = null;
+                Array.prototype.forEach.call(labelsBox.querySelectorAll('.label-chip.is-concept'), function (c) { if (c.getAttribute('data-key') === src.key) now = c; });
+                showTreeP(src.key, now || el, false);
+              }), CHIP_HOLD_MS);
             });
             el.addEventListener('pointermove', function (e) { if (from && (Math.abs(e.clientX - from[0]) > 8 || Math.abs(e.clientY - from[1]) > 8)) stop(); });
             el.addEventListener('pointerup', stop);
@@ -1023,7 +1030,7 @@
           treeLeaf(box, i === gs.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
             onclick: guard(function () { tapLeafP(k, g.all.map(function (x) { return x.key; })); }) }, t.name), t.name);
         });
-      }, timed);
+      }, timed, k);
     }
     /** A keyword tapped in a Concept's window: on or off; the Concept on while one of its keywords is. */
     function tapLeafP(ck, leaves) {
