@@ -883,6 +883,37 @@
     if (add.length) retag(add, main, { nolog: true, keepAliases: true });
     return aliasesOf(main);
   }
+  /**
+   * Singular only: a plural keyword merges into its singular when both are there (papers, Concepts and logic follow,
+   * and other devices with it), and a plural alias goes when its singular is the keyword or another of its aliases.
+   * The databases are still asked for both numbers (logic's spellings). Run when the store opens.
+   */
+  function mergePlurals() {
+    var L = TESS.logic;
+    if (!L || !L.keyForms || !L.looksPlural) return 0;
+    function base(t) { return (L.keyForms(t)[0] || U.fold(t)).replace(/(\w{3,})ies$/, '$1y'); }
+    function plural(t) { var ws = String(t).trim().split(/\s+/); return L.looksPlural(ws[ws.length - 1]); }
+    var groups = {}, n = 0;
+    tagCounts().map(function (t) { return t.tag; }).concat(spareTags()).forEach(function (t) {
+      var b = base(t);
+      if (!b) return;
+      (groups[b] = groups[b] || []).push(t);
+    });
+    Object.keys(groups).forEach(function (b) {
+      var g = groups[b], one = g.filter(function (t) { return !plural(t); })[0];
+      var many = g.filter(function (t) { return plural(t) && U.fold(t) !== U.fold(one || ''); });
+      if (one && many.length) { retag(many, one); n += many.length; }
+    });
+    var list = aliasList(), changed = false;
+    list.forEach(function (f) {
+      var single = {};
+      [f.name].concat(f.aliases || []).forEach(function (a) { if (!plural(a)) single[base(a)] = 1; });
+      var keep = (f.aliases || []).filter(function (a) { return !(plural(a) && single[base(a)]); });
+      if (keep.length !== (f.aliases || []).length) { f.aliases = keep; changed = true; n++; }
+    });
+    if (changed) setAliasList(list);
+    return n;
+  }
   /** An alias forgotten: it is looked for no more (papers keep the main name). */
   function removeAlias(main, alias) {
     setAliasList(aliasList().map(function (f) {
@@ -1877,7 +1908,7 @@
   }
 
   return { readingRefs: readingRefs, findIds: findIds, find: find, forgetMissingPdfs: forgetMissingPdfs, labelled: labelled, tagIndex: tagIndex, rowsFor: rowsFor,
-    aliasList: aliasList, aliasMap: aliasMap, mainOf: mainOf, aliasesOf: aliasesOf, setAliasList: setAliasList, addAliases: addAliases, removeAlias: removeAlias,
+    aliasList: aliasList, aliasMap: aliasMap, mainOf: mainOf, aliasesOf: aliasesOf, setAliasList: setAliasList, addAliases: addAliases, removeAlias: removeAlias, mergePlurals: mergePlurals,
     init: init, insert: insert, update: update, get: get, remove: remove, setStar: setStar, setPriority: setPriority, joinVersions: joinVersions, followOptions: followOptions, setFollowOption: setFollowOption, concepts: concepts, setConcepts: setConcepts, priorityOf: priorityOf, setPdf: setPdf,
     list: list, all: all, stats: stats, wipeLibrary: wipeLibrary, parseQuery: parseQuery, tagCounts: tagCounts, addTag: addTag, retag: retag, browse: browse, UNTAGGED: UNTAGGED,
     setNotices: setNotices, dueForCheck: dueForCheck, withPdfs: withPdfs,

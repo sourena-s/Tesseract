@@ -295,6 +295,20 @@ initSqlJs().then(function (SQL) {
   S.removeAlias('Alzheimer disease (AD)', 'Senile dementia');
   eq(S.aliasesOf('Alzheimer disease (AD)'), ['AD', 'Alzheimer'], 'an alias forgotten');
 
+  // singular only: a plural keyword merges into its singular, a plural alias goes; the databases are asked for both
+  global.window = global; require(path.join(JS, 'logic.js')); delete global.window;
+  var Lg = global.TESS.logic;
+  S.importRefs([M.normalizeRef({ type: 'article', title: 'Plural one', doi: '10.7777/p1', tags: ['Genes', 'Microglia'] }),
+    M.normalizeRef({ type: 'article', title: 'Plural two', doi: '10.7777/p2', tags: ['Gene', 'Diabetes'] })]);
+  S.addAliases('Gene', ['Allele', 'Alleles']);
+  S.setConcepts(S.concepts().concat([{ name: 'Heredity', words: ['Genes', 'Gene'] }]));
+  ok(S.mergePlurals() >= 2, 'plurals merged');
+  var tg = S.tagCounts().map(function (t) { return t.tag; });
+  ok(tg.indexOf('Genes') < 0 && tg.indexOf('Gene') >= 0 && tg.indexOf('Diabetes') >= 0, 'Genes into Gene; Diabetes (no singular there) kept: ' + tg.join());
+  eq(S.aliasesOf('Gene'), ['Allele'], 'a plural alias gone');
+  eq(S.concepts().filter(function (c) { return c.name === 'Heredity'; })[0].words, ['Gene'], 'its Concept follows');
+  ok(/"genes"/.test(Lg.search(['Gene'], [])) && /"gene"/.test(Lg.search(['Gene'], [])) && /"studies"/.test(Lg.search(['Study'], [])), 'the databases: singular and plural: ' + Lg.search(['Gene'], []));
+
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 }).catch(function (e) { console.error(e); process.exit(1); });

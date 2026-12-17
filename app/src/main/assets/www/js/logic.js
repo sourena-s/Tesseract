@@ -271,7 +271,23 @@
     var words = canonWords(kw), out = [];
     var typed = String(kw).trim().toLowerCase().replace(/"/g, '');
     [typed, words.join(' '), words.map(britWord).join(' ')].forEach(function (v) { if (v && out.indexOf(v) < 0) out.push(v); });
+    // the databases are asked for the singular and the plural both (the library keeps the singular only)
+    out.slice().forEach(function (v) { var o = otherNumber(v); if (o && out.indexOf(o) < 0) out.push(o); });
     return out;
+  }
+  /** A word that looks plural (as keyForms reads it): five letters or more, ending in s but not ss, us, is, os, ys. */
+  function looksPlural(w) { w = String(w).toLowerCase(); return w.length >= 5 && /s$/.test(w) && !/(ss|us|is|os|ys)$/.test(w); }
+  /** The phrase with its last word in the other number: gene - genes, study - studies, genes - gene ('' when unsure). */
+  function otherNumber(v) {
+    var ws = String(v).split(' '), last = ws[ws.length - 1];
+    // (nouns that change: four letters or more, not a verb form, not one without a plural of its own)
+    if (!/^[a-z]{4,}$/.test(last) || /(ing|ed|ics|ss|us|is|ia|ae|um|ous|ness)$/.test(last) && !looksPlural(last)) return '';
+    if (looksPlural(last)) last = /ies$/.test(last) ? last.slice(0, -3) + 'y' : /(ches|shes|xes|zes|sses)$/.test(last) ? last.slice(0, -2) : last.slice(0, -1);
+    else if (/(s|x|z|ch|sh)$/.test(last)) last = last + 'es';
+    else if (/[^aeiou]y$/.test(last)) last = last.slice(0, -1) + 'ies';
+    else last = last + 's';
+    ws[ws.length - 1] = last;
+    return ws.join(' ');
   }
 
   /** The groups as an OpenAlex search: ("a" AND ("c1" OR "c2")) OR (...). Longer than OpenAlex takes: '' (all papers come, checked here). */
@@ -355,5 +371,5 @@
     return '';
   }
 
-  TESS.logic = { orTerms: orTerms, termsOf: termsOf, mapTerms: mapTerms, keyForms: keyForms, reviewPiece: reviewPiece, noticeKind: noticeKind, spellAs: spellAs, canon: canon, canonWords: canonWords, canonWord: canonWord, compile: compile, search: search, spellings: spellings, britWord: britWord, abstractText: abstractText, hasPhrase: hasPhrase };
+  TESS.logic = { orTerms: orTerms, termsOf: termsOf, mapTerms: mapTerms, keyForms: keyForms, looksPlural: looksPlural, otherNumber: otherNumber, reviewPiece: reviewPiece, noticeKind: noticeKind, spellAs: spellAs, canon: canon, canonWords: canonWords, canonWord: canonWord, compile: compile, search: search, spellings: spellings, britWord: britWord, abstractText: abstractText, hasPhrase: hasPhrase };
 })(typeof window !== 'undefined' ? window : this);
