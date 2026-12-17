@@ -332,7 +332,33 @@ final class Logic {
         for (String w : words) brit.add(britWord(w));
         String typed = kw.trim().toLowerCase(Locale.ROOT).replace("\"", "");
         for (String v : new String[] { typed, join(words), join(brit) }) if (!v.isEmpty() && !out.contains(v)) out.add(v);
+        // the databases are asked for the singular and the plural both (the library keeps the singular only)
+        for (String v : new ArrayList<String>(out)) { String o = otherNumber(v); if (!o.isEmpty() && !out.contains(o)) out.add(o); }
         return out;
+    }
+
+    /** A word that looks plural (as keyForms reads it): five letters or more, ending in s but not ss, us, is, os, ys. */
+    static boolean looksPlural(String w) {
+        w = w.toLowerCase(Locale.ROOT);
+        return w.length() >= 5 && w.endsWith("s") && !w.matches(".*(ss|us|is|os|ys)$");
+    }
+
+    /** The phrase with its last word in the other number: gene - genes, study - studies, genes - gene ("" when unsure). */
+    static String otherNumber(String v) {
+        String[] ws = v.split(" ", -1);
+        String last = ws[ws.length - 1];
+        if (!last.matches("[a-z]{4,}") || last.matches(".*(ing|ed|ics|ss|us|is|ia|ae|um|ous|ness)$") && !looksPlural(last)) return "";
+        if (looksPlural(last)) {
+            if (last.endsWith("ies")) last = last.substring(0, last.length() - 3) + "y";
+            else if (last.matches(".*(ches|shes|xes|zes|sses)$")) last = last.substring(0, last.length() - 2);
+            else last = last.substring(0, last.length() - 1);
+        } else if (last.matches(".*(s|x|z|ch|sh)$")) last = last + "es";
+        else if (last.matches(".*[^aeiou]y$")) last = last.substring(0, last.length() - 1) + "ies";
+        else last = last + "s";
+        ws[ws.length - 1] = last;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < ws.length; i++) { if (i > 0) b.append(' '); b.append(ws[i]); }
+        return b.toString();
     }
 
     /** The groups as an OpenAlex search; "" when longer than OpenAlex takes (then every paper comes and is checked here). */

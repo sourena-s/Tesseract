@@ -20,6 +20,8 @@
   function boot() {
     var bridge = root.Android;
     TESS.store.init(bridge);
+    // singular keywords only: a plural merges into its singular, a plural alias goes (the databases get both)
+    try { TESS.store.mergePlurals(); } catch (e) { /* tried again at the next start */ }
     TESS.lookup.init(bridge);
     TESS.tagger.init(bridge);
     TESS.cloud.init(bridge);

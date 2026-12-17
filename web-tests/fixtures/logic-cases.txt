@@ -36,8 +36,8 @@ match	@missing concept	Anything at all	-
 match	haemorrhage	Intracerebral hemorrhage	0
 match	organise	Organizing principles	0
 search	tau, glia	("tau" AND "glia")
-search	brain ageing || epilepsy	("brain ageing" OR "brain aging") OR "epilepsy"
-search	@DNA, tumour	(("dna sequencing" OR "rna sequencing" OR "genome sequencing") AND ("tumour" OR "tumor"))
+search	brain ageing || epilepsy	("brain ageing" OR "brain aging") OR ("epilepsy" OR "epilepsies")
+search	@DNA, tumour	(("dna sequencing" OR "rna sequencing" OR "genome sequencing") AND ("tumour" OR "tumor" OR "tumours" OR "tumors"))
 # five-letter keywords ending in e match themselves and their forms
 match	mouse	A mouse model	0
 match	spine	Dendritic spines	0
@@ -102,7 +102,7 @@ match	Alzheimer's disease	Ad hoc analysis of advertising	-
 match	Alzheimer's disease, tau	Tau in Alzheimer disease	0
 concept	Dementia	Alzheimer's disease|Lewy bodies
 match	@Dementia	Cortical tau in AD.	0
-search	Alzheimer's disease	("alzheimer's disease" OR "alzheimer disease" OR "ad" OR "alzheimer")
+search	Alzheimer's disease	("alzheimer's disease" OR "alzheimer disease" OR "alzheimer's diseases" OR "alzheimer diseases" OR "ad" OR "alzheimer" OR "alzheimers")
 
 # a part in parentheses: any one of its terms (OR inside, AND between parts)
 match	(Tau | Amyloid), Microglia	Amyloid and microglia in mice	0
