@@ -28,7 +28,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
       M.normalizeRef({ type: 'article', title: 'Microglia prune synapses', doi: '10.5555/s.1', tags: ['Microglia'] }),
       M.normalizeRef({ type: 'article', title: 'Astrocytes in sleep', doi: '10.5555/s.2', tags: ['Astrocytes', 'Sleep'] }),
       M.normalizeRef({ type: 'article', title: 'Owl retina', doi: '10.5555/s.3', tags: ['Retina'] })]);
-    TESS.store.setConcepts([{ name: 'Glia', words: ['Microglia', 'Astrocytes'] }]);
+    TESS.store.setConcepts([{ name: 'Glia', words: ['Glia', 'Microglia', 'Astrocytes'] }]);   // (its own name among its keywords, as the Tree makes them)
     TESS.store.addAliases('Sleep', ['Slumber']);
   });
   await page.click('.tab[data-root=library]'); await wait(300);
@@ -84,10 +84,19 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   const als = await page.$$eval('.concept-window .cw-alias', (n) => n.map((c) => c.textContent).join());
   ok(win === 'Retina,Sleep' && !(await nc.evaluate((c) => c.classList.contains('is-on'))), 'No concept held: its keywords in a window, nothing switched on: ' + win);
   ok(als === 'Slumber', 'a keyword\u2019s aliases on branches under it: ' + als);
+  // a keyword with aliases, held: its own window with them
+  const sb = await page.locator('.concept-window .label-chip', { hasText: /^Sleep$/ }).boundingBox();
+  await page.mouse.move(sb.x + 8, sb.y + 5); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(300);
+  ok(await page.$eval('.concept-window .cw-title', (t) => t.textContent) === 'Sleep' && (await page.$$eval('.concept-window .cw-alias', (n) => n.map((c) => c.textContent).join())) === 'Slumber', 'a keyword with aliases held: its window, its aliases');
   await wait(3500);
   ok(!!(await page.$('.concept-window')), 'held: it stays');
   await page.click('.concept-window .cw-close'); await wait(300);
   ok(!(await page.$('.concept-window')), 'its close button: gone');
+  const gb = await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Glia$/ }).boundingBox();
+  await page.mouse.move(gb.x + 8, gb.y + 5); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(300);
+  const gl = await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent).sort().join());
+  ok(gl === 'Astrocytes,Microglia', 'Glia held: no branch spelled Glia: ' + gl);
+  await page.click('.concept-window .cw-close'); await wait(300);
   await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Glia$/ }).click(); await wait(400);
   ok(!(await page.$('.concept-window')) && await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Glia$/ }).evaluate((c) => c.classList.contains('is-on')), 'a Concept tapped: on, no window (only a hold shows it)');
   await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Glia$/ }).click(); await wait(400);

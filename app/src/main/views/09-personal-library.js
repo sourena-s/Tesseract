@@ -210,6 +210,17 @@
         h('span.cw-alias', a)));
     });
   }
+  /** A keyword held that has aliases: a window with its tree of them. False when it has none. */
+  function aliasWindow(anchor, name) {
+    var al = S.aliasesOf(name).filter(function (a) { return U.fold(a) !== U.fold(name); });
+    if (!al.length) return false;
+    conceptWindow(anchor, name, function (box) {
+      al.forEach(function (a, j) {
+        box.appendChild(h('div.chip-tree-line.is-alias' + (j === al.length - 1 ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }), h('span.cw-alias', a)));
+      });
+    }, false);
+    return true;
+  }
   var openWin = null;
   function conceptWindowOpen() { return openWin; }
   function closeConceptWindow() {
@@ -632,7 +643,8 @@
         timer = root.setTimeout(guard(function () {
           timer = null; held = true;
           if (root.navigator && root.navigator.vibrate) { try { root.navigator.vibrate(18); } catch (er) { /* none */ } }
-          chipMenu(name, key);
+          // a keyword with aliases: its tree of them in a window; without: its menu
+          if (!aliasWindow(c, name)) chipMenu(name, key);
         }), CHIP_HOLD_MS);
       });
       c.addEventListener('pointermove', function (e) { if (from && (Math.abs(e.clientX - from[0]) > 8 || Math.abs(e.clientY - from[1]) > 8)) stop(); });
@@ -683,7 +695,7 @@
     function partOf(c) {
       var x = leavesOf(c.key);
       if (!x || !isOn(c.key, 0)) return false;
-      var ws = x.words.filter(function (w) { return cloudHas(w); });
+      var ws = x.words.filter(function (w) { return cloudHas(w) && w !== x.same; });
       return ws.some(function (w) { return !isOn(w, 0); }) && ws.some(function (w) { return isOn(w, 0); });
     }
     function cloudHas(w) { return !labelsFor || labelsFor.names[w] !== undefined; }
@@ -692,7 +704,8 @@
       var x = leavesOf(key);
       if (!x) return;
       conceptWindow(anchor, x.name || (labelsFor && labelsFor.names[key]) || key.slice(2), function (box) {
-        var ws = x.words.filter(cloudHas);
+        // (a keyword spelled as the Concept is the Concept itself: no branch of its own)
+        var ws = x.words.filter(function (w) { return cloudHas(w) && w !== x.same; });
         if (!ws.length) { box.appendChild(h('p.kw-hint', 'No keywords on these papers.')); return; }
         ws.forEach(function (k, i) {
           var nm = (labelsFor && labelsFor.names[k]) || (x.labels && x.labels[x.words.indexOf(k)]) || k;
