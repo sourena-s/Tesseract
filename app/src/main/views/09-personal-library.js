@@ -243,46 +243,48 @@
     root.clearTimeout(w.timer);
     root.document.removeEventListener('pointerdown', w.outside, true);
     if (w.node.parentNode) w.node.parentNode.removeChild(w.node);
-    if (w.svg && w.svg.parentNode) w.svg.parentNode.removeChild(w.svg);
+    if (w.watch) w.watch.disconnect();
+    if (w.mark) w.mark();   // (the chip back to its own colour)
   }
-  function conceptWindow(anchor, title, fill, timed) {
+  function conceptWindow(anchor, title, fill, timed, key) {
     closeConceptWindow();
     var doc = root.document;
     var box = h('div.cw-body.label-cloud');
-    // no title (the chip it hangs from is the title): the tree's stem runs up to the window's top edge and on to the
-    // chip, straight down from it or, when the window has to sit further left to show every leaf, by a slanted line
+    // no title (the chip it hangs from is the title, lighter while the window shows): the window right under it, the
+    // tree's stem from its top edge; a small boxed close button in its corner
     var stem = h('span.cw-stem', { 'aria-hidden': 'true' });
-    var node = h('div.concept-window', { role: 'dialog', 'aria-label': 'Keywords of ' + title },
+    var node = h('div.concept-window', { role: 'dialog', 'aria-label': 'Keywords of ' + title, style: '--c:' + labelColour(title) },
       stem, D.iconButton('close', 'Close', guard(closeConceptWindow), 'cw-close'), box);
     var r = anchor.getBoundingClientRect();
-    var NS = 'http://www.w3.org/2000/svg';
-    var svg = doc.createElementNS(NS, 'svg'), ln = doc.createElementNS(NS, 'line');
-    svg.setAttribute('class', 'cw-link'); svg.setAttribute('aria-hidden', 'true');
-    svg.appendChild(ln);
-    var w = { node: node, svg: svg, timer: null, outside: null };
-    var STEM = 7;   // the stem's place from the window's left edge (its padding)
+    var w = { node: node, timer: null, outside: null, key: key, watch: null };
     function place() {
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
       var width = node.offsetWidth;
-      var ax = r.left + Math.min(14, r.width / 2);   // where the stem leaves the chip: near its left, at its foot
-      var left = Math.max(8, Math.min(ax - STEM, vw - width - 8));
-      var top = r.bottom + (Math.abs(left + STEM - ax) > 2 ? 22 : 8);   // (room for a slanted link to show as one)
+      var left = Math.max(8, Math.min(r.left, vw - width - 8));   // under the chip, further left only to fit
+      var top = r.bottom + 1;
       node.style.left = left + 'px';
       node.style.top = top + 'px';
       node.style.maxHeight = Math.max(120, vh - top - 8) + 'px';
-      // the link from the chip's foot to the top of the stem
-      var bx = left + STEM, x0 = Math.min(ax, bx) - 2, y0 = r.bottom - 1;
-      svg.style.left = x0 + 'px'; svg.style.top = y0 + 'px';
-      svg.setAttribute('width', Math.abs(ax - bx) + 4); svg.setAttribute('height', top - y0 + 1);
-      ln.setAttribute('x1', ax - x0); ln.setAttribute('y1', 0); ln.setAttribute('x2', bx - x0); ln.setAttribute('y2', top - y0 + 1);
     }
-    w.refresh = function () { D.clear(box); fill(box); place(); };
+    // the chip it hangs from: lighter while it shows (found again when the chips are drawn anew)
+    function mark() {
+      if (!w.key) return;
+      Array.prototype.forEach.call(doc.querySelectorAll('.label-chip.is-concept'), function (c) {
+        var on = openWin === w && c.getAttribute('data-key') === w.key;
+        if (c.classList.contains('is-linked') !== on) c.classList.toggle('is-linked', on);
+      });
+    }
+    w.mark = mark;
+    w.refresh = function () { D.clear(box); fill(box); place(); mark(); };
     w.outside = function (e) { if (!node.contains(e.target)) closeConceptWindow(); };
-    doc.body.appendChild(svg);
     doc.body.appendChild(node);
     openWin = w;
     w.refresh();
+    if (root.MutationObserver && key) {
+      w.watch = new root.MutationObserver(function () { mark(); });
+      w.watch.observe(doc.getElementById('views') || doc.body, { childList: true, subtree: true });
+    }
     root.setTimeout(function () { if (openWin === w) doc.addEventListener('pointerdown', w.outside, true); }, 0);
     if (timed) {
       w.timer = root.setTimeout(function () { if (openWin === w) closeConceptWindow(); }, 3000);
@@ -703,7 +705,9 @@
         timer = root.setTimeout(guard(function () {
           timer = null; held = true;
           if (root.navigator && root.navigator.vibrate) { try { root.navigator.vibrate(18); } catch (er) { /* none */ } }
-          showTree(c.key, el, false);
+          // held: on as well (with all its keywords), and its tree in a window under it
+          if (!isOn(c.key, 0)) toggleKey(c.key);
+          showTree(c.key, chipByKey(cloudC, c.key) || el, false);
         }), CHIP_HOLD_MS);
       });
       el.addEventListener('pointermove', function (e) { if (from && (Math.abs(e.clientX - from[0]) > 8 || Math.abs(e.clientY - from[1]) > 8)) stop(); });
@@ -727,6 +731,11 @@
     }
     function cloudHas(w) { return !labelsFor || labelsFor.names[w] !== undefined; }
     /** The window with a Concept's tree: its keywords, each tapped on or off. */
+    function chipByKey(scope, key) {
+      var all = scope.querySelectorAll('.label-chip.is-concept');
+      for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-key') === key) return all[i];
+      return null;
+    }
     function showTree(key, anchor, timed) {
       var x = leavesOf(key);
       if (!x) return;
@@ -739,7 +748,7 @@
           var nm = nameOfLeaf(x, g.rep);
           treeLeaf(box, i === gs.length - 1, chip(nm, g.rep, isOn(g.rep, 0), null, false, function () { tapLeaf(key, g.all); }), nm);
         });
-      }, timed);
+      }, timed, key);
     }
     /** A keyword tapped in a Concept's window: on or off; the Concept on while one of its keywords is. */
     function nameOfLeaf(x, k) { return (labelsFor && labelsFor.names[k]) || (x.labels && x.labels[x.words.indexOf(k)]) || k; }
