@@ -537,7 +537,7 @@
               if (!picked.length) activeAt = -1;
               headMemo = null;
               // a Concept switched on: its tree in a window for three seconds
-              if (isC && !on && i === 0) showTreeP(src.key, el, true); else if (isC) closeConceptWindow();
+              if (isC) closeConceptWindow();   // (its window only when held)
               redraw();
               var w = conceptWindowOpen(); if (w) w.refresh();
             }) }, src.name);
@@ -1019,9 +1019,8 @@
         if (!ls.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
         ls.forEach(function (t, i) {
           var on = picked.indexOf(t.key) >= 0;
-          box.appendChild(h('div.chip-tree-line' + (i === ls.length - 1 ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
-            h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
-              onclick: guard(function () { tapLeafP(k, t.key); }) }, t.name)));
+          treeLeaf(box, i === ls.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
+            onclick: guard(function () { tapLeafP(k, t.key); }) }, t.name), t.name);
         });
       }, timed);
     }

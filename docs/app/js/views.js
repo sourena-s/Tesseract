@@ -6908,7 +6908,7 @@
               if (!picked.length) activeAt = -1;
               headMemo = null;
               // a Concept switched on: its tree in a window for three seconds
-              if (isC && !on && i === 0) showTreeP(src.key, el, true); else if (isC) closeConceptWindow();
+              if (isC) closeConceptWindow();   // (its window only when held)
               redraw();
               var w = conceptWindowOpen(); if (w) w.refresh();
             }) }, src.name);
@@ -7390,9 +7390,8 @@
         if (!ls.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
         ls.forEach(function (t, i) {
           var on = picked.indexOf(t.key) >= 0;
-          box.appendChild(h('div.chip-tree-line' + (i === ls.length - 1 ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
-            h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
-              onclick: guard(function () { tapLeafP(k, t.key); }) }, t.name)));
+          treeLeaf(box, i === ls.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
+            onclick: guard(function () { tapLeafP(k, t.key); }) }, t.name), t.name);
         });
       }, timed);
     }
@@ -8529,6 +8528,19 @@
    * tap outside closes it too; timed: it goes by itself after three seconds unless touched. fill(box) draws its
    * content, again on refresh().
    */
+  /**
+   * One keyword in a Concept's window: a branch to its chip, and under it a branch to each of its aliases (the other
+   * spellings that count as it; text only, they go on and off with it).
+   */
+  function treeLeaf(box, last, chipEl, name) {
+    box.appendChild(h('div.chip-tree-line' + (last ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }), chipEl));
+    var al = S.aliasesOf(name).filter(function (a) { return U.fold(a) !== U.fold(name); });
+    al.forEach(function (a, j) {
+      box.appendChild(h('div.chip-tree-line.is-alias' + (j === al.length - 1 ? '.is-end' : ''),
+        h('span.chip-tree-cell.is-pass' + (last ? '.is-gone' : ''), { 'aria-hidden': 'true' }), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
+        h('span.cw-alias', a)));
+    });
+  }
   var openWin = null;
   function conceptWindowOpen() { return openWin; }
   function closeConceptWindow() {
@@ -8549,8 +8561,9 @@
     var w = { node: node, timer: null, outside: null };
     function place() {
       var vw = root.innerWidth, vh = root.innerHeight;
-      var width = Math.min(340, vw - 16);
-      node.style.width = width + 'px';
+      // as wide as its tree needs (at most the screen)
+      node.style.maxWidth = (vw - 16) + 'px';
+      var width = node.offsetWidth;
       node.style.maxHeight = (vh - 16) + 'px';
       node.style.left = Math.max(8, Math.min(r.left, vw - width - 8)) + 'px';
       var top = r.bottom + 6;
@@ -8965,8 +8978,8 @@
       return c;
     }
     /**
-     * A Concept's chip: a tap switches it (and all its keywords) on or off, and shows its tree in a window for three
-     * seconds; a hold shows the window until it is closed. Thick when on; thick and dashed when only some of its
+     * A Concept's chip: a tap switches it (and all its keywords) on or off; a hold shows its tree in a window until it
+     * is closed. Thick when on; thick and dashed when only some of its
      * keywords are on.
      */
     function conceptChip(c) {
@@ -8992,10 +9005,8 @@
       el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       el.addEventListener('click', guard(function () {
         if (held) { held = false; return; }
-        var was = isOn(c.key, 0);
-        toggleKey(c.key);
-        if (!was && isOn(c.key, 0)) showTree(c.key, el, true);
-        else closeConceptWindow();
+        toggleKey(c.key);   // (its window only when held)
+        closeConceptWindow();
       }));
       return el;
     }
@@ -9016,8 +9027,7 @@
         if (!ws.length) { box.appendChild(h('p.kw-hint', 'No keywords on these papers.')); return; }
         ws.forEach(function (k, i) {
           var nm = (labelsFor && labelsFor.names[k]) || (x.labels && x.labels[x.words.indexOf(k)]) || k;
-          box.appendChild(h('div.chip-tree-line' + (i === ws.length - 1 ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
-            chip(nm, k, isOn(k, 0), null, false, function (leaf) { tapLeaf(key, leaf); })));
+          treeLeaf(box, i === ws.length - 1, chip(nm, k, isOn(k, 0), null, false, function (leaf) { tapLeaf(key, leaf); }), nm);
         });
       }, timed);
     }
