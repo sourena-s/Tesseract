@@ -8694,8 +8694,10 @@
       node.style.top = top + 'px';
       node.style.maxHeight = Math.max(120, vh - top - 8) + 'px';
     }
-    // the chip it hangs from: lighter while it shows (found again when the chips are drawn anew)
+    // the chip it hangs from stays as it is; every other chip shows its text only while the window shows (the chip
+    // found again when the chips are drawn anew)
     function mark() {
+      doc.body.classList.toggle('cw-open', openWin === w);
       if (!w.key) return;
       Array.prototype.forEach.call(doc.querySelectorAll('.label-chip.is-concept'), function (c) {
         var on = openWin === w && c.getAttribute('data-key') === w.key;
