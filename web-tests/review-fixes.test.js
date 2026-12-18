@@ -375,7 +375,7 @@ async function networkInPublic() {
   ok(await page.isVisible('.view-feed .feed-net-btn'), 'the Public library: a network button beside the search');
   await page.click('.view-feed .feed-net-btn'); await page.waitForTimeout(600);
   ok(await page.isVisible('.view-feed .feed-net-graph') && !(await page.$$eval('.view-feed .labels-top .label-chip', (n) => n.filter((x) => x.offsetParent).length)), 'tapped: the network in place of the chips');
-  ok(await page.evaluate(() => { const f = document.querySelector('.view-feed .fold-handle'); const s = f && f.querySelectorAll('.lib-span'); const t = document.querySelector('.view-feed .topic-btn'); return s && s.length === 1 && getComputedStyle(s[0]).display !== 'none' && t && getComputedStyle(t).display === 'none'; }), 'the topic button gone, the timeline kept');
+  ok(await page.evaluate(() => { const f = document.querySelector('.view-feed .fold-handle'); const s = f && f.querySelectorAll('.lib-span'); return s && s.length === 2 && getComputedStyle(s[0]).display === 'none' && getComputedStyle(s[1]).display !== 'none'; }), 'the topic slider gone, the timeline kept');
   const red = await page.$$eval('.view-feed .feed-net-node.has-papers text', (n) => n.map((x) => x.textContent));
   ok(red.join() === 'Strix', 'the authors with papers here in red: ' + red);
   await page.locator('.view-feed .feed-net-node.has-papers').first().click(); await page.waitForTimeout(500);

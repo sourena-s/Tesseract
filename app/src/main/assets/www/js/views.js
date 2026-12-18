@@ -6439,7 +6439,7 @@
       render(); body.scrollTop = 0;
     });
     var top = ribbon('Search papers', function (q) { feedQuery = q; kwRow.update(q); render(); }, function () { openMainMenu(); }, 'Menu',
-      [fold.topic, netBtn, boxBtn]);
+      [netBtn, boxBtn]);
     var cloud = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read and follow' });
     var timeRow = h('div.label-cloud.year-row', { role: 'group', 'aria-label': 'How recent' });
     // the filters slide open under the search, pushing the papers down, and slide shut again
@@ -8466,7 +8466,7 @@
    * The split bar between the chips and the papers: three places, folded up (papers only), in the middle (as it was)
    * and all the way down (chips only). Its button: a tap opens or folds; a drag down or up moves one place
    * (onDrag(+1 / -1)). Bright yellow when all the way up or down. names: the topics (Keywords, Journals, Authors),
-   * chosen with a button beside the search box (fold.topic), tapped through in turn.
+   * on a slider above the time slider.
    */
   function foldHandle(onTap, names, onPick, onDrag) {
     var grip = h('span.fold-grip', { 'aria-hidden': 'true' }, icon('down', 14));
@@ -8499,23 +8499,10 @@
     function end() { grip.style.transform = ''; btn.classList.remove('is-pulling'); if (drag && !drag.done) drag = null; else root.setTimeout(function () { drag = null; }, 0); }
     btn.addEventListener('pointerup', end);
     btn.addEventListener('pointercancel', end);
-    // the topic: a button beside the search box, tapped through Keywords, Journals, Authors
-    var TOPIC_ICONS = ['tag', 'journal', 'author'];
-    var topicAt = 0, topic = null;
-    if (names) {
-      topic = h('button.icon-btn.topic-btn', { type: 'button', onclick: guard(function () { onPick((topicAt + 1) % names.length); }) });
-    }
-    function paintTopic(i) {
-      if (!topic) return;
-      topicAt = i;
-      D.clear(topic);
-      topic.appendChild(icon(TOPIC_ICONS[i] || 'tag', 20));
-      topic.appendChild(h('span.topic-word', names[i]));
-      topic.setAttribute('aria-label', 'Chips: ' + names[i] + '. Tap for ' + names[(i + 1) % names.length]);
-    }
-    paintTopic(0);
-    var node = names ? h('div.fold-handle.has-topics', btn) : h('div.fold-handle', h('span.fold-line'), btn, h('span.fold-line'));
-    return { node: node, topic: topic, label: function (t) { if (names) { var i = names.indexOf(t); if (i >= 0) paintTopic(i); } },
+    // the topic (Keywords, Journals, Authors): a slider like the time slider, above it
+    var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic') : null;
+    var node = names ? h('div.fold-handle.has-topics', slider.node, btn) : h('div.fold-handle', h('span.fold-line'), btn, h('span.fold-line'));
+    return { node: node, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } },
       below: function (el) { node.insertBefore(el, btn); },   // the time slider
       paint: function (open, active, full) {
         place = !open ? 0 : full ? 2 : 1;
@@ -8767,7 +8754,7 @@
     });
     var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0; }, function () {
       openMainMenu();
-    }, 'Menu', [fold.topic, boxBtn]);
+    }, 'Menu', [boxBtn]);
     // three pages side by side, swiped between: Concepts and keywords (one page: the Concepts first), Journals, then the
     // authors you read or follow. Each page's name switches all its chips off or on. The time strip sits under them.
     var cloudC = h('div.label-cloud', { role: 'group', 'aria-label': 'Concepts' });

@@ -73,16 +73,15 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   for (const k of ['Dementia', 'Eyes']) { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
   b = await names('.view-feed');
   ok(JSON.stringify(b) === '["Dementia","Eyes"]', 'Public, Concepts Dementia and Eyes: their two boxes, no Uncategorized (' + b + ')');
+  const at = (v) => page.textContent(v + ' .fold-handle .lib-span-knob');
   async function tapTopic(v, name) {
-    for (let i = 0; i < 3; i++) {
-      if ((await page.getAttribute(v + ' .topic-btn', 'aria-label')).startsWith('Chips: ' + name)) return;
-      await page.click(v + ' .topic-btn'); await wait(60);
-    }
+    const t = await page.locator(v + ' .fold-handle .lib-span-tick', { hasText: name }).boundingBox();
+    await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2);
   }  // the topic is a button beside the search box: tapped through Keywords, Journals, Authors; Journals: chips and boxes by journal
-  ok(await page.isVisible('.view-feed .topic-btn') && !(await page.$('.view-feed .fold-handle .lib-span-tick:text-is("Journals")')), 'the topic: a button beside the search, no slider on the split');
+  ok(!(await page.$('.view-feed .topic-btn')) && !!(await page.$('.view-feed .fold-handle .lib-span-tick:text-is("Journals")')), 'the topic: a slider above the timeline, no button beside the search');
   if (!(await page.$('.view-feed .fold-handle.is-open'))) { await dragFold(page, '.view-feed', 1); await wait(600); }
   await tapTopic('.view-feed', 'Journals'); await wait(900);
-  ok(/^Chips: Journals/.test(await page.getAttribute('.view-feed .topic-btn', 'aria-label')) && (await names('.view-feed')).join() === 'Brain', 'the topic button: Journals, and the boxes by journal');
+  ok(await at('.view-feed') === 'Journals' && (await names('.view-feed')).join() === 'Brain', 'the topic slider: Journals, and the boxes by journal');
   // topics are chosen with the slider, not swiped: a finger swipe on the chips leaves the page as it is; a tap on a
   // topic shows its page at once, its chips coming in from a little above, the chips not drawn again (no flash)
   const cdp = await page.context().newCDPSession(page);
@@ -92,7 +91,6 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
     for (let i = 1; i <= 5; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 5, y }] }); await page.waitForTimeout(16); }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   }
-  const at = async (v) => ((await page.getAttribute(v + ' .topic-btn', 'aria-label')) || '').replace(/^Chips: ([A-Za-z]+).*/, '$1');
 
   for (const v of ['.view-folders', '.view-feed']) {
     await page.click(v === '.view-feed' ? '.tab[data-root=feed]' : '.tab[data-root=folders]'); await wait(900);
