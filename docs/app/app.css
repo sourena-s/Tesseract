@@ -3121,3 +3121,8 @@ body.is-simple .topic-btn { display: none !important; }
 .concept-window.has-name .cw-name { display: block; margin: 0 0 2px 0; padding: 0; font-size: var(--fs-xs); line-height: 18px; font-weight: 600;
   color: var(--c); background: none; border: 0; }
 .concept-window.has-name .cw-stem { display: none; }
+
+/* the topic slider hides while the network shows (the timeline stays) */
+.view-feed.is-net .fold-handle.has-topics > .lib-span:first-child { display: none; }
+/* the window's edge: as the chip that is on (its colour, two pixels, its corners) */
+.concept-window { border: 2px solid var(--c) !important; border-radius: 4px !important; }

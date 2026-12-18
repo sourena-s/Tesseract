@@ -165,11 +165,8 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   const ib2 = await page.locator('.view-folders .labels-inner').boundingBox();
   await page.mouse.click(ib2.x + ib2.width - 4, ib2.y + ib2.height - 4); await wait(500);
   ok(await st() === 'up*', 'again: all the way up');
-  // the topic: a button beside the search box, tapped through in turn
-  const tb = await page.evaluate(() => { const t = document.querySelector('.view-folders .topic-btn'); return t ? (t.closest('.view-folders > *').contains(document.querySelector('.view-folders .search-input')) ? 'beside ' : 'apart ') + t.getAttribute('aria-label') : ''; });
-  ok(/^beside Chips: Keywords/.test(tb) && !(await page.$('.view-folders .fold-handle .lib-span-tick:text-is("Journals")')), 'the topic button beside the search box, no topic slider: ' + tb);
-  await page.click('.view-folders .topic-btn'); await wait(500);
-  ok(/^Chips: Journals/.test(await page.getAttribute('.view-folders .topic-btn', 'aria-label')), 'tapped: Journals');
+  // the topic: a slider above the timeline (no button beside the search box)
+  ok(!(await page.$('.view-folders .topic-btn')) && !!(await page.$('.view-folders .fold-handle .lib-span-tick:text-is("Journals")')), 'the topic slider above the timeline, no topic button');
 
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   console.log('search-kw-sync: ' + passed + ' passed, ' + failed + ' failed');
