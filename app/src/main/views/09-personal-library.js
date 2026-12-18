@@ -651,12 +651,14 @@
     // the matches under the search wait while the first page shows them itself (Concepts with their trees, then keywords)
     function muteRow() { kwRow.node.classList.toggle('is-muted', (filterOpen || chipsAway) && libPage === 0); }
     // a wide screen: the chips and their sliders go to the left column, the papers fill this one
-    var chipsAway = false;
+    var chipsAway = false, chipBar = null, chipQuery = '';
     view.chipParts = {
       away: function (col) {
         chipsAway = true;
         col.appendChild(h('p.chipcol-title', mineHere ? 'Personal library' : firstName(visit.name) + '\u2019s library'));
-        col.appendChild(top.node); col.appendChild(kwRow.node); col.appendChild(fold.node); col.appendChild(labelsBox);
+        // a search box of its own above the chips (Concepts and keywords); the papers keep theirs on the right
+        if (!chipBar) chipBar = ribbon('Search Concepts and keywords', function (t) { chipQuery = t; render(); }, null);
+        col.appendChild(chipBar.node); col.appendChild(fold.node); col.appendChild(labelsBox);
         paintFilter();
       },
       home: function () {
@@ -1015,7 +1017,7 @@
       PAGES.forEach(function (pg, i) { heads[i].classList.toggle('has-on', !!path.length); heads[i].box.paint(headState, pg[1]); heads[i].allBtn.paint(activePage() === i && !!path.length); });
       // the chips drawn anew: All / None to a free spot again
       root.setTimeout(function () { Array.prototype.forEach.call(kwPages.children, placeAll); }, 0);
-      var q = U.fold(folderQuery || '').trim();
+      var q = U.fold((chipsAway ? chipQuery : folderQuery) || '').trim();   // (side by side: the chips' own search box)
       if (q.length < 3) q = '';
       if (labelsFor === ix && labelsQ === q && labelsOpen === openSig(ix) && path.every(function (k) { return cloudOf[k]; })) {
         [cloudC, cloudK, cloudJ, cloudA].forEach(function (cl, i) {

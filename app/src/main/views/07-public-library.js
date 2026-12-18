@@ -607,7 +607,7 @@
         // a keyword spelled exactly as a Concept: merged into it (the Concept's chip stands for both)
         tags = tags.filter(function (t) { return !same[t.key]; });
         tags.forEach(function (t) { tagAt[t.key] = t; });
-        var q = U.fold(feedQuery || '').trim();
+        var q = U.fold((chipsAway ? chipQuery : feedQuery) || '').trim();   // (side by side: the chips' own search box)
         if (q.length < 3 || simple()) {
           // the Concepts only, each one chip (its tree in a window when tapped or held), then No concept
           var row = chipsOf(cons, 0);
@@ -688,12 +688,14 @@
       kwRow.node.classList.toggle('is-muted', open && feedPage <= 0 && !simple());
     }
     // a wide screen: the chips and their sliders go to the left column, the papers fill this one
-    var chipsAway = false;
+    var chipsAway = false, chipBar = null, chipQuery = '';
     view.chipParts = {
       away: function (col) {
         chipsAway = true;
         col.appendChild(h('p.chipcol-title', 'Public library'));
-        col.appendChild(top.node); col.appendChild(kwRow.node); col.appendChild(fold.node); col.appendChild(labelsBox);
+        // a search box of its own above the chips (Concepts and keywords); the papers keep theirs on the right
+        if (!chipBar) chipBar = ribbon('Search Concepts and keywords', function (t) { chipQuery = t; drawLabels(lastItems); }, null);
+        col.appendChild(chipBar.node); col.appendChild(fold.node); col.appendChild(labelsBox);
         drawLabels(lastItems);
       },
       home: function () {
