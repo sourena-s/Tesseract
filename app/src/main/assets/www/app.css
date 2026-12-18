@@ -3149,3 +3149,21 @@ body.is-simple .topic-btn { display: none !important; }
 /* while a Concept's window shows: its chip as it is, every other chip text only (no edge, no fill) */
 body.cw-open .lib-top .label-chip:not(.is-linked), body.cw-open .feed-filters .label-chip:not(.is-linked) {
   border-color: transparent !important; outline: none !important; box-shadow: none !important; background: transparent !important; color: var(--c) !important; }
+
+/* the window in edit mode: the Keywords tab's Tree for this Concept, its tools in the window's column on the right */
+.concept-window.is-editing { min-width: 240px; padding-right: 36px; }
+.concept-window.is-editing .cw-edit { display: none; }
+.concept-window .tree-head, .concept-window .tree-find, .concept-window .org-find-none { display: none !important; }
+.concept-window .tree-form { padding: 0; margin: 0; background: none; border: 0; }
+.concept-window .tree-body { display: block; }
+.concept-window .tree-toolbox { position: absolute; top: 28px; right: 4px; left: auto; display: flex; flex-direction: column; gap: 4px; width: auto; padding: 0; background: none; border: 0; box-shadow: none; }
+.concept-window .tree-edit-tools { display: flex; flex-direction: column; gap: 4px; }
+.concept-window .tree-edit-tools[hidden] { display: none; }
+.concept-window .tree-tool { width: 20px; height: 20px; min-width: 0; min-height: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--text-2); }
+.concept-window .tree-tool .icon { width: 12px; height: 12px; }
+.concept-window .tree-tool.is-on { border-color: var(--c); color: var(--c); }
+.concept-window .tree-tool-name { display: none; }
+.concept-window .tree-tool:disabled { opacity: .4; }
+.concept-window .kw-tree { margin: 0; padding: 0; }
+.concept-window .tree-line { min-height: 22px; font-size: var(--fs-xs); }

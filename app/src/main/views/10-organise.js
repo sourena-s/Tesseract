@@ -423,11 +423,16 @@
    * or a merge can be undone from the message that follows. Back: stops moving, puts a box away, then ends edit mode.
    * Typing: the screen moves only as far as the keyboard needs, and back to where it was when the box goes.
    */
-  function openKeywordTree(host) {
+  var ONLY_NONE = '\u0000none';
+  function openKeywordTree(host, opts) {
+    // opts (a Concept's window in the libraries): only, the one Concept shown (or ONLY_NONE: the keywords in no
+    // Concept); editing, in edit mode from the start; onLeave, called when edit mode ends
+    opts = opts || {};
+    var only = opts.only || '';
     var openAdd = null, addNode = null, addInput = null;   // the + that is a box now, kept while it is open
     var openDrop = null, dropMade = null;                  // the Concept whose list of keywords is open, and the list
     var chosen = {};                                       // the names chosen: key -> what it is
-    var editing = false;                                   // edit mode: a name held, or the pencil in the toolbox
+    var editing = !!opts.editing;                          // edit mode: a name held, or the pencil in the toolbox
     var moving = null;                                     // what is moving: [{ key, info, text }]
     var returnTo = null;                                   // where the screen was when a box was opened
     if (!treeFolded) { try { treeFolded = JSON.parse(S.getMeta('tree_folded', '{}')) || {}; } catch (e) { treeFolded = {}; } }
@@ -485,7 +490,7 @@
       b.addEventListener('click', guard(fn));
       return b;
     }
-    function leaveEdit() { if (formEl) formEl.style.paddingBottom = ''; editing = false; chosen = {}; moving = null; endRename(); closeBoxes(); }
+    function leaveEdit() { if (formEl) formEl.style.paddingBottom = ''; editing = false; chosen = {}; moving = null; endRename(); closeBoxes(); if (opts.onLeave) opts.onLeave(); }
     function closeBoxes() { openAdd = null; addNode = null; addInput = null; openDrop = null; dropMade = null; }
     var pencil = tool('tree-tool-edit', 'edit', 'Edit mode', function () { if (editing) leaveEdit(); else editing = true; draw(); }, 'Edit');
     var addTool = tool('tree-tool-add', 'plus', 'Add', function () {
@@ -1015,7 +1020,7 @@
       var words = findWords(), shown = 0;
       // the first line, in edit mode: + Concept
       lastTop = false;
-      if (editing) out.appendChild(line(0, false, [adder('concept', 'Concept', 'Concept name', function (v) {
+      if (editing && !only) out.appendChild(line(0, false, [adder('concept', 'Concept', 'Concept name', function (v) {
         var n = clean(v);
         if (!n) return false;
         if (S.concepts().some(function (x) { return sameName(x.name, n); })) { D.toast('There is a Concept with that name'); return false; }
@@ -1029,6 +1034,7 @@
       // as one, taking the Concept with it)
       function own(c) { return c.words.filter(function (w) { return fk(w) !== fk(c.name); }); }
       var cShown = concepts.map(function (c) {
+        if (only && fk(c.name) !== fk(only)) return null;   // (one Concept's window: that one only)
         if (!words.length) return { all: true, words: own(c) };
         if (hit(words, [fk(c.name)])) return { all: true, words: own(c) };
         var ws = own(c).filter(kwShown);
@@ -1036,6 +1042,9 @@
       });
       var looseShown = loose.filter(kwShown);
       var showLoose = words.length ? looseShown.length > 0 : (loose.length || !concepts.length || !!(moving && movesTo({ kind: 'none' })));
+      // (one Concept's window: In no Concept only as a place to move to; the No concept window: it alone)
+      var looseList = !only || only === ONLY_NONE;
+      if (only && only !== ONLY_NONE) showLoose = !!(moving && movesTo({ kind: 'none' }));
       var lastC = -1;
       cShown.forEach(function (x, i) { if (x) lastC = i; });
       concepts.forEach(function (c, i) {
@@ -1068,7 +1077,7 @@
         out.appendChild(line(0, true, [name('tree-none', 'none', 'In no Concept', null, nf, { kind: 'none' })]));
         lastTop = true;
         if (!(nf && folded[nf.key])) {
-          var tailL = editing && !words.length ? adder('loose', 'keyword', 'Keyword', function (v) {
+          var tailL = editing && !words.length && looseList ? adder('loose', 'keyword', 'Keyword', function (v) {
             var n = clean(v), twin = S.tagCounts().filter(function (t) { return sameName(t.tag, n); })[0];
             if (!n) return false;
             if (twin || fk(S.mainOf(n)) !== fk(n)) { D.toast('There is a keyword with that name' + (twin ? '' : ': ' + S.mainOf(n))); return false; }
@@ -1076,6 +1085,7 @@
           }) : null;
           var hereL = moving ? moveHere({ kind: 'none' }) : null;
           if (tailL) out.appendChild(line(1, !list.length && !hereL, [tailL]));   // (+ keyword first)
+          if (!looseList) list = [];
           if (hereL) out.appendChild(line(1, !list.length, [hereL]));   // (moving: right under In no Concept)
           list.forEach(function (w, j) { lastKw = j === list.length - 1; shown++; keywordLines('', w, 'k||' + fk(w), { kind: 'keyword', word: w }, words, false); });
           lastKw = false;

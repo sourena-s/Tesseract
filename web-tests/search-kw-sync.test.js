@@ -96,17 +96,21 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   await page.mouse.move(gb.x + 8, gb.y + 5); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(300);
   const gl = await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent).sort().join());
   ok(gl === 'Astrocytes,Microglia', 'Glia held: no branch spelled Glia: ' + gl);
-  // edit mode: a keyword chosen, then out of the Concept; the window stays through a tap outside; edit off: it goes
-  await page.click('.concept-window .cw-edit'); await wait(200);
-  await page.locator('.concept-window .label-chip', { hasText: /^Astrocytes$/ }).click(); await wait(200);
-  await page.click('.concept-window .cw-delete'); await wait(500);
+  // edit: the Keywords tab's Tree for Glia, in edit mode, its tools in the window; a keyword chosen, deleted (out of
+  // the Concept); the window stays through a tap outside; the Tree's pencil off: the window goes
+  await page.click('.concept-window .cw-edit'); await wait(400);
+  const tools = await page.$$eval('.concept-window .tree-tool', (n) => n.filter((b) => b.offsetWidth).map((b) => b.getAttribute('aria-label')).join());
+  ok(tools === 'Edit mode,Add,Rename,Merge,Delete' && !!(await page.$('.concept-window .tree-mov')), 'edit: the Tree\u2019s tools and its move icons: ' + tools);
+  await page.locator('.concept-window .tree-name', { hasText: /^Astrocytes$/ }).click(); await wait(200);
+  await page.click('.concept-window .tree-tool-delete'); await wait(400);
+  if (await page.$('.dialog .btn-danger')) { await page.click('.dialog .btn-danger'); await wait(400); }
   await page.mouse.click(30, 700); await wait(300);
   const left = await page.evaluate(() => TESS.store.concepts().filter((c) => c.name === 'Glia')[0].words.join());
-  ok(left === 'Glia,Microglia' && !!(await page.$('.concept-window.is-editing')), 'edit mode: Astrocytes out of Glia, the window kept through a tap outside: ' + left);
-  await page.click('.concept-window .cw-add'); await wait(200); await page.keyboard.type('Astrocytes'); await page.keyboard.press('Enter'); await wait(500);
-  ok(await page.evaluate(() => TESS.store.concepts().filter((c) => c.name === 'Glia')[0].words.join()) === 'Glia,Microglia,Astrocytes', 'and added back');
-  await page.click('.concept-window .cw-edit'); await wait(300);
-  ok(!(await page.$('.concept-window')), 'edit mode off: the window goes');
+  ok(left === 'Glia,Microglia' && !!(await page.$('.concept-window.is-editing')), 'Astrocytes out of Glia, the window kept through a tap outside: ' + left);
+  await page.click('.concept-window .tree-tool-edit'); await wait(400);
+  ok(!(await page.$('.concept-window')), 'the Tree\u2019s pencil off: the window goes');
+  await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().map((c) => c.name === 'Glia' ? { name: 'Glia', words: ['Glia', 'Microglia', 'Astrocytes'] } : c)));
+  await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
   // a Concept with nothing under it, held: switched as by a tap, no window
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Empty', words: ['Empty'] }])));
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
