@@ -7394,14 +7394,13 @@
       if (!bySingular(treeLeaves(k), function (t) { return t.name; }).length) return false;   // no keywords under it: no window
       var name = k === NONE_P ? 'No concept' : (S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0] || {}).name || k.slice(2);
       conceptWindow(anchor, name, function (box, w) {
-        // singular only: a plural goes on and off with its singular, without a branch of its own; while editing a
-        // tap chooses the keyword
+        // singular only: a plural goes on and off with its singular, without a branch of its own
         var gs = bySingular(treeLeaves(w.key), function (t) { return t.name; });
         if (!gs.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
         gs.forEach(function (g, i) {
-          var t = g.rep, on = w.editing ? w.isChosen(t.name) : picked.indexOf(t.key) >= 0;
-          treeLeaf(box, i === gs.length - 1, h('button.label-chip', { type: 'button', 'class': (on ? 'is-on' : '') + (w.editing ? ' is-choosing' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
-            onclick: guard(function () { if (w.editing) w.choose(t.name); else tapLeafP(w.key, g.all.map(function (x) { return x.key; })); }) }, t.name), t.name);
+          var t = g.rep, on = picked.indexOf(t.key) >= 0;
+          treeLeaf(box, i === gs.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
+            onclick: guard(function () { tapLeafP(w.key, g.all.map(function (x) { return x.key; })); }) }, t.name), t.name);
         });
       }, timed, k, { none: k === NONE_P, changed: function () { drawLabels(lastItems); } });
       return true;
@@ -8581,37 +8580,43 @@
     root.clearTimeout(w.timer);
     root.document.removeEventListener('pointerdown', w.outside, true);
     if (w.node.parentNode) w.node.parentNode.removeChild(w.node);
+    if (w.editing) {
+      // edited: the Keywords tab's Back as it was, and the library drawn again with the changes
+      treeBack = w.back;
+      if (w.opts && w.opts.changed) { try { w.opts.changed(); } catch (e) { /* drawn next time */ } }
+    }
     if (w.watch) w.watch.disconnect();
     if (w.mark) w.mark();   // (the chip back to its own colour)
   }
   /**
    * opts: { none: the No concept window, changed(newKey): called after an edit (the library draws again) }.
-   * fill(box, w) draws the tree; while w.editing a keyword tapped is chosen (w.choose(name)), not switched.
+   * fill(box, w) draws the tree (not while editing: then the Tree of the Keywords tab is there).
    */
   function conceptWindow(anchor, title, fill, timed, key, opts) {
     closeConceptWindow();
     opts = opts || {};
     var doc = root.document;
     var box = h('div.cw-body.label-cloud');
-    // no title (the chip it hangs from is its title, lighter while the window shows): the window right under it, the
-    // tree's stem from its top edge; on the right, small boxed buttons: close, edit, and while editing add, rename,
-    // delete (as in the Tree)
+    // no title (the chip it hangs from is its title): the window right under it, the tree's stem from its top edge;
+    // on the right small boxed buttons: close, and edit. Edit: the Tree of the Keywords tab itself, for this Concept
+    // only, in edit mode, with all its tools (add, rename, merge, delete, move, undo) in that column
     var stem = h('span.cw-stem', { 'aria-hidden': 'true' });
     function tool(cls, ic, label, fn) {
       var b = h('button.cw-tool.' + cls, { type: 'button', 'aria-label': label, title: label }, icon(ic, 12));
-      b.addEventListener('mousedown', function (e) { e.preventDefault(); });   // a box being typed in keeps the focus
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
       b.addEventListener('click', guard(fn));
       return b;
     }
-    var w = { node: null, timer: null, outside: null, key: key, watch: null, editing: false, chosen: {}, ask: null, name: title };
+    var w = { node: null, timer: null, outside: null, key: key, watch: null, editing: false, name: title, opts: opts, back: null };
     var edit = tool('cw-edit', 'edit', 'Edit', function () {
-      if (w.editing) { closeConceptWindow(); return; }   // edit mode off: the window goes (the edits are kept)
-      w.editing = true; w.chosen = {}; root.clearTimeout(w.timer); w.refresh();
+      w.editing = true; root.clearTimeout(w.timer);
+      w.back = treeBack;   // (the Keywords tab's own Back comes back when the window goes)
+      D.clear(box);
+      openKeywordTree(box, { only: opts.none ? ONLY_NONE : w.name, editing: true, onLeave: function () { root.setTimeout(closeConceptWindow, 0); } });
+      node.classList.add('is-editing');
+      place();
     });
-    var tools = h('div.cw-tools', tool('cw-close', 'close', 'Close', closeConceptWindow), edit,
-      tool('cw-add', 'plus', 'Add a keyword', function () { askFor('Add a keyword', '', addWord); }),
-      tool('cw-rename', 'rename', 'Rename', renameChosen),
-      tool('cw-delete', 'trash', 'Delete', deleteChosen));
+    var tools = h('div.cw-tools', tool('cw-close', 'close', 'Close', closeConceptWindow), edit);
     // the window further left than its chip (no room under it): the stem turns right with a rounded corner, and up
     // again to the top edge right under the chip (inside the window, a little room at its top for it)
     var NS = 'http://www.w3.org/2000/svg';
@@ -8621,61 +8626,6 @@
     var node = h('div.concept-window', { role: 'dialog', 'aria-label': 'Keywords of ' + title, style: '--c:' + labelColour(title) }, stem, bendSvg, tools, box);
     w.node = node;
     var r = anchor.getBoundingClientRect();
-    function chosenList() { return Object.keys(w.chosen).map(function (k) { return w.chosen[k]; }); }
-    w.choose = function (name) { var k = U.fold(name); if (w.chosen[k]) delete w.chosen[k]; else w.chosen[k] = name; w.ask = null; w.refresh(); };
-    w.isChosen = function (name) { return !!w.chosen[U.fold(name)]; };
-    function done(newName) {
-      w.chosen = {}; w.ask = null;
-      if (newName) { w.name = newName; w.key = 'c:' + U.fold(newName); }
-      if (opts.changed) opts.changed(w.key);
-      if (openWin === w) w.refresh();
-    }
-    /** A line to type in at the foot of the window: label, value; onDone(text) when kept (Enter or the tick). */
-    // (at: the keyword whose chip the box takes the place of; none: a new branch at the end of the tree)
-    function askFor(label, value, onDone, at) { w.ask = { label: label, value: value, onDone: onDone, at: at }; w.refresh(); }
-    function addWord(word) {
-      if (opts.none) S.addTag(word);
-      else {
-        S.addTag(word);
-        S.setConcepts(S.concepts().map(function (c) {
-          if (U.fold(c.name) !== U.fold(w.name) || c.words.some(function (x) { return U.fold(x) === U.fold(word); })) return c;
-          return { name: c.name, words: c.words.concat([word]) };
-        }));
-      }
-      done();
-    }
-    function renameChosen() {
-      var list = chosenList();
-      if (list.length > 1) { D.toast('Choose one keyword to rename'); return; }
-      if (list.length === 1) { askFor('Rename ' + list[0], list[0], function (n) { if (U.fold(n) !== U.fold(list[0])) S.retag([list[0]], n); done(); }, list[0]); return; }
-      if (opts.none) { D.toast('Choose a keyword to rename'); return; }
-      askFor('Rename the Concept ' + w.name, w.name, function (n) {
-        if (U.fold(n) === U.fold(w.name)) { done(); return; }
-        if (S.concepts().some(function (c) { return U.fold(c.name) === U.fold(n); })) { D.toast('There is a Concept of that name already'); return; }
-        var old = w.name;
-        S.setConcepts(S.concepts().map(function (c) { return U.fold(c.name) === U.fold(old) ? { name: n, words: c.words } : c; }));
-        renameConceptInLogic(old, n);
-        done(n);
-      });
-    }
-    function deleteChosen() {
-      var list = chosenList();
-      if (!list.length) { D.toast('Choose what to delete first'); return; }
-      if (opts.none) {
-        // keywords in no Concept: deleted, also from their papers
-        D.dialog({ title: 'Delete?', danger: true, confirm: 'Delete',
-          body: h('div.tree-confirm', h('p', (list.length === 1 ? 'The keyword ' : list.length + ' keywords ') + '(' + list.join(', ') + '): deleted, also from ' + (list.length === 1 ? 'its' : 'their') + ' papers.')),
-          onConfirm: guard(function () { S.retag(list, ''); done(); }) });
-        return;
-      }
-      // out of the Concept (the keywords stay)
-      var gone = {};
-      list.forEach(function (n) { gone[U.fold(n)] = 1; });
-      S.setConcepts(S.concepts().map(function (c) {
-        return U.fold(c.name) === U.fold(w.name) ? { name: c.name, words: c.words.filter(function (x) { return !gone[U.fold(x)]; }) } : c;
-      }));
-      done();
-    }
     function place() {
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
@@ -8708,29 +8658,9 @@
     }
     w.mark = mark;
     w.refresh = function () {
-      node.classList.toggle('is-editing', w.editing);
-      edit.classList.toggle('is-on', w.editing);
-      edit.setAttribute('aria-pressed', w.editing ? 'true' : 'false');
+      if (w.editing) { place(); mark(); return; }   // (editing: the Tree draws itself)
       D.clear(box);
       fill(box, w);
-      if (w.editing && w.ask) {
-        var a = w.ask;
-        var input = h('input.cw-input', { type: 'text', value: a.value, 'aria-label': a.label, placeholder: a.label, enterkeyhint: 'done' });
-        var keep = function () { var t = input.value.replace(/\s+/g, ' ').trim(); if (!t) { w.ask = null; w.refresh(); return; } a.onDone(U.capital(t)); };
-        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); guard(keep)(); } if (e.key === 'Escape') { w.ask = null; w.refresh(); } });
-        // the box as small as a chip: in the chip's place (a rename), or on a new branch at the end of the tree
-        var ask = h('span.cw-ask', input, tool('cw-keep', 'check', 'Keep', keep));
-        var spot = null;
-        if (a.at) Array.prototype.forEach.call(box.querySelectorAll('.label-chip'), function (c) { if (!spot && U.fold(c.textContent) === U.fold(a.at)) spot = c; });
-        if (spot) spot.parentNode.replaceChild(ask, spot);
-        else {
-          var lines = box.querySelectorAll('.chip-tree-line:not(.is-alias)');
-          var lastLine = lines[lines.length - 1];
-          if (lastLine) { lastLine.classList.remove('is-end'); Array.prototype.forEach.call(box.querySelectorAll('.chip-tree-line.is-alias.is-end'), function (l) { l.querySelector('.chip-tree-cell.is-pass') && l.querySelector('.chip-tree-cell.is-pass').classList.remove('is-gone'); }); }
-          box.appendChild(h('div.chip-tree-line.is-end', h('span.chip-tree-cell', { 'aria-hidden': 'true' }), ask));
-        }
-        root.setTimeout(function () { try { input.focus(); input.select(); } catch (e) { /* fine */ } }, 0);
-      }
       place(); mark();
     };
     // a tap outside closes it, except while editing (then only its close button or the edit button does)
@@ -9200,15 +9130,13 @@
       if (!x || !leafGroups(x).length) return false;   // no keywords under it: no window
       conceptWindow(anchor, x.name || (labelsFor && labelsFor.names[key]) || key.slice(2), function (box, w) {
         // (a keyword spelled as the Concept is the Concept itself: no branch of its own)
-        // singular only: a plural goes on and off with its singular, without a branch of its own; while editing every
-        // keyword of the Concept, on these papers or not, and a tap chooses it
+        // singular only: a plural goes on and off with its singular, without a branch of its own
         var cx = leavesOf(w.key) || x;
-        var gs = leafGroups(cx, w.editing);
+        var gs = leafGroups(cx);
         if (!gs.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
         gs.forEach(function (g, i) {
           var nm = nameOfLeaf(cx, g.rep);
-          var c = chip(nm, g.rep, w.editing ? w.isChosen(nm) : isOn(g.rep, 0), null, false, function () { if (w.editing) w.choose(nm); else tapLeaf(w.key, g.all); });
-          if (w.editing) c.classList.add('is-choosing');
+          var c = chip(nm, g.rep, isOn(g.rep, 0), null, false, function () { tapLeaf(w.key, g.all); });
           treeLeaf(box, i === gs.length - 1, c, nm);
         });
       }, timed, key, { none: key === NONE, changed: function () { labelsFor = null; cmap = {}; render(true); } });
@@ -10096,11 +10024,16 @@
    * or a merge can be undone from the message that follows. Back: stops moving, puts a box away, then ends edit mode.
    * Typing: the screen moves only as far as the keyboard needs, and back to where it was when the box goes.
    */
-  function openKeywordTree(host) {
+  var ONLY_NONE = '\u0000none';
+  function openKeywordTree(host, opts) {
+    // opts (a Concept's window in the libraries): only, the one Concept shown (or ONLY_NONE: the keywords in no
+    // Concept); editing, in edit mode from the start; onLeave, called when edit mode ends
+    opts = opts || {};
+    var only = opts.only || '';
     var openAdd = null, addNode = null, addInput = null;   // the + that is a box now, kept while it is open
     var openDrop = null, dropMade = null;                  // the Concept whose list of keywords is open, and the list
     var chosen = {};                                       // the names chosen: key -> what it is
-    var editing = false;                                   // edit mode: a name held, or the pencil in the toolbox
+    var editing = !!opts.editing;                          // edit mode: a name held, or the pencil in the toolbox
     var moving = null;                                     // what is moving: [{ key, info, text }]
     var returnTo = null;                                   // where the screen was when a box was opened
     if (!treeFolded) { try { treeFolded = JSON.parse(S.getMeta('tree_folded', '{}')) || {}; } catch (e) { treeFolded = {}; } }
@@ -10158,7 +10091,7 @@
       b.addEventListener('click', guard(fn));
       return b;
     }
-    function leaveEdit() { if (formEl) formEl.style.paddingBottom = ''; editing = false; chosen = {}; moving = null; endRename(); closeBoxes(); }
+    function leaveEdit() { if (formEl) formEl.style.paddingBottom = ''; editing = false; chosen = {}; moving = null; endRename(); closeBoxes(); if (opts.onLeave) opts.onLeave(); }
     function closeBoxes() { openAdd = null; addNode = null; addInput = null; openDrop = null; dropMade = null; }
     var pencil = tool('tree-tool-edit', 'edit', 'Edit mode', function () { if (editing) leaveEdit(); else editing = true; draw(); }, 'Edit');
     var addTool = tool('tree-tool-add', 'plus', 'Add', function () {
@@ -10688,7 +10621,7 @@
       var words = findWords(), shown = 0;
       // the first line, in edit mode: + Concept
       lastTop = false;
-      if (editing) out.appendChild(line(0, false, [adder('concept', 'Concept', 'Concept name', function (v) {
+      if (editing && !only) out.appendChild(line(0, false, [adder('concept', 'Concept', 'Concept name', function (v) {
         var n = clean(v);
         if (!n) return false;
         if (S.concepts().some(function (x) { return sameName(x.name, n); })) { D.toast('There is a Concept with that name'); return false; }
@@ -10702,6 +10635,7 @@
       // as one, taking the Concept with it)
       function own(c) { return c.words.filter(function (w) { return fk(w) !== fk(c.name); }); }
       var cShown = concepts.map(function (c) {
+        if (only && fk(c.name) !== fk(only)) return null;   // (one Concept's window: that one only)
         if (!words.length) return { all: true, words: own(c) };
         if (hit(words, [fk(c.name)])) return { all: true, words: own(c) };
         var ws = own(c).filter(kwShown);
@@ -10709,6 +10643,9 @@
       });
       var looseShown = loose.filter(kwShown);
       var showLoose = words.length ? looseShown.length > 0 : (loose.length || !concepts.length || !!(moving && movesTo({ kind: 'none' })));
+      // (one Concept's window: In no Concept only as a place to move to; the No concept window: it alone)
+      var looseList = !only || only === ONLY_NONE;
+      if (only && only !== ONLY_NONE) showLoose = !!(moving && movesTo({ kind: 'none' }));
       var lastC = -1;
       cShown.forEach(function (x, i) { if (x) lastC = i; });
       concepts.forEach(function (c, i) {
@@ -10741,7 +10678,7 @@
         out.appendChild(line(0, true, [name('tree-none', 'none', 'In no Concept', null, nf, { kind: 'none' })]));
         lastTop = true;
         if (!(nf && folded[nf.key])) {
-          var tailL = editing && !words.length ? adder('loose', 'keyword', 'Keyword', function (v) {
+          var tailL = editing && !words.length && looseList ? adder('loose', 'keyword', 'Keyword', function (v) {
             var n = clean(v), twin = S.tagCounts().filter(function (t) { return sameName(t.tag, n); })[0];
             if (!n) return false;
             if (twin || fk(S.mainOf(n)) !== fk(n)) { D.toast('There is a keyword with that name' + (twin ? '' : ': ' + S.mainOf(n))); return false; }
@@ -10749,6 +10686,7 @@
           }) : null;
           var hereL = moving ? moveHere({ kind: 'none' }) : null;
           if (tailL) out.appendChild(line(1, !list.length && !hereL, [tailL]));   // (+ keyword first)
+          if (!looseList) list = [];
           if (hereL) out.appendChild(line(1, !list.length, [hereL]));   // (moving: right under In no Concept)
           list.forEach(function (w, j) { lastKw = j === list.length - 1; shown++; keywordLines('', w, 'k||' + fk(w), { kind: 'keyword', word: w }, words, false); });
           lastKw = false;
