@@ -3108,10 +3108,9 @@ body.is-simple .topic-btn { display: none !important; }
   background: var(--bg) !important; display: inline-flex; align-items: center; justify-content: center; }
 .concept-window .cw-close .icon { width: 12px; height: 12px; }
 /* the chip it hangs from: lighter while the window shows */
-.label-chip.is-concept.is-linked { background: color-mix(in srgb, var(--c) 45%, #fff) !important; color: #111 !important; border-color: var(--c) !important; }
+
 /* only some of a Concept's keywords on: a thick dashed edge (inside the chip, so it keeps its size) */
 .label-chip.is-concept.is-on.is-part { outline: 3px dashed var(--c) !important; outline-offset: -2px !important; border-color: transparent !important; }
-.label-chip.is-concept.is-on.is-part.is-linked { outline-color: #111 !important; }
 
 .concept-window { animation: cw-in .16s ease both; } @keyframes cw-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } } @media (prefers-reduced-motion: reduce) { .concept-window { animation: none; } }
 
@@ -3146,3 +3145,7 @@ body.is-simple .topic-btn { display: none !important; }
 .concept-window.has-bend { padding-top: 18px; }
 .concept-window.has-bend .cw-bend { display: block; }
 .concept-window.has-bend .cw-stem { display: none; }
+
+/* while a Concept's window shows: its chip as it is, every other chip text only (no edge, no fill) */
+body.cw-open .lib-top .label-chip:not(.is-linked), body.cw-open .feed-filters .label-chip:not(.is-linked) {
+  border-color: transparent !important; outline: none !important; box-shadow: none !important; background: transparent !important; color: var(--c) !important; }
