@@ -3097,7 +3097,6 @@ body.is-simple .topic-btn { display: none !important; }
 /* the window hangs from its chip: no title, the close button in its corner, the tree's stem up to the top edge and
    on to the chip by a line (straight down, or slanted when the window sits further left) */
 .concept-window { padding: 4px 30px 6px 7px; }
-.concept-window .cw-close { position: absolute; top: 2px; right: 2px; }
 .concept-window .cw-stem { position: absolute; left: 7px; top: 0; height: 4px; border-left: 1px solid var(--text-3); }
 .concept-window .cw-head { display: none; }
 /* the window boxed: a fine edge in the Concept's colour, a thin band of it along the top, square-ish corners */
@@ -3105,7 +3104,7 @@ body.is-simple .topic-btn { display: none !important; }
   box-shadow: 0 6px 18px rgba(0, 0, 0, .4), 0 0 0 1px rgba(0, 0, 0, .25); padding-top: 6px; }
 .concept-window .cw-stem { height: 6px; }
 /* its close button in a small square */
-.concept-window .cw-close { top: 4px; right: 4px; width: 20px !important; height: 20px !important; border: 1px solid var(--edge) !important; border-radius: 3px !important;
+.concept-window .cw-close { position: static; width: 20px !important; height: 20px !important; border: 1px solid var(--edge) !important; border-radius: 3px !important;
   background: var(--bg) !important; display: inline-flex; align-items: center; justify-content: center; }
 .concept-window .cw-close .icon { width: 12px; height: 12px; }
 /* the chip it hangs from: lighter while the window shows */
@@ -3116,13 +3115,34 @@ body.is-simple .topic-btn { display: none !important; }
 
 .concept-window { animation: cw-in .16s ease both; } @keyframes cw-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } } @media (prefers-reduced-motion: reduce) { .concept-window { animation: none; } }
 
-/* the window not under its chip (no room there): the Concept's name again at its top, the stem from under it */
-.concept-window .cw-name { display: none; }
-.concept-window.has-name .cw-name { display: block; margin: 0 0 2px 0; padding: 0; font-size: var(--fs-xs); line-height: 18px; font-weight: 600;
-  color: var(--c); background: none; border: 0; }
-.concept-window.has-name .cw-stem { display: none; }
 
 /* the topic slider hides while the network shows (the timeline stays) */
 .view-feed.is-net .fold-handle.has-topics > .lib-span:first-child { display: none; }
 /* the window's edge: as the chip that is on (its colour, two pixels, its corners) */
 .concept-window { border: 2px solid var(--c) !important; border-radius: 4px !important; }
+
+/* the window's small boxed buttons, in a column on its right: close, edit, and while editing add, rename, delete */
+.concept-window { padding-right: 32px; }
+.concept-window.is-editing { min-height: 128px; }
+.concept-window .cw-name { display: none !important; }
+.concept-window .cw-tools { position: absolute; top: 4px; right: 4px; display: flex; flex-direction: column; gap: 4px; }
+.concept-window .cw-tool { width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--edge);
+  border-radius: 3px; background: var(--bg); color: var(--text-2); cursor: pointer; }
+.concept-window .cw-tool .icon { width: 12px; height: 12px; }
+.concept-window .cw-tool.is-on { border-color: var(--c); color: var(--c); }
+.concept-window .cw-add, .concept-window .cw-rename, .concept-window .cw-delete { display: none; }
+.concept-window.is-editing .cw-add, .concept-window.is-editing .cw-rename, .concept-window.is-editing .cw-delete { display: inline-flex; }
+.concept-window .label-chip.is-choosing.is-on { outline: 2px solid var(--c); outline-offset: 1px; }
+.concept-window .cw-ask { display: inline-flex; align-items: center; gap: 3px; }
+/* (as small as a chip: its height, its type) */
+.concept-window .cw-input { width: 9em; height: 19px; box-sizing: border-box; padding: 0 5px; font-size: var(--fs-xs); line-height: 17px; border: 1px solid var(--c);
+  border-radius: 4px; background: var(--bg); color: var(--text); outline: none; }
+.concept-window .cw-ask .cw-tool { width: 19px; height: 19px; }
+.concept-window .cw-ask .cw-tool { position: static; }
+
+/* the stem's rounded turn when the window sits further left than its chip */
+.concept-window .cw-bend { position: absolute; left: 0; top: 0; display: none; overflow: visible; pointer-events: none; }
+.concept-window .cw-bend path { fill: none; stroke: var(--text-3); stroke-width: 1; }
+.concept-window.has-bend { padding-top: 18px; }
+.concept-window.has-bend .cw-bend { display: block; }
+.concept-window.has-bend .cw-stem { display: none; }

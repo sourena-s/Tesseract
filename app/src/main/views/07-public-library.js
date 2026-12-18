@@ -550,7 +550,8 @@
               held = false; from = [e.clientX, e.clientY]; stop();
               timer = root.setTimeout(guard(function () {
                 timer = null; held = true;
-                showTreeP(src.key, el, false);   // (held: its tree in a window under it; on or off as it was)
+                // held: its tree in a window under it (on or off as it was); no keywords under it: switched as by a tap
+                if (!showTreeP(src.key, el, false)) { held = false; swallowClick(); el.click(); held = true; }
               }), CHIP_HOLD_MS);
             });
             el.addEventListener('pointermove', function (e) { if (from && (Math.abs(e.clientX - from[0]) > 8 || Math.abs(e.clientY - from[1]) > 8)) stop(); });
@@ -1015,19 +1016,22 @@
       return ls.some(function (t) { return picked.indexOf(t.key) >= 0; }) && ls.some(function (t) { return picked.indexOf(t.key) < 0; });
     }
     /** A Concept's tree in the window over the chips; its keywords tapped on or off there. */
+    /** Its window; false (and nothing shown) when it has no keywords under it. */
     function showTreeP(k, anchor, timed) {
-      if (!bySingular(treeLeaves(k), function (t) { return t.name; }).length) return;   // no keywords under it: no window
+      if (!bySingular(treeLeaves(k), function (t) { return t.name; }).length) return false;   // no keywords under it: no window
       var name = k === NONE_P ? 'No concept' : (S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0] || {}).name || k.slice(2);
-      conceptWindow(anchor, name, function (box) {
-        // singular only: a plural goes on and off with its singular, without a branch of its own
-        var gs = bySingular(treeLeaves(k), function (t) { return t.name; });
+      conceptWindow(anchor, name, function (box, w) {
+        // singular only: a plural goes on and off with its singular, without a branch of its own; while editing a
+        // tap chooses the keyword
+        var gs = bySingular(treeLeaves(w.key), function (t) { return t.name; });
         if (!gs.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
         gs.forEach(function (g, i) {
-          var t = g.rep, on = picked.indexOf(t.key) >= 0;
-          treeLeaf(box, i === gs.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
-            onclick: guard(function () { tapLeafP(k, g.all.map(function (x) { return x.key; })); }) }, t.name), t.name);
+          var t = g.rep, on = w.editing ? w.isChosen(t.name) : picked.indexOf(t.key) >= 0;
+          treeLeaf(box, i === gs.length - 1, h('button.label-chip', { type: 'button', 'class': (on ? 'is-on' : '') + (w.editing ? ' is-choosing' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
+            onclick: guard(function () { if (w.editing) w.choose(t.name); else tapLeafP(w.key, g.all.map(function (x) { return x.key; })); }) }, t.name), t.name);
         });
-      }, timed, k);
+      }, timed, k, { none: k === NONE_P, changed: function () { drawLabels(lastItems); } });
+      return true;
     }
     /** A keyword tapped in a Concept's window: on or off; the Concept on while one of its keywords is. */
     function tapLeafP(ck, leaves) {
