@@ -96,7 +96,26 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   await page.mouse.move(gb.x + 8, gb.y + 5); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(300);
   const gl = await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent).sort().join());
   ok(gl === 'Astrocytes,Microglia', 'Glia held: no branch spelled Glia: ' + gl);
-  await page.click('.concept-window .cw-close'); await wait(300);
+  // edit mode: a keyword chosen, then out of the Concept; the window stays through a tap outside; edit off: it goes
+  await page.click('.concept-window .cw-edit'); await wait(200);
+  await page.locator('.concept-window .label-chip', { hasText: /^Astrocytes$/ }).click(); await wait(200);
+  await page.click('.concept-window .cw-delete'); await wait(500);
+  await page.mouse.click(30, 700); await wait(300);
+  const left = await page.evaluate(() => TESS.store.concepts().filter((c) => c.name === 'Glia')[0].words.join());
+  ok(left === 'Glia,Microglia' && !!(await page.$('.concept-window.is-editing')), 'edit mode: Astrocytes out of Glia, the window kept through a tap outside: ' + left);
+  await page.click('.concept-window .cw-add'); await wait(200); await page.keyboard.type('Astrocytes'); await page.keyboard.press('Enter'); await wait(500);
+  ok(await page.evaluate(() => TESS.store.concepts().filter((c) => c.name === 'Glia')[0].words.join()) === 'Glia,Microglia,Astrocytes', 'and added back');
+  await page.click('.concept-window .cw-edit'); await wait(300);
+  ok(!(await page.$('.concept-window')), 'edit mode off: the window goes');
+  // a Concept with nothing under it, held: switched as by a tap, no window
+  await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Empty', words: ['Empty'] }])));
+  await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
+  const eb = await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Empty$/ }).boundingBox();
+  if (eb) { await page.mouse.move(eb.x + 8, eb.y + 5); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(400); }
+  ok(eb && !(await page.$('.concept-window')) && await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Empty$/ }).evaluate((c) => c.classList.contains('is-on')), 'nothing under it, held: on, no window');
+  await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Empty$/ }).click(); await wait(300);
+  await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().filter((c) => c.name !== 'Empty')));
+  await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
   await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Glia$/ }).click(); await wait(400);
   ok(!(await page.$('.concept-window')) && await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Glia$/ }).evaluate((c) => c.classList.contains('is-on')), 'a Concept tapped: on, no window (only a hold shows it)');
   await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Glia$/ }).click(); await wait(400);
