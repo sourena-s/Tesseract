@@ -38,10 +38,10 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   ok(!(await page.$('.concept-window')), 'a Concept tapped on: no window');
   const hold = async (sel, name) => { const l = page.locator(sel, { hasText: new RegExp('^' + name + '$') }).first(); await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(); await page.mouse.move(b.x + 8, b.y + 6); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(400); };
   await hold('.view-folders .kw-page1 .label-chip', 'Dementia');
-  const leaves = await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '+' : '')));
-  ok(leaves.join() === 'Tau+,Amyloid+', 'Dementia on: its tree in a window, its leaves on: ' + leaves.join());
+  const leaves = await page.$$eval('.concept-window .tree-kw', (n) => n.map((c) => c.textContent + (c.classList.contains('is-picked') ? '+' : '')).sort());
+  ok(leaves.join() === 'Amyloid+,Tau+', 'Dementia on: its tree in a window, its leaves on: ' + leaves.join());
   ok(await page.$eval('.concept-window', (t) => t.getAttribute('aria-label')) === 'Keywords of Dementia' && !(await page.$('.view-folders .kw-page1 .chip-tree-box')), 'only its window (not Proteins, which shares Tau); nothing opens among the chips');
-  await page.locator('.concept-window .label-chip', { hasText: /^Amyloid$/ }).evaluate((c) => c.click()); await wait(500);
+  await page.locator('.concept-window .tree-kw', { hasText: /^Amyloid$/ }).evaluate((c) => c.click()); await wait(500);
   ok(await page.$eval('.view-folders .kw-page1 .label-chip.is-concept[data-key="c:dementia"]', (c) => c.classList.contains('is-part')), 'some of its keywords off: Dementia dashed');
   await tap('Eyes');
   let b = await names('.view-folders');
@@ -63,8 +63,8 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await ftap('Dementia'); await wait(800);
   if (!(await page.$('.view-feed .fold-handle.is-open'))) { await page.click('.view-feed .split-knob'); await wait(500); }   // (the chips in sight to hold one)
   await hold('.view-feed .feed-pages > :nth-child(1) .label-chip', 'Dementia');
-  ok((await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '+' : '')))).join() === 'Tau+,Amyloid+', 'Public, Dementia on: its tree in a window, its leaves on');
-  await page.locator('.concept-window .label-chip', { hasText: /^Amyloid$/ }).evaluate((c) => c.click()); await wait(500); await ftap('Eyes');
+  ok((await page.$$eval('.concept-window .tree-kw', (n) => n.map((c) => c.textContent + (c.classList.contains('is-picked') ? '+' : '')).sort())).join() === 'Amyloid+,Tau+', 'Public, Dementia on: its tree in a window, its leaves on');
+  await page.locator('.concept-window .tree-kw', { hasText: /^Amyloid$/ }).evaluate((c) => c.click()); await wait(500); await ftap('Eyes');
   b = await names('.view-feed');
   ok(JSON.stringify(b) === '["Dementia","Eyes"]', 'Public, Dementia with Tau only and Eyes: their two boxes (' + b + ')');
   await ftap('Dementia'); await ftap('Eyes');
@@ -95,7 +95,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   for (const v of ['.view-folders', '.view-feed']) {
     await page.click(v === '.view-feed' ? '.tab[data-root=feed]' : '.tab[data-root=folders]'); await wait(900);
     if (!(await page.$(v + ' .fold-handle.is-open'))) { await dragFold(page, v, 1); await wait(600); }
-    ok(await page.$$eval(v + ' .fold-handle .split-knob', (n) => n.length) === 1, v + ': one arrow, under the slider');
+    ok(await page.$$eval(v + ' .fold-handle .split-knob', (n) => n.map((k) => k.classList.contains('is-left') ? 'L' : 'R').join('')) === 'LR', v + ': a knob at each end of the line');
     await tapTopic(v, 'Keywords'); await wait(600);
     const before = await at(v);
     await flick(v, -120); await wait(600);

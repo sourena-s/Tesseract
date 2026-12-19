@@ -3270,3 +3270,13 @@ html[data-theme="day"] .fold-handle .split-knob::before { box-shadow: 0 2px 6px 
   .pcard.is-low .pcard-swipe-btn.is-left, .pcard.is-doomed .pcard-swipe-btn.is-left { display: none; }
 }
 @media (hover: hover) and (pointer: fine) { .pcard.has-dots .pcard-swipe-btns { margin-right: 32px; } }
+/* a Concept's window: its tree as in the Tree (names, no chips); a name on in the library: tinted in its colour */
+.concept-window .tree-name.is-picked { background: color-mix(in srgb, var(--c) 26%, transparent); color: var(--text); border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent); }
+.concept-window .cw-stem, .concept-window .cw-bend { display: none !important; }
+.concept-window.has-bend { padding-top: 6px; }
+/* the split bar: a knob at each end, the stars in the middle */
+.fold-handle .split-knob.is-left { right: auto !important; left: 12px !important; }
+.fold-handle.has-topics > .star-pick { left: 50% !important; transform: translateX(-50%); }
+/* all the way down: the knobs and stars above the line, inside the bar (nothing under the tabs or the browser's bar) */
+.view.split-full > .fold-handle.has-topics { padding-bottom: 36px !important; margin-bottom: 8px !important; }
+.view.split-full > .fold-handle .split-knob, .view.split-full > .fold-handle.has-topics > .star-pick { bottom: 8px !important; }
