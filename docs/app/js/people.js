@@ -267,7 +267,7 @@
       h('header.bar.ribbon', h('div.search.people-search.ribbon-search', icon('search', 20), finder.input, finder.clear),
         ui.helpButton ? ui.helpButton() : null, D.iconButton('menu', 'Menu', ui.guard(openAccount), 'ribbon-menu')),
       body);
-    view = { el: el, body: body, main: main, onShow: function () { render(); }, onReselect: function () { render(); }, onEnter: function () { section = 'profile'; },
+    view = { el: el, body: body, main: main, onShow: function () { render(); }, onReselect: function () { render(); }, onEnter: function () { /* (the section it was left on, kept while the app runs) */ },
       onHide: function () { shownFollowers = []; },
       onBack: function () { if (finder.input.value) { setSearch(''); return true; } return false; } };
     if (C.state().signedIn && member()) C.schedule(true);

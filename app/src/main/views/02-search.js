@@ -75,8 +75,18 @@
         openMainMenu();
       }), 'ribbon-menu'));
     // the + that adds papers: away while results are shown (it would lie over them)
+    // each subtab's scroll, kept while the app runs (the tab opens again on the subtab it was left on, where it was)
+    var subScroll = {}, entered = false;
+    function paneOf(x) { return x === 'search' ? lib.body : readBody; }
+    function keepScroll() { if (sub) subScroll[sub] = paneOf(sub).scrollTop; }
+    function backToScroll() {
+      var y = subScroll[sub] || 0, pane = paneOf(sub);
+      pane.scrollTop = y;
+      root.requestAnimationFrame(function () { pane.scrollTop = y; });   // (once drawn)
+    }
     function showSub(name) {
       if (name === 'reading') name = 'authors';
+      if (name !== sub) keepScroll();
       if (name !== 'concepts') Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
       sub = name;
       drawSeg();
@@ -85,6 +95,7 @@
       readBody.hidden = !reading;
       lib.view.isReading = reading;
       if (reading) lib.view.refresh(); else drawRecent();
+      backToScroll();
     }
     var el = h('section.view.view-library',
       h('header.lib-head', bar, seg),
@@ -93,9 +104,11 @@
     lib.view = {
       el: el, body: lib.body,
       showSub: showSub,
-      onEnter: function () { showSub(simple() ? 'search' : 'concepts'); },   // every switch to this tab: its first subtab (Simple: the search)
+      // back to this tab: the subtab it was left on, drawn afresh, where it was (a new start: its first subtab)
+      onEnter: function () { var first = !entered; entered = true; showSub(first ? (simple() ? 'search' : 'concepts') : sub); },
+      onHide: function () { keepScroll(); },
       // Simple or Advanced was switched: the subtabs come or go, and what was found is asked for again
-      modeChanged: function () { showSub('search'); lib.lastFind = ''; if (onlineQuery()) findSoon(0); },
+      modeChanged: function () { showSub('search'); entered = false; subScroll = {}; lib.lastFind = ''; if (onlineQuery()) findSoon(0); },
       refresh: function () {
         D.clear(readHost);
         // the other version's logic: frozen (nothing in it can be tapped), with a note

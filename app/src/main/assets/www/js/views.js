@@ -1567,8 +1567,18 @@
         openMainMenu();
       }), 'ribbon-menu'));
     // the + that adds papers: away while results are shown (it would lie over them)
+    // each subtab's scroll, kept while the app runs (the tab opens again on the subtab it was left on, where it was)
+    var subScroll = {}, entered = false;
+    function paneOf(x) { return x === 'search' ? lib.body : readBody; }
+    function keepScroll() { if (sub) subScroll[sub] = paneOf(sub).scrollTop; }
+    function backToScroll() {
+      var y = subScroll[sub] || 0, pane = paneOf(sub);
+      pane.scrollTop = y;
+      root.requestAnimationFrame(function () { pane.scrollTop = y; });   // (once drawn)
+    }
     function showSub(name) {
       if (name === 'reading') name = 'authors';
+      if (name !== sub) keepScroll();
       if (name !== 'concepts') Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
       sub = name;
       drawSeg();
@@ -1577,6 +1587,7 @@
       readBody.hidden = !reading;
       lib.view.isReading = reading;
       if (reading) lib.view.refresh(); else drawRecent();
+      backToScroll();
     }
     var el = h('section.view.view-library',
       h('header.lib-head', bar, seg),
@@ -1585,9 +1596,11 @@
     lib.view = {
       el: el, body: lib.body,
       showSub: showSub,
-      onEnter: function () { showSub(simple() ? 'search' : 'concepts'); },   // every switch to this tab: its first subtab (Simple: the search)
+      // back to this tab: the subtab it was left on, drawn afresh, where it was (a new start: its first subtab)
+      onEnter: function () { var first = !entered; entered = true; showSub(first ? (simple() ? 'search' : 'concepts') : sub); },
+      onHide: function () { keepScroll(); },
       // Simple or Advanced was switched: the subtabs come or go, and what was found is asked for again
-      modeChanged: function () { showSub('search'); lib.lastFind = ''; if (onlineQuery()) findSoon(0); },
+      modeChanged: function () { showSub('search'); entered = false; subScroll = {}; lib.lastFind = ''; if (onlineQuery()) findSoon(0); },
       refresh: function () {
         D.clear(readHost);
         // the other version's logic: frozen (nothing in it can be tapped), with a note
@@ -8648,10 +8661,42 @@
       w.editing = true; root.clearTimeout(w.timer);
       w.back = treeBack;   // (the Keywords tab's own Back comes back when the window goes)
       D.clear(box);
-      openKeywordTree(box, { only: opts.none ? ONLY_NONE : w.name, editing: true, onLeave: function () { root.setTimeout(closeConceptWindow, 0); } });
+      openKeywordTree(box, { only: opts.none ? ONLY_NONE : w.name, editing: true, onLeave: function () { root.setTimeout(leaveEdit, 0); } });
       node.classList.add('is-editing');
       place();
     });
+    // edit mode off: the window stays (only its close button or a tap outside closes it), back to its tree, with the changes
+    function leaveEdit() {
+      if (openWin !== w || !w.editing) return;
+      w.editing = false;
+      treeBack = w.back;
+      node.classList.remove('is-editing');
+      if (opts.changed) { try { opts.changed(); } catch (e) { /* drawn next time */ } }
+      if (openWin !== w) return;
+      sized = null;
+      w.refresh();
+    }
+    /**
+     * Its size: as large as the tree in view and in edit mode (measured once, in a copy out of sight), so edit mode
+     * on and off rarely changes it.
+     */
+    var sized = null;
+    function measureEdit() {
+      if (sized) return sized;
+      sized = { w: 0, h: 0 };
+      var back = treeBack;
+      var mbox = h('div.cw-body.label-cloud');
+      var copy = h('div.concept-window.is-editing', { 'aria-hidden': 'true', style: '--c:' + labelColour(title) + ';visibility:hidden;left:0;top:0;max-width:' + (root.innerWidth - 16) + 'px' },
+        h('div.cw-tools', h('span.cw-tool'), h('span.cw-tool')), mbox);
+      doc.body.appendChild(copy);
+      try {
+        openKeywordTree(mbox, { only: opts.none ? ONLY_NONE : w.name, editing: true });
+        sized = { w: copy.offsetWidth, h: copy.offsetHeight };
+      } catch (e) { /* measured from its tree in view */ }
+      if (copy.parentNode) copy.parentNode.removeChild(copy);
+      treeBack = back;
+      return sized;
+    }
     var tools = h('div.cw-tools', tool('cw-close', 'close', 'Close', closeConceptWindow), edit);
     // the window further left than its chip (no room under it): the stem turns right with a rounded corner, and up
     // again to the top edge right under the chip (inside the window, a little room at its top for it)
@@ -8690,6 +8735,9 @@
     function place() {
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
+      var es = measureEdit();
+      node.style.minWidth = Math.min(vw - 16, Math.max(140, es.w)) + 'px';
+      node.style.minHeight = Math.min(Math.max(120, vh - r.bottom - 9), es.h) + 'px';
       var width = node.offsetWidth;
       // under the chip, further left only to fit (never for the first chip in a row: it stays straight under it)
       var first = firstInRow();
@@ -8699,6 +8747,9 @@
       left = Math.min(left, Math.floor(vw / 3));
       if (first && left < r.left - 2) { first = false; node.style.maxWidth = (vw - 16) + 'px'; }
       node.style.maxWidth = Math.max(160, vw - left - 8) + 'px';   // (never past the screen's right edge)
+      // wide enough that the bend reaches under its chip clear of the buttons (on the right)
+      var need = r.left + Math.min(14, r.width / 2) - left + 54;
+      if (need > node.offsetWidth) node.style.minWidth = Math.min(vw - left - 8, need) + 'px';
       var top = r.bottom + 1;
       var bend = !first && left < r.left - 2;
       node.classList.toggle('has-bend', bend);
@@ -8710,7 +8761,7 @@
       if (bend) {
         var R = 0, TOP = 18, MID = 9;   // sharp corners; the room at the top
         var ax = r.left + Math.min(14, r.width / 2) - left - B;   // under the chip, in the window
-        var X = Math.max(STEM + 2 * R + 2, Math.min(ax, node.clientWidth - 34));
+        var X = Math.max(STEM + 2 * R + 2, Math.min(ax, node.clientWidth - 50));   // (never under the buttons)
         bendSvg.setAttribute('width', String(node.clientWidth)); bendSvg.setAttribute('height', String(TOP));
         bendPath.setAttribute('d', 'M' + STEM + ' ' + TOP + ' V' + MID + ' H' + X + ' V0');
       }
@@ -10852,10 +10903,12 @@
         return ws.length ? { all: false, words: ws } : null;
       });
       var looseShown = loose.filter(kwShown);
-      var showLoose = words.length ? looseShown.length > 0 : (loose.length || !concepts.length || !!(moving && (movesTo({ kind: 'none' }) || (!only && movesTo({ kind: 'top' })))));
+      // (moving, but no Concept: In no Concept itself a dashed + chip, there to make it a Concept of its own)
+      var canTop = !!(moving && !moving.some(function (m) { return m.info.kind === 'concept'; }) && movesTo({ kind: 'top' }));
+      var showLoose = words.length ? looseShown.length > 0 : (loose.length || !concepts.length || !!(moving && (movesTo({ kind: 'none' }) || canTop)));
       // (one Concept's window: In no Concept only as a place to move to; the No concept window: it alone)
       var looseList = !only || only === ONLY_NONE;
-      if (only && only !== ONLY_NONE) showLoose = !!(moving && movesTo({ kind: 'none' }));
+      if (only && only !== ONLY_NONE) showLoose = !!(moving && (movesTo({ kind: 'none' }) || canTop));
       var lastC = -1;
       cShown.forEach(function (x, i) { if (x) lastC = i; });
       concepts.forEach(function (c, i) {
@@ -10885,9 +10938,9 @@
         lastTop = false;
         var list = words.length ? looseShown : loose;
         var nf = words.length ? null : { key: 'f|none', n: loose.length };
-        var newC = moving && !only && movesTo({ kind: 'top' }) ? h('button.label-chip.tree-move-here.tree-new-concept.is-same', { type: 'button', onclick: guard(function () { moveTo({ kind: 'top' }); }),
-          'aria-label': 'Make ' + (moving.length === 1 ? moving[0].text : moving.length + ' names') + ' a Concept' }, icon('plus', 14), 'New Concept') : null;
-        out.appendChild(line(0, true, [name('tree-none', 'none', 'In no Concept', null, nf, { kind: 'none' }), newC]));
+        var newC = canTop ? h('button.label-chip.tree-move-here.tree-new-concept.is-same', { type: 'button', onclick: guard(function () { moveTo({ kind: 'top' }); }),
+          'aria-label': 'Make ' + (moving.length === 1 ? moving[0].text : moving.length + ' names') + ' a Concept', title: 'A Concept of its own' }, icon('plus', 14), 'In no Concept') : null;
+        out.appendChild(line(0, true, [newC || name('tree-none', 'none', 'In no Concept', null, nf, { kind: 'none' })]));
         lastTop = true;
         if (!(nf && folded[nf.key])) {
           var tailL = editing && !words.length && looseList ? adder('loose', 'keyword', 'Keyword', addLoose) : null;

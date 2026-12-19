@@ -97,7 +97,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   const gl = await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent).sort().join());
   ok(gl === 'Astrocytes,Microglia', 'Glia held: no branch spelled Glia: ' + gl);
   // edit: the Keywords tab's Tree for Glia, in edit mode, its tools in the window; a keyword chosen, deleted (out of
-  // the Concept); the window stays through a tap outside; the Tree's pencil off: the window goes
+  // the Concept); the window stays through a tap outside and the Tree's pencil off; its close button: the window goes
   await page.click('.concept-window .cw-edit'); await wait(400);
   const tools = await page.$$eval('.concept-window .tree-tool', (n) => n.filter((b) => b.offsetWidth).map((b) => b.getAttribute('aria-label')).join());
   ok(tools === 'Edit mode,Rename,Merge,Delete' && !!(await page.$('.concept-window .tree-mov')), 'edit: the Tree\u2019s tools and its move icons: ' + tools);
@@ -108,7 +108,9 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   const left = await page.evaluate(() => TESS.store.concepts().filter((c) => c.name === 'Glia')[0].words.join());
   ok(left === 'Glia,Microglia' && !!(await page.$('.concept-window.is-editing')), 'Astrocytes out of Glia, the window kept through a tap outside: ' + left);
   await page.click('.concept-window .tree-tool-edit'); await wait(400);
-  ok(!(await page.$('.concept-window')), 'the Tree\u2019s pencil off: the window goes');
+  ok(!!(await page.$('.concept-window')) && !(await page.$('.concept-window.is-editing')) && !(await page.$('.concept-window .tree-tool-edit')), 'the Tree\u2019s pencil off: the window stays, its tree in view again');
+  await page.click('.concept-window .cw-close'); await wait(300);
+  ok(!(await page.$('.concept-window')), 'its close button: the window goes');
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().map((c) => c.name === 'Glia' ? { name: 'Glia', words: ['Glia', 'Microglia', 'Astrocytes'] } : c)));
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
   // a Concept with nothing under it, held: switched as by a tap, no window

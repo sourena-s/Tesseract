@@ -276,10 +276,42 @@
       w.editing = true; root.clearTimeout(w.timer);
       w.back = treeBack;   // (the Keywords tab's own Back comes back when the window goes)
       D.clear(box);
-      openKeywordTree(box, { only: opts.none ? ONLY_NONE : w.name, editing: true, onLeave: function () { root.setTimeout(closeConceptWindow, 0); } });
+      openKeywordTree(box, { only: opts.none ? ONLY_NONE : w.name, editing: true, onLeave: function () { root.setTimeout(leaveEdit, 0); } });
       node.classList.add('is-editing');
       place();
     });
+    // edit mode off: the window stays (only its close button or a tap outside closes it), back to its tree, with the changes
+    function leaveEdit() {
+      if (openWin !== w || !w.editing) return;
+      w.editing = false;
+      treeBack = w.back;
+      node.classList.remove('is-editing');
+      if (opts.changed) { try { opts.changed(); } catch (e) { /* drawn next time */ } }
+      if (openWin !== w) return;
+      sized = null;
+      w.refresh();
+    }
+    /**
+     * Its size: as large as the tree in view and in edit mode (measured once, in a copy out of sight), so edit mode
+     * on and off rarely changes it.
+     */
+    var sized = null;
+    function measureEdit() {
+      if (sized) return sized;
+      sized = { w: 0, h: 0 };
+      var back = treeBack;
+      var mbox = h('div.cw-body.label-cloud');
+      var copy = h('div.concept-window.is-editing', { 'aria-hidden': 'true', style: '--c:' + labelColour(title) + ';visibility:hidden;left:0;top:0;max-width:' + (root.innerWidth - 16) + 'px' },
+        h('div.cw-tools', h('span.cw-tool'), h('span.cw-tool')), mbox);
+      doc.body.appendChild(copy);
+      try {
+        openKeywordTree(mbox, { only: opts.none ? ONLY_NONE : w.name, editing: true });
+        sized = { w: copy.offsetWidth, h: copy.offsetHeight };
+      } catch (e) { /* measured from its tree in view */ }
+      if (copy.parentNode) copy.parentNode.removeChild(copy);
+      treeBack = back;
+      return sized;
+    }
     var tools = h('div.cw-tools', tool('cw-close', 'close', 'Close', closeConceptWindow), edit);
     // the window further left than its chip (no room under it): the stem turns right with a rounded corner, and up
     // again to the top edge right under the chip (inside the window, a little room at its top for it)
@@ -318,6 +350,9 @@
     function place() {
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
+      var es = measureEdit();
+      node.style.minWidth = Math.min(vw - 16, Math.max(140, es.w)) + 'px';
+      node.style.minHeight = Math.min(Math.max(120, vh - r.bottom - 9), es.h) + 'px';
       var width = node.offsetWidth;
       // under the chip, further left only to fit (never for the first chip in a row: it stays straight under it)
       var first = firstInRow();
@@ -327,6 +362,9 @@
       left = Math.min(left, Math.floor(vw / 3));
       if (first && left < r.left - 2) { first = false; node.style.maxWidth = (vw - 16) + 'px'; }
       node.style.maxWidth = Math.max(160, vw - left - 8) + 'px';   // (never past the screen's right edge)
+      // wide enough that the bend reaches under its chip clear of the buttons (on the right)
+      var need = r.left + Math.min(14, r.width / 2) - left + 54;
+      if (need > node.offsetWidth) node.style.minWidth = Math.min(vw - left - 8, need) + 'px';
       var top = r.bottom + 1;
       var bend = !first && left < r.left - 2;
       node.classList.toggle('has-bend', bend);
@@ -338,7 +376,7 @@
       if (bend) {
         var R = 0, TOP = 18, MID = 9;   // sharp corners; the room at the top
         var ax = r.left + Math.min(14, r.width / 2) - left - B;   // under the chip, in the window
-        var X = Math.max(STEM + 2 * R + 2, Math.min(ax, node.clientWidth - 34));
+        var X = Math.max(STEM + 2 * R + 2, Math.min(ax, node.clientWidth - 50));   // (never under the buttons)
         bendSvg.setAttribute('width', String(node.clientWidth)); bendSvg.setAttribute('height', String(TOP));
         bendPath.setAttribute('d', 'M' + STEM + ' ' + TOP + ' V' + MID + ' H' + X + ' V0');
       }
