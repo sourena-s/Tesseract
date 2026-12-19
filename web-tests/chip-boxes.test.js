@@ -113,6 +113,15 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   ok(await page.$$eval('.view:not(.is-hidden) .logic-name', (n) => n.length > 0 && n.every((x) => x.querySelector('.logic-kind svg'))), 'Reading authors: the quill before each');
   await page.click('.search-tabs [data-sub=journals]'); await wait(600);
   ok(await page.$$eval('.view:not(.is-hidden) .logic-name', (n) => n.length > 0 && n.every((x) => x.querySelector('.logic-kind svg'))), 'Reading journals: the book before each');
+  // ---- the Personal library's view switch: boxes, then newest published first, then newest added first, then boxes
+  {
+    await page.click('.tab[data-root=folders]'); await wait(500);
+    await page.evaluate(() => { TESS.store.setMeta('private_flat', ''); });
+    const B = '.view-folders .feed-boxes';
+    const seen = [];
+    for (let k = 0; k < 4; k++) { seen.push(await page.getAttribute(B, 'data-icon') + ':' + await page.evaluate(() => TESS.store.getMeta('private_flat', ''))); if (k < 3) { await page.click(B); await wait(400); } }
+    ok(seen.join('|') === 'groups:|chrono-pub:1|chrono-added:2|groups:', 'three views in turn, each its own icon: ' + seen.join('|'));
+  }
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('chip-boxes: ' + passed + ' passed, ' + failed + ' failed');

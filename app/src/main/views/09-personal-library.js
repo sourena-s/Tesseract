@@ -285,6 +285,17 @@
     var node = h('div.concept-window', { role: 'dialog', 'aria-label': 'Keywords of ' + title, style: '--c:' + labelColour(title) }, stem, bendSvg, tools, box);
     w.node = node;
     var r = anchor.getBoundingClientRect();
+    /** Where the tree's first vertical line runs, from the window's inner left edge (its middle, half a pixel in). */
+    function stemX() {
+      var cell = box.querySelector('.chip-tree-cell, .tree-cell');
+      if (!cell) return 7.5;
+      var nb = node.getBoundingClientRect(), cb = cell.getBoundingClientRect();
+      var cs = root.getComputedStyle(cell, '::before');
+      var off = parseFloat(cs.left) || 0, bw = parseFloat(cs.borderLeftWidth) || parseFloat(cs.width) || 1;
+      if (cs.left === 'auto' || isNaN(parseFloat(cs.left))) off = cb.width / 2;
+      return Math.round((cb.left - nb.left - B0 + off) * 2) / 2 + bw / 2;
+    }
+    var B0 = 2;
     function place() {
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
@@ -293,8 +304,12 @@
       var top = r.bottom + 1;
       var bend = left < r.left - 2;
       node.classList.toggle('has-bend', bend);
+      node.style.left = left + 'px';
+      // the stem's place: where the tree's own first line runs (measured, so the two always meet)
+      var B = 2, STEM = stemX();
+      stem.style.left = (STEM - 0.5) + 'px';
       if (bend) {
-        var B = 2, STEM = 7, R = 5, TOP = 18, MID = 9;   // its border, the stem's place, the corners' radius, the room at the top
+        var R = 5, TOP = 18, MID = 9;   // the corners' radius, the room at the top
         var ax = r.left + Math.min(14, r.width / 2) - left - B;   // under the chip, in the window
         var X = Math.max(STEM + 2 * R + 2, Math.min(ax, node.clientWidth - 34));
         bendSvg.setAttribute('width', String(node.clientWidth)); bendSvg.setAttribute('height', String(TOP));
@@ -452,15 +467,19 @@
     var mineHere = !(visit && S === visit.store);
     var shown = 0, flatIds = [];
     var folderQuery = '';
-    // as in the Public library, beside the search: the papers in boxes (the start), or one by one, newest first
-    var boxView = S.getMeta('private_flat', '') !== '1';
-    var boxBtn = D.iconButton('groups', 'Show the papers one by one', guard(function () {
-      boxView = !boxView; S.setMeta('private_flat', boxView ? '' : '1'); paintBoxBtn(); render(); body.scrollTop = 0;
+    // beside the search, three views in turn: the papers in boxes (the start, compact by author and date), one by one
+    // newest published first, one by one newest added first
+    var boxView = S.getMeta('private_flat', '') === '';
+    var byAddedView = S.getMeta('private_flat', '') === '2';
+    var boxBtn = D.iconButton('groups', 'Show the papers one by one, newest published first', guard(function () {
+      if (boxView) { boxView = false; byAddedView = false; } else if (!byAddedView) byAddedView = true; else { boxView = true; byAddedView = false; }
+      S.setMeta('private_flat', boxView ? '' : byAddedView ? '2' : '1'); paintBoxBtn(); render(); body.scrollTop = 0;
     }), 'feed-boxes');
     function paintBoxBtn() {
-      viewIcon(boxBtn, boxView);
+      viewIcon(boxBtn, boxView ? true : byAddedView ? 'added' : 'published');
       boxBtn.setAttribute('aria-pressed', boxView ? 'true' : 'false');
-      boxBtn.setAttribute('aria-label', boxView ? 'Show the papers one by one' : 'Show the papers in boxes');
+      boxBtn.setAttribute('aria-label', boxView ? 'Show the papers one by one, newest published first'
+        : byAddedView ? 'Show the papers in boxes' : 'Show the papers one by one, newest added first');
     }
     paintBoxBtn();
     // the Concepts and keywords that match what is typed: one tapped filters the papers by it
@@ -549,19 +568,20 @@
     view.foldFilters = function () { if (filterOpen) { filterOpen = false; paintFilter(); } };
     // for the tour: what is chosen now, and the screen arranged for a step. reload: S is another library (the tour's
     // examples, or yours again), so everything starts as that library's settings say; clear: nothing chosen or searched
-    view.peek = function () { return { path: path.join('|'), page: libPage, span: span, open: filterOpen, boxes: boxView, q: folderQuery }; };
+    view.peek = function () { return { path: path.join('|'), page: libPage, span: span, open: filterOpen, boxes: boxView, added: byAddedView, q: folderQuery }; };
     view.arrange = function (o) {
       o = o || {};
       if (o.reload) {
         filterOpen = S.getMeta('library_filter_open', '1') !== '0';
-        boxView = S.getMeta('private_flat', '') !== '1';
+        boxView = S.getMeta('private_flat', '') === '';
+        byAddedView = S.getMeta('private_flat', '') === '2';
         openShelves = {}; ixMemo = null; ixKey = ''; pagedOnce = false;
         o.clear = true; o.page = 0;
       }
       if (o.clear || simple()) { path = []; hist = [[]]; hi = 0; headMemo = null; span = SPAN_ALL; slider.paint(span); }   // (Simple: no chips, no timeline)
       if (o.clear) { folderQuery = ''; top.set(''); }
       if (typeof o.open === 'boolean') filterOpen = o.open;
-      if (typeof o.boxes === 'boolean') boxView = o.boxes;
+      if (typeof o.boxes === 'boolean') { boxView = o.boxes; if (o.boxes) byAddedView = false; }
       paintBoxBtn();
       render(); body.scrollTop = 0;
       if (typeof o.page === 'number' && kwPages.children[o.page]) { libPage = o.page; kwPages.scrollLeft = kwPages.children[o.page].offsetLeft; paintPager(); render(); }
@@ -1164,10 +1184,10 @@
         return;
       }
       if (res.inAbstract) body.appendChild(h('p.case-status.search-note', 'Found in the abstracts'));
-      // searching: one list, as found; one by one: newest published first
+      // searching: one list, as found; one by one: newest published first, or newest added (the list's own order)
       if (folderQuery || !boxView || simple()) {   // (the Simple version: always one by one)
         flatIds = inside.map(function (p) { return p.id; });
-        if (!folderQuery) {
+        if (!folderQuery && !(byAddedView && !simple())) {
           var at = {}, when = {};
           inside.forEach(function (p, i) { at[p.id] = i; when[p.id] = String(p.date || ''); });
           flatIds.sort(function (a, b) { return when[b].localeCompare(when[a]) || at[a] - at[b]; });

@@ -381,7 +381,9 @@
     save.addEventListener('click', guard(function () {
       if (!picked.length) { D.toast('Tick at least one keyword'); return; }
       var list = S.concepts();
-      if (c) list = list.map(function (x) { return U.fold(x.name) === U.fold(c.name) ? { name: x.name, words: picked.slice() } : x; });
+      // (the keywords new to it first: where they were added, nothing jumps)
+      var fresh = c ? picked.filter(function (w) { return !c.words.some(function (y) { return U.fold(y) === U.fold(w); }); }) : [];
+      if (c) list = list.map(function (x) { return U.fold(x.name) === U.fold(c.name) ? { name: x.name, words: fresh.concat(picked.filter(function (w) { return fresh.indexOf(w) < 0; })) } : x; });
       else {
         var name = conceptName(n);   // the name is a keyword too (added when new)
         if (!name) return;
@@ -424,6 +426,7 @@
    * Typing: the screen moves only as far as the keyboard needs, and back to where it was when the box goes.
    */
   var ONLY_NONE = '\u0000none';
+  var treeRecent = [];   // keywords in no Concept added in the Tree while the app runs, newest first
   function openKeywordTree(host, opts) {
     // opts (a Concept's window in the libraries): only, the one Concept shown (or ONLY_NONE: the keywords in no
     // Concept); editing, in edit mode from the start; onLeave, called when edit mode ends
@@ -619,7 +622,8 @@
           draw();
         }) });
     });
-    var editTools = h('div.tree-edit-tools', addTool, renameTool, mergeTool, deleteTool);
+    // (no Add tool: a name chosen shows its own + chip under it, and + Concept and + keyword lead the tree)
+    var editTools = h('div.tree-edit-tools', renameTool, mergeTool, deleteTool);
     var toolbox = h('div.tree-toolbox', { role: 'toolbar', 'aria-label': 'Tree tools', 'aria-orientation': 'vertical' }, pencil, editTools);
 
     // ---- find: what has the letters typed (in its name or an alias) stays, with what it hangs under
@@ -946,6 +950,14 @@
       return addNode;
     }
     /** A Concept's + keyword: its list of keywords in place (tick one of yours after three letters, or type a new one). */
+    /** A keyword in no Concept, added: first among them (where it was added: nothing jumps). */
+    function addLoose(v) {
+      var n = clean(v), twin = S.tagCounts().filter(function (t) { return sameName(t.tag, n); })[0];
+      if (!n) return false;
+      if (twin || fk(S.mainOf(n)) !== fk(n)) { D.toast('There is a keyword with that name' + (twin ? '' : ': ' + S.mainOf(n))); return false; }
+      S.addTag(n);
+      treeRecent.unshift(fk(n));
+    }
     function keywordAdder(c) {
       var key = fk(c.name);
       if (openDrop !== key) {
@@ -967,6 +979,13 @@
         // a keyword of yours made an alias: its papers get this keyword (as a merge)
         var mine = S.tagCounts().filter(function (t) { return U.fold(t.tag) === U.fold(v); })[0];
         S.addAliases(w, [mine ? mine.tag : v]);
+        // first among its aliases (where it was added: nothing jumps)
+        var a = mine ? mine.tag : v;
+        S.setAliasList(S.aliasList().map(function (f) {
+          if (fk(f.name) !== fk(w)) return f;
+          var al = (f.aliases || []).filter(function (x) { return fk(x) !== fk(a); });
+          return { name: f.name, aliases: (f.aliases || []).some(function (x) { return fk(x) === fk(a); }) ? [a].concat(al) : f.aliases };
+        }));
         if (mine) refreshLibrary(false);
       });
     }
@@ -1004,6 +1023,9 @@
       // (a keyword spelled as a Concept is that Concept: not In no Concept)
       concepts.forEach(function (c) { inSome[fk(c.name)] = 1; c.words.forEach(function (w) { inSome[fk(w)] = 1; (conceptsOf[fk(w)] = conceptsOf[fk(w)] || []).push(c.name); }); });
       var loose = S.tagCounts().map(function (t) { return t.tag; }).filter(function (t) { return !inSome[fk(t)]; });
+      // (the keywords just added here first, newest on top: where they were added)
+      loose = loose.filter(function (t) { return treeRecent.indexOf(fk(t)) >= 0; }).sort(function (a, b) { return treeRecent.indexOf(fk(a)) - treeRecent.indexOf(fk(b)); })
+        .concat(loose.filter(function (t) { return treeRecent.indexOf(fk(t)) < 0; }));
       if (!editing) { moving = null; chosen = {}; }
       // what is chosen and no longer there, the box of a line that went: forgotten
       concepts.forEach(function (c) {
@@ -1015,7 +1037,7 @@
       if (moving) { moving = moving.filter(function (m) { return live[m.key]; }); if (!moving.length) moving = null; }
       if (renaming && !live[renaming]) endRename();
       if (!editing) closeBoxes();
-      if (openAdd && openAdd !== 'concept' && openAdd !== 'loose' && !(live[openAdd] && chosen[openAdd.replace(/^\+/, 'k')])) { openAdd = null; addNode = null; addInput = null; }
+      if (openAdd && openAdd !== 'concept' && openAdd !== 'loose' && openAdd !== 'loose0' && !(live[openAdd] && chosen[openAdd.replace(/^\+/, 'k')])) { openAdd = null; addNode = null; addInput = null; }
       if (openDrop && !(live[openDrop] && chosen['c|' + openDrop])) { openDrop = null; dropMade = null; }
       var words = findWords(), shown = 0;
       // the first line, in edit mode: + Concept
@@ -1026,8 +1048,10 @@
         if (S.concepts().some(function (x) { return sameName(x.name, n); })) { D.toast('There is a Concept with that name'); return false; }
         var made = conceptName(n);   // its name is a keyword too (added when new), and its first one
         if (!made) return false;
-        S.setConcepts(S.concepts().concat([{ name: made, words: [made] }]));
+        S.setConcepts([{ name: made, words: [made] }].concat(S.concepts()));   // (first: where it was added, nothing jumps)
       })]));
+      // and beside it + keyword: a keyword in no Concept
+      if (editing && !only) out.appendChild(line(0, false, [adder('loose0', 'keyword', 'Keyword', addLoose)]));
       // what the find box keeps
       function kwShown(w) { return !words.length || hit(words, withAliases([w])); }
       // (a keyword spelled as its Concept is the Concept itself: never a leaf of its own, so it cannot be deleted
@@ -1077,12 +1101,7 @@
         out.appendChild(line(0, true, [name('tree-none', 'none', 'In no Concept', null, nf, { kind: 'none' })]));
         lastTop = true;
         if (!(nf && folded[nf.key])) {
-          var tailL = editing && !words.length && looseList ? adder('loose', 'keyword', 'Keyword', function (v) {
-            var n = clean(v), twin = S.tagCounts().filter(function (t) { return sameName(t.tag, n); })[0];
-            if (!n) return false;
-            if (twin || fk(S.mainOf(n)) !== fk(n)) { D.toast('There is a keyword with that name' + (twin ? '' : ': ' + S.mainOf(n))); return false; }
-            S.addTag(n);
-          }) : null;
+          var tailL = editing && !words.length && looseList ? adder('loose', 'keyword', 'Keyword', addLoose) : null;
           var hereL = moving ? moveHere({ kind: 'none' }) : null;
           if (tailL) out.appendChild(line(1, !list.length && !hereL, [tailL]));   // (+ keyword first)
           if (!looseList) list = [];

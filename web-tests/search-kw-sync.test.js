@@ -100,7 +100,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   // the Concept); the window stays through a tap outside; the Tree's pencil off: the window goes
   await page.click('.concept-window .cw-edit'); await wait(400);
   const tools = await page.$$eval('.concept-window .tree-tool', (n) => n.filter((b) => b.offsetWidth).map((b) => b.getAttribute('aria-label')).join());
-  ok(tools === 'Edit mode,Add,Rename,Merge,Delete' && !!(await page.$('.concept-window .tree-mov')), 'edit: the Tree\u2019s tools and its move icons: ' + tools);
+  ok(tools === 'Edit mode,Rename,Merge,Delete' && !!(await page.$('.concept-window .tree-mov')), 'edit: the Tree\u2019s tools and its move icons: ' + tools);
   await page.locator('.concept-window .tree-name', { hasText: /^Astrocytes$/ }).click(); await wait(200);
   await page.click('.concept-window .tree-tool-delete'); await wait(400);
   if (await page.$('.dialog .btn-danger')) { await page.click('.dialog .btn-danger'); await wait(400); }

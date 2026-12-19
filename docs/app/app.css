@@ -3167,3 +3167,10 @@ body.cw-open .lib-top .label-chip:not(.is-linked), body.cw-open .feed-filters .l
 .concept-window .tree-tool:disabled { opacity: .4; }
 .concept-window .kw-tree { margin: 0; padding: 0; }
 .concept-window .tree-line { min-height: 22px; font-size: var(--fs-xs); }
+/* the window's buttons bigger (easier to tap) */
+.concept-window .cw-tool, .concept-window .tree-tool { width: 28px !important; height: 28px !important; }
+.concept-window .cw-tool .icon, .concept-window .tree-tool .icon { width: 17px !important; height: 17px !important; }
+.concept-window { padding-right: 40px; min-height: 66px; }
+.concept-window.is-editing { padding-right: 42px; min-height: 160px; }
+.concept-window .tree-toolbox { top: 36px; }
+.concept-window .cw-tools, .concept-window .tree-toolbox, .concept-window .tree-edit-tools { gap: 5px; }
