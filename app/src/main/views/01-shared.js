@@ -41,10 +41,11 @@
     var box = inner.getBoundingClientRect(), b = btn.getBoundingClientRect(), hb = hd.getBoundingClientRect();
     var w = b.width, hgt = b.height, left = b.left, right = b.right;
     var chips = Array.prototype.map.call(inner.querySelectorAll('.label-chip'), function (c) { return c.getBoundingClientRect(); })
-      .filter(function (r) { return r.bottom > box.top && r.top < box.bottom && r.right > left - 2 && r.left < right + 2; });
+      .filter(function (r) { return r.bottom > box.top && r.top < box.bottom && r.right > left - 8 && r.left < right + 8; });
     var parentTop = hb.top - hd.offsetTop;   // the head's offset parent, on screen
     var homeY = parentTop + hd.home + (b.top - hb.top);
-    function free(y) { return !chips.some(function (r) { return r.bottom > y - 1 && r.top < y + hgt + 1; }); }
+    var GAP = 7;   // (well clear of the chips above and below it)
+    function free(y) { return !chips.some(function (r) { return r.bottom > y - GAP && r.top < y + hgt + GAP; }); }
     var best = null;
     for (var d = 0; d <= box.height; d += 4) {
       var tries = [homeY + d, homeY - d];

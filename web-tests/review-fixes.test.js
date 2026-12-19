@@ -56,7 +56,7 @@ async function phone() {
   // ---- a Journals chip: the journals you read are read once, not once per paper
   const chip = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const fold = document.querySelector('.view-feed .fold-btn');
+    const fold = document.querySelector('.view-feed .split-knob');
     if (fold.getAttribute('aria-expanded') !== 'true') fold.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
     await wait(300);
     const c = document.querySelector('.view-feed .kw-page2 .label-chip');

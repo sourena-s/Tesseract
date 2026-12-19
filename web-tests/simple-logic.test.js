@@ -122,9 +122,9 @@ async function networkPick() {
   await page.click('.view-feed .feed-net-btn'); await wait(600);
   await page.locator('.view-feed .feed-net-node.has-papers').first().click(); await wait(500);
   ok(await n() === 1, 'an author tapped in the network: only their papers');
-  await page.click('.view-feed .fold-btn'); await wait(500);
+  await page.click('.view-feed .split-knob'); await wait(500);
   ok(await n() === 3, 'the network folded away: every paper again');
-  await page.click('.view-feed .fold-btn'); await wait(500);
+  await page.click('.view-feed .split-knob'); await wait(500);
   ok(!(await page.$('.view-feed .feed-net-node.is-on')), 'opened again: no author tapped');
   await page.locator('.view-feed .feed-net-node.has-papers').first().click(); await wait(500);
   await page.click('.tab[data-root=folders]'); await wait(400); await page.click('.tab[data-root=feed]'); await wait(900);

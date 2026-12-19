@@ -61,7 +61,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(700);
   // (tapped as the other tests tap the square beside it)
   const tapAll = () => page.evaluate(() => document.querySelector('.view-folders .kw-page .filter-all').click());
-  const grip = page.locator('.view-folders .fold-btn:visible').first();
+  const grip = page.locator('.view-folders .split-knob:visible').first();
   if ((await grip.getAttribute('aria-expanded')) !== 'true') { await grip.click(); await wait(400); }
   await tapAll(); await wait(400);
   const onAll = await page.$$eval('.view-folders .kw-page:nth-child(1) .label-chip', (n) => n.map((c) => c.classList.contains('is-on')));

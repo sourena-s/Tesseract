@@ -3234,3 +3234,19 @@ html[data-theme="day"] .fold-handle .split-knob::before { box-shadow: 0 2px 6px 
 .view.split-free .kw-page { height: auto; }
 .view.split-free > .view-body { flex: 1 1 0; min-height: 0; }
 .view.is-split-drag .labels-top.filter-panel, .view.is-split-drag .kw-pages { transition: none !important; }
+/* the split line: plain to see whether open, folded or all the way down */
+.fold-handle.has-topics { border-bottom: 2px solid var(--text-3) !important; }
+/* folded up: the topic slider away, the time slider stays */
+.fold-handle.has-topics:not(.is-open) .lib-span { display: flex; }
+.fold-handle.has-topics:not(.is-open) > .lib-span:first-child { display: none; }
+.fold-handle.has-topics:not(.is-open) { padding-top: 4px; }
+/* the knob: a small squared handle on the line's right end, under the time slider's All (not over it) */
+.fold-handle .split-knob { right: 12px !important; bottom: -12px !important; width: 40px !important; height: 20px !important; }
+.fold-handle .split-knob::before { inset: 0 !important; border-radius: 5px !important; border: 1px solid var(--text-3) !important; background: var(--raised, #2a2a2e) !important; box-shadow: none !important; }
+.split-knob-grip { gap: 3px !important; }
+.split-knob-grip span { width: 16px !important; height: 2px !important; border-radius: 1px !important; }
+.fold-handle .split-knob.is-dragging::before { transform: none !important; }
+.fold-handle .split-knob.is-edge::before { background: #ffd60a !important; border-color: #ffd60a !important; }
+.fold-handle .split-knob.is-edge .split-knob-grip span { background: #111 !important; }
+.fold-handle .split-knob.is-edge { opacity: 1 !important; }
+.view.split-full > .fold-handle .split-knob { bottom: -12px !important; }

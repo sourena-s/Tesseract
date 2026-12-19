@@ -78,7 +78,7 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   await page.click(pick); await wait(400);
   ok(await titles() === all && /All/.test(await page.textContent(pick)), 'and back to all');
   ok(!/[\u2605\u2606]/.test(await page.textContent('.view-folders .view-body')), 'no stars on the papers');
-  const pb = await page.$eval(pick, (b) => { const r = b.getBoundingClientRect(), g = b.parentNode.querySelector('.fold-btn').getBoundingClientRect(); return [r.top, r.bottom, g.top, g.bottom, r.left]; });
+  const pb = await page.$eval(pick, (b) => { const r = b.getBoundingClientRect(), g = b.parentNode.querySelector('.split-knob').getBoundingClientRect(); return [r.top, r.bottom, g.top, g.bottom, r.left]; });
   ok(Math.abs(pb[0] - pb[2]) < 2 && Math.abs(pb[1] - pb[3]) < 2 && pb[4] < 40, 'on the line, at its left, in line with the grip: ' + pb);
 
   // ---- the paper's form: its stars, small, to change

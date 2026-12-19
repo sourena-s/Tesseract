@@ -99,7 +99,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 250));
   // ---- step 6: the fold
   await next();
   ok(await title() === 'Screen split', 'step 6: the fold');
-  await page.click('.view-folders .fold-handle .fold-btn'); await wait(600);
+  await page.click('.view-folders .fold-handle .split-knob'); await wait(600);
   ok(await tried() === true && !(await page.$('.view-folders .labels-top.is-open')), 'a tap on the button: folded, and ticked');
   ok(/Tap the small button/.test(await page.textContent('.tour-card, .tour')), 'the step says to tap it');
 
