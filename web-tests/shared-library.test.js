@@ -216,7 +216,7 @@ function oa(id, title, date) {
   await openLibs('.is-visit');
   await page.locator('.dropdown-item', { hasText: 'My library' }).click(); await wait(600);
   ok(!(await page.$('.view-folders.is-visit')), 'back to my library');
-  await page.click('.view-folders .feed-boxes'); await wait(400);   // one by one
+  for (let k = 0; k < 3 && await page.getAttribute('.view-folders .feed-boxes', 'data-icon') === 'groups'; k++) { await page.click('.view-folders .feed-boxes'); await wait(400); }   // one by one
   const mine = await page.$$eval('.view-folders .view-body .pcard-title', (n) => n.map((x) => x.textContent));
   ok(mine.some((t) => /My own paper/.test(t)) && !mine.some((t) => /sleep spindles/.test(t)), 'my own papers again (with the one I swiped in)');
   ok(await page.evaluate(() => TESS.store.stats().count) === 4 && await page.evaluate(() => TESS.store.all({}).filter((r) => /^Owen paper/.test(r.title)).map((r) => r.title).join('|')) === 'Owen paper on glial scars', 'of his, only the paper I swiped in my library');

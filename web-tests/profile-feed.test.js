@@ -234,7 +234,9 @@ function oa(id, title, date, extra) {
   ok(await page.$$eval('.view-folders .view-body > .pcard', (n) => n.length) >= 1 && !(await page.$('.view-folders .shelf-box')), 'one by one');
   const btnLook = () => page.$eval('.view-folders .feed-boxes', (b) => [b.getAttribute('data-icon'), b.classList.contains('is-on'), getComputedStyle(b).color]);
   const flatLook = await btnLook();
-  ok(flatLook[0] === 'chrono' && !flatLook[1], 'one by one: the stopwatch with the arrow down, no yellow');
+  ok(flatLook[0] === 'chrono-pub' && !flatLook[1], 'one by one: the stopwatch with the arrow down (and a page: newest published), no yellow');
+  await page.click('.view-folders .feed-boxes'); await wait(500);
+  ok((await btnLook())[0] === 'chrono-added' && !(await page.$('.view-folders .shelf-box')), 'then newest added: the stopwatch with a plus');
   await page.click('.view-folders .feed-boxes'); await wait(500);
   ok(await page.$('.view-folders .shelf-box'), 'and back in boxes');
   const boxLook = await btnLook();

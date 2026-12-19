@@ -51,7 +51,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(geo.lefts.slice(1).every((x, i) => x - geo.lefts[i] === 22) && geo.bottoms.slice(1).every((x, i) => x - geo.bottoms[i] === 16), 'the level names: 22px apart, a stair');
   ok(geo.concept === 'rgb(255, 255, 255) 700' && geo.kws.every((x) => x === geo.kwHead), 'Concepts white and bold, keywords the blue of their level name');
   ok(geo.sticky && geo.edit && !geo.bin && geo.acts === 0, 'a sticky toolbox; its edit tools hidden; no bin beside the search box, no icons on the lines');
-  ok(geo.tools === 'Edit' && geo.all === 'Edit|Add|Rename|Merge|Delete', 'the toolbox: Edit, then (in edit mode) Add, Rename, Merge, Delete, each named under its icon; no Move, levels or help: ' + geo.all);
+  ok(geo.tools === 'Edit' && geo.all === 'Edit|Rename|Merge|Delete', 'the toolbox: Edit, then (in edit mode) Rename, Merge, Delete, each named under its icon; no Move, levels or help: ' + geo.all);
   // ---- folding: the arrow before a branch; remembered when the subtab is left and opened again
   const twistOf = (cls, name) => page.locator(T + '.tree-' + cls, { hasText: new RegExp('^' + name + '(\\d+)?$') }).first();   // (a tap on the name folds it)
   await twistOf('kw', 'Tau').click(); await wait(200);
@@ -86,21 +86,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.mouse.move(pt.x + 5, pt.y + 5); await page.mouse.down(); await wait(650); await page.mouse.up(); await wait(300);
   ok((await picked()).join('|') === 'Owls' && Math.abs((await named('kw', 'Owls').boundingBox()).y - y0) < 1, 'held: edit mode, chosen, the name where it was');
   ok(await page.evaluate(() => getComputedStyle(document.querySelector('.view-library .tree-tool-edit')).color) === 'rgb(255, 212, 0)', 'the pencil bright yellow in edit mode');
-  ok((await lines())[0] === '0 Concept', 'edit mode: + Concept first');
+  ok((await lines())[0] === '0 Concept' && (await lines())[1] === '0 keyword', 'edit mode: + Concept first, + keyword beside it');
   ok(await page.getAttribute(TB + '.tree-tool-edit', 'aria-pressed') === 'true' && await page.isVisible(TB + '.tree-tool-rename') && !(await page.$(TB + '.tree-tool-move')), 'the pencil on, the edit tools show (no Move: it is after each name)');
   t = await lines();
-  ok(t.indexOf('2 alias') === t.indexOf('1 Owls 1') + 1 && t.indexOf('1 keyword') === t.indexOf('0 In no Concept') + 1 && t.filter((x) => /alias|keyword/.test(x)).length === 2, '+ alias only under the chosen keyword, + keyword for no Concept first under it: ' + t.join(' / '));
+  ok(t.indexOf('2 alias') === t.indexOf('1 Owls 1') + 1 && t.indexOf('1 keyword') === t.indexOf('0 In no Concept') + 1 && t.filter((x) => /alias|keyword/.test(x)).length === 3, '+ alias only under the chosen keyword, + keyword for no Concept first under it: ' + t.join(' / '));
   ok(!(await page.isDisabled(TB + '.tree-tool-rename')) && !(await page.isDisabled(TB + '.tree-tool-delete')), 'one chosen: Rename, Move, Delete');
   await named('alias', 'MAPT').click(); await wait(200);
-  ok((await picked()).join('|') === 'MAPT|Owls' && await page.isDisabled(TB + '.tree-tool-rename') && await page.isDisabled(TB + '.tree-tool-add'), 'two chosen: no Rename, no Add');
+  ok((await picked()).join('|') === 'MAPT|Owls' && await page.isDisabled(TB + '.tree-tool-rename') && !(await page.$(TB + '.tree-tool-add')), 'two chosen: no Rename (and no Add tool: a chosen name shows its own + chip)');
   await named('alias', 'MAPT').click(); await wait(200);
-  // ---- Add: + alias under the chosen keyword; the box stays, the focus never lost
-  await page.click(TB + '.tree-tool-add'); await wait(250);
+  // ---- Add: + alias under the chosen keyword (its own + chip); the box stays, the focus never lost
+  await page.locator(T + '.tree-add', { hasText: 'alias' }).click(); await wait(250);
   const box = T + '.tree-add-box input';
   ok(await page.evaluate((s) => document.activeElement === document.querySelector(s), box), 'Add: a box under the chosen keyword');
   await page.evaluate((s) => { const b = document.querySelector(s); b.dataset.same = '1'; window.__blurs = 0; b.addEventListener('blur', () => window.__blurs++); }, box);
   for (const a of ['Strigiformes', 'Night birds']) { await page.keyboard.type(a); await page.keyboard.press('Enter'); await wait(300); }
-  ok(await page.evaluate(() => TESS.store.aliasesOf('Owls').join('|')) === 'Strigiformes|Night birds' && await page.evaluate((s) => { const b = document.querySelector(s); return b && b.dataset.same === '1' && document.activeElement === b && window.__blurs === 0; }, box), 'two aliases in one go, the same box, the focus never lost');
+  ok(await page.evaluate(() => TESS.store.aliasesOf('Owls').join('|')) === 'Night birds|Strigiformes' && await page.evaluate((s) => { const b = document.querySelector(s); return b && b.dataset.same === '1' && document.activeElement === b && window.__blurs === 0; }, box), 'two aliases in one go, the same box, the focus never lost');
   await page.keyboard.press('Escape'); await wait(200);
   // ---- Rename (one chosen), with Undo
   await page.click(TB + '.tree-tool-rename'); await wait(250);
@@ -118,9 +118,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.fill(rbox, 'tau'); await page.keyboard.press('Enter'); await wait(300);
   ok(/Merge Owls into Tau/.test(await page.textContent('.dialog')), 'a name taken: merge, asked');
   await page.click('.dialog .btn-primary'); await wait(400);
-  ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|')) === 'MAPT|Strigiformes|Night birds|Owls' && !(await page.$(rbox)), 'merged: Owls and its aliases are aliases of Tau: ' + await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|')));
+  ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|')) === 'MAPT|Night birds|Strigiformes|Owls' && !(await page.$(rbox)), 'merged: Owls and its aliases are aliases of Tau: ' + await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|')));
   await page.click('.toast-action'); await wait(400);
-  ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|') + '/' + TESS.store.aliasesOf('Owls').join('|')) === 'MAPT/Strigiformes|Night birds', 'Undo: as before');
+  ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|') + '/' + TESS.store.aliasesOf('Owls').join('|')) === 'MAPT/Night birds|Strigiformes', 'Undo: as before');
   // ---- moving: the move icon after a keyword or an alias; at its own level only, a green Move here right under each place
   const moves = () => page.$$eval(T + '.tree-move-here', (n) => n.map((x) => { let p = x.closest('.tree-line').previousElementSibling; while (p && !p.querySelector('.tree-name')) p = p.previousElementSibling; return x.textContent + '@' + (p ? Array.from(p.querySelectorAll('.tree-name')).map((y) => y.textContent).join('') : ''); }));
   const moverOf = (cls, name) => page.locator(T + '.tree-line', { has: page.locator('.tree-' + cls, { hasText: new RegExp('^' + name + '$') }) }).first().locator('.tree-mov');
@@ -188,7 +188,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await page.$$eval('.dialog .tree-merge-pick span', (n) => n.map((x) => x.textContent))).join('|') === 'Owls|Bats' && await page.isVisible('.dialog .tree-merge-new'), 'asked which stays, or a new name');
   await page.locator('.dialog .tree-merge-pick', { hasText: 'Bats' }).locator('input').check();
   await page.click('.dialog .btn-primary'); await wait(400);
-  ok(await page.evaluate(() => !TESS.store.tagCounts().some((x) => x.tag === 'Owls') && TESS.store.aliasesOf('Bats').join('|') === 'Strigiformes|Night birds|Owls' && TESS.store.concepts().filter((c) => c.name === 'Night')[0].words.join('|') === 'Bats'),
+  ok(await page.evaluate(() => !TESS.store.tagCounts().some((x) => x.tag === 'Owls') && TESS.store.aliasesOf('Bats').join('|') === 'Night birds|Strigiformes|Owls' && TESS.store.concepts().filter((c) => c.name === 'Night')[0].words.join('|') === 'Bats'),
     'Owls into Bats: Owls and its aliases are aliases of Bats, Night has Bats: ' + await page.evaluate(() => TESS.store.aliasesOf('Bats').join('|')));
   await page.click('.toast-action'); await wait(500);
   ok(await page.evaluate(() => TESS.store.tagCounts().some((x) => x.tag === 'Owls') && TESS.store.aliasesOf('Bats').length === 0), 'Undo: as before');

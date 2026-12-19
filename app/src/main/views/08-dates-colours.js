@@ -293,7 +293,8 @@
    * date; or the papers one by one, newest first: a stopwatch with an arrow pointing down), not a colour.
    */
   function viewIcon(btn, boxes) {
-    var want = boxes ? 'groups' : 'chrono';
+    // (in the Personal library, 'published' or 'added': the stopwatch with a small page, or a small plus)
+    var want = boxes === 'added' ? 'chrono-added' : boxes === 'published' ? 'chrono-pub' : boxes ? 'groups' : 'chrono';
     if (btn.getAttribute('data-icon') === want) return;
     btn.setAttribute('data-icon', want);
     D.clear(btn);
