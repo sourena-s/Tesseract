@@ -247,6 +247,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const ow = await page.$$eval(T + '.tree-line', (n) => n.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + l.textContent.replace(/\s*\(\d+\)/g, '').replace(/\d+$/, '')));
   const at = ow.indexOf('0 Owls');
   ok(at >= 0 && ow[at + 1] === '1 Tau' && ow.slice(at + 1).every((x) => x !== '1 Owls'), 'the Concept Owls: no leaf named Owls under it: ' + ow.join(' / '));
+  // ---- + keyword under a chosen Concept: a thin box in place (no list to tick); the new keyword first in the Concept
+  if (!(await page.$(T + '.tree-move'))) { await page.click(TB + '.tree-tool-edit'); await wait(250); }
+  await page.locator(T + '.tree-concept', { hasText: /^Dementia$/ }).first().click(); await wait(250);
+  await page.locator(T + '.tree-add', { hasText: /^keyword$/ }).nth(1).click(); await wait(300);   // (the first: + keyword in no Concept, at the top)
+  ok(await page.$$eval(T + '.tree-add-box input', (n) => n.length === 1 && n[0].type === 'text') && !(await page.$(T + 'input[type=checkbox]')) && !(await page.$(T + '.tree-drop')), '+ keyword: one thin box, no list to tick');
+  await page.keyboard.type('Plaque'); await page.keyboard.press('Enter'); await wait(400);
+  ok(await page.evaluate(() => TESS.store.concepts().filter((c) => c.name === 'Dementia')[0].words[0]) === 'Plaque', 'the new keyword first in Dementia');
+  await page.keyboard.press('Escape'); await wait(200);
+  await page.click(TB + '.tree-tool-edit'); await wait(250);
   // ---- leaving the tab and coming back: the subtab it was left on (kept while the app runs)
   await page.click('.tab[data-root=folders]'); await wait(400);
   await page.click('.tab[data-root=library]'); await wait(600);
