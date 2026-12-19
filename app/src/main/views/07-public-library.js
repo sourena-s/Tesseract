@@ -569,7 +569,8 @@
       items.forEach(function (x) {
         tagsOf(x).forEach(function (t) {
           var k = 't:' + U.fold(t);
-          if (!tagSeen[k]) { tagSeen[k] = 1; tags.push({ key: k, name: t }); }
+          if (!tagSeen[k]) { tagSeen[k] = { key: k, name: t, n: 0 }; tags.push(tagSeen[k]); }
+          tagSeen[k].n++;
         });
       });
       tags.sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -1030,7 +1031,12 @@
         gs.forEach(function (g, i) {
           var t = g.rep, on = picked.indexOf(t.key) >= 0;
           treeLeaf(box, i === gs.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
-            onclick: guard(function () { tapLeafP(w.key, g.all.map(function (x) { return x.key; })); }) }, t.name), t.name);
+            onclick: guard(function () { tapLeafP(w.key, g.all.map(function (x) { return x.key; })); }) }, t.name), t.name, function (kind, n) {
+            // (how many of these papers: a keyword by the papers it matched, an alias by the papers that say it)
+            if (kind === 'keyword') return g.all.reduce(function (s, x) { return s + (x.n || 0); }, 0);
+            var L = TESS.logic, fs = L.keyForms(n);
+            return (lastItems || []).filter(function (x) { var said = L.canon(x.text || ''); return fs.some(function (f) { return L.hasPhrase(said, f); }); }).length;
+          });
         });
       }, timed, k, { none: k === NONE_P, changed: function () { drawLabels(lastItems); } });
       return true;

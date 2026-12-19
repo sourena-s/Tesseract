@@ -3141,7 +3141,7 @@ body.is-simple .topic-btn { display: none !important; }
 
 /* the stem's rounded turn when the window sits further left than its chip */
 .concept-window .cw-bend { position: absolute; left: 0; top: 0; display: none; overflow: visible; pointer-events: none; }
-.concept-window .cw-bend path { fill: none; stroke: var(--text-3); stroke-width: 1; }
+.concept-window .cw-bend path { fill: none; stroke: var(--text-3); stroke-width: 1; stroke-linejoin: miter; stroke-linecap: square; }
 .concept-window.has-bend { padding-top: 18px; }
 .concept-window.has-bend .cw-bend { display: block; }
 .concept-window.has-bend .cw-stem { display: none; }
@@ -3175,3 +3175,6 @@ body.cw-open .lib-top .label-chip:not(.is-linked), body.cw-open .feed-filters .l
 .concept-window .tree-toolbox { top: 36px; }
 .concept-window .cw-tools, .concept-window .tree-toolbox, .concept-window .tree-edit-tools { gap: 5px; }
 body.is-simple .chip-logic-btn { display: none; }
+/* paper counts in the trees: small, in brackets */
+.concept-window .cw-count { flex: none; margin-left: 4px; color: var(--text-3); font-size: var(--fs-xs); line-height: 1; align-self: center; }
+.tree-count.is-paren { margin-left: 3px; }
