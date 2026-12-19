@@ -10217,7 +10217,7 @@
       var one = list[0];
       closeBoxes(); endRename(); moving = null;
       if (!one) { openAdd = 'concept'; remember(); focusNext = 'add'; }
-      else if (one.kind === 'concept') { openDrop = fk(one.name); focusNext = 'drop'; }
+      else if (one.kind === 'concept') { openAdd = 'kw|' + fk(one.name); remember(); focusNext = 'add'; }
       else if (one.kind === 'alias') { D.toast('An alias has nothing under it: choose a keyword or a Concept'); return; }
       else { openAdd = '+|' + (one.kind === 'out' ? fk(one.concept) : '') + '|' + fk(one.word); remember(); focusNext = 'add'; }
       draw();
@@ -10769,19 +10769,22 @@
       S.addTag(n);
       treeRecent.unshift(fk(n));
     }
+    /**
+     * A Concept's + keyword: a thin box in place, as the chip was (no list to tick). A keyword of that name already
+     * yours joins the Concept; a new one is made. First among its keywords (where it was added: nothing jumps).
+     */
     function keywordAdder(c) {
-      var key = fk(c.name);
-      if (openDrop !== key) {
-        var chip = h('button.label-chip.label-add.tree-add' + (moving ? '.is-off' : ''), { type: 'button', disabled: moving ? 'disabled' : null, 'aria-label': 'Keywords for ' + c.name }, icon('plus', 14), 'keyword');
-        chip.addEventListener('click', guard(function () { closeBoxes(); openDrop = key; endRename(); focusNext = 'drop'; draw(); }));
-        return chip;
-      }
-      if (!dropMade) {
-        var shut = function () { openDrop = null; dropMade = null; draw(); };
-        dropMade = conceptDropNode(c.name, c, { hold: function (fn) { holdPlace(rowsBox, fn); }, close: shut, saved: shut });
-        dropMade.el.classList.add('tree-drop');
-      }
-      return keepOr(dropMade.el);
+      return adder('kw|' + fk(c.name), 'keyword', 'Keyword', function (v) {
+        var n = clean(v);
+        if (!n) return false;
+        var have = S.tagCounts().filter(function (t) { return sameName(t.tag, n); })[0];
+        var word = have ? have.tag : S.mainOf(n) || n;
+        var cc = S.concepts().filter(function (x) { return fk(x.name) === fk(c.name); })[0];
+        if (!cc) return false;
+        if (cc.words.some(function (y) { return fk(y) === fk(word); })) { D.toast(word + ' is in ' + c.name); return false; }
+        if (!have && fk(S.mainOf(n)) === fk(n)) S.addTag(n);
+        S.setConcepts(S.concepts().map(function (x) { return fk(x.name) === fk(cc.name) ? { name: x.name, words: [word].concat(x.words) } : x; }));
+      });
     }
     function aliasAdder(path, w) {
       return adder('+|' + path + '|' + fk(w), 'alias', 'Alias of ' + w, function (v) {
@@ -10850,7 +10853,8 @@
       if (moving) { moving = moving.filter(function (m) { return live[m.key]; }); if (!moving.length) moving = null; }
       if (renaming && !live[renaming]) endRename();
       if (!editing) closeBoxes();
-      if (openAdd && openAdd !== 'concept' && openAdd !== 'loose' && openAdd !== 'loose0' && !(live[openAdd] && chosen[openAdd.replace(/^\+/, 'k')])) { openAdd = null; addNode = null; addInput = null; }
+      if (openAdd && /^kw\|/.test(openAdd) && !(live[openAdd.slice(3)] && chosen['c|' + openAdd.slice(3)])) { openAdd = null; addNode = null; addInput = null; }
+      if (openAdd && openAdd !== 'concept' && openAdd !== 'loose' && openAdd !== 'loose0' && !/^kw\|/.test(openAdd) && !(live[openAdd] && chosen[openAdd.replace(/^\+/, 'k')])) { openAdd = null; addNode = null; addInput = null; }
       if (openDrop && !(live[openDrop] && chosen['c|' + openDrop])) { openDrop = null; dropMade = null; }
       var words = findWords(), shown = 0;
       // the first line, in edit mode: + Concept

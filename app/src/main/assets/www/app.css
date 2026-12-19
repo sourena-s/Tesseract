@@ -3207,3 +3207,5 @@ body.is-simple .chip-logic-btn { display: none; }
 .concept-window .chip-tree-line { padding: 0 !important; }
 .concept-window .chip-tree-line > .label-chip { margin: 1.5px 0 !important; }
 .concept-window .chip-tree-line > .cw-alias { padding: 1.5px 0; }
+/* out of edit mode: tall enough for its two buttons with the same room below as above */
+.concept-window:not(.is-editing) { min-height: 84px !important; }
