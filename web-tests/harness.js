@@ -75,11 +75,13 @@ async function pullToRefresh(page) {
 }
 module.exports.pullToRefresh = pullToRefresh;
 
-/** Drags the fold grip of view v (e.g. '.view-folders') up (dir -1, folds the chips) or down (dir 1, opens them). */
-async function dragFold(page, v, dir) {
-  const b = await page.$eval(v + ' .fold-handle .fold-btn', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+/** Drags the split knob of view v (e.g. '.view-folders') up (dir -1) or down (dir 1) by px (160 unless given): the split
+ * goes where the finger lets go (near the top it folds, near the bottom the chips alone). */
+async function dragFold(page, v, dir, px) {
+  const b = await page.$eval(v + ' .fold-handle .split-knob', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const d = dir * (px || 160);
   await page.mouse.move(b.x, b.y); await page.mouse.down();
-  await page.mouse.move(b.x, b.y + dir * 15, { steps: 3 }); await page.mouse.move(b.x, b.y + dir * 40, { steps: 5 });
+  await page.mouse.move(b.x, b.y + d / 4, { steps: 3 }); await page.mouse.move(b.x, b.y + d, { steps: 8 });
   await page.mouse.up();
 }
 module.exports.dragFold = dragFold;

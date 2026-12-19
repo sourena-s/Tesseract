@@ -127,48 +127,85 @@
   chipsHeight();
 
   /**
-   * The split bar between the chips and the papers: three places, folded up (papers only), in the middle (as it was)
-   * and all the way down (chips only). Its button: a tap opens or folds; a drag down or up moves one place
-   * (onDrag(+1 / -1)). Bright yellow when all the way up or down. names: the topics (Keywords, Journals, Authors),
-   * on a slider above the time slider.
+   * The split bar between the chips and the papers: folded up (papers only), anywhere in between, or all the way
+   * down (chips only). Its middle button: a tap opens or folds. A thick knob at its right end is dragged with the
+   * thumb to put the split anywhere (no snapping): let go near the top it folds, near the bottom the chips alone.
+   * The knob goes faint a few seconds after it was last touched. names: the topics (Keywords, Journals, Authors), on
+   * a slider above the time slider. sizes(panel, view, key, setSplit): the chips' box it sizes, its screen, the
+   * setting that keeps the height, and how to open, fold or go all the way down.
    */
-  function foldHandle(onTap, names, onPick, onDrag) {
+  function foldHandle(onTap, names, onPick) {
     var grip = h('span.fold-grip', { 'aria-hidden': 'true' }, icon('down', 14));
     var btn = h('button.fold-btn', { type: 'button' }, grip);
-    var drag = null, place = 0;   // 0 folded up, 1 the middle, 2 all the way down
-    btn.addEventListener('click', guard(function (e) {
-      if (e.detail === 0) { onTap(); return; }   // the keyboard
-      if (drag && drag.done) return;
-      onTap();
-    }));
-    btn.addEventListener('pointerdown', function (e) {
-      if (e.button) return;
-      drag = { y: e.clientY, id: e.pointerId, done: false };
-      try { btn.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
+    var place = 0;   // 0 folded up, 1 in between, 2 all the way down
+    btn.addEventListener('click', guard(function () { onTap(); }));
+    // the knob: thick, on the right, for the thumb
+    var knob = h('button.split-knob', { type: 'button', 'aria-label': 'Drag to move the split' },
+      h('span.split-knob-grip', { 'aria-hidden': 'true' }, h('span'), h('span'), h('span')));
+    var sz = null, drag = null, faintT = 0, cur = null;
+    function wake() {
+      knob.classList.remove('is-faint');
+      root.clearTimeout(faintT);
+      faintT = root.setTimeout(function () { if (!drag) knob.classList.add('is-faint'); }, 3000);
+    }
+    function stored() { var v = sz ? parseInt(S.getMeta(sz.key, ''), 10) : NaN; return v > 0 ? v : null; }
+    function room() {
+      // the most the chips can take: down to the bottom of the screen, less the bar itself
+      var v = sz.view.getBoundingClientRect(), p = sz.panel.getBoundingClientRect(), f = node.getBoundingClientRect();
+      return Math.max(0, v.bottom - p.top - f.height - 18);
+    }
+    function show(px) {
+      cur = px;
+      if (!sz) return;
+      var on = px !== null && place === 1 && sz.panel.parentNode === sz.view;
+      sz.view.classList.toggle('split-free', on);
+      if (on) sz.view.style.setProperty('--split-px', Math.round(px) + 'px'); else sz.view.style.removeProperty('--split-px');
+    }
+    knob.addEventListener('pointerdown', function (e) {
+      if (e.button || !sz) return;
+      wake();
+      var start = place === 0 ? 0 : sz.panel.getBoundingClientRect().height;
+      drag = { y: e.clientY, id: e.pointerId, start: start, moved: false, max: 0 };
+      try { knob.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
+      e.preventDefault();
     });
-    btn.addEventListener('pointermove', function (e) {
-      if (!drag || drag.done || e.pointerId !== drag.id) return;
+    knob.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
       var dy = e.clientY - drag.y;
-      // follows the finger a little, the ways it may go
-      var lo = place > 0 ? -22 : 0, hi = place < 2 ? 22 : 0;
-      var pull = Math.max(lo, Math.min(hi, dy));
-      grip.style.transform = pull ? 'translateY(' + pull + 'px)' : '';
-      btn.classList.toggle('is-pulling', !!pull);
-      var dir = dy > 24 && place < 2 ? 1 : dy < -24 && place > 0 ? -1 : 0;
-      if (dir) {
-        drag.done = true; grip.style.transform = ''; btn.classList.remove('is-pulling');
-        if (onDrag) guard(onDrag)(dir); else guard(onTap)();
+      if (!drag.moved) {
+        if (Math.abs(dy) < 4) return;
+        drag.moved = true;
+        sz.view.classList.add('is-split-drag'); knob.classList.add('is-dragging');
+        if (place !== 1) { guard(sz.setSplit)(true, false); }   // open in between, then follow the finger
+        drag.max = room();
       }
+      drag.max = Math.max(drag.max, room());
+      show(Math.max(0, Math.min(drag.max, drag.start + dy)));
     });
-    function end() { grip.style.transform = ''; btn.classList.remove('is-pulling'); if (drag && !drag.done) drag = null; else root.setTimeout(function () { drag = null; }, 0); }
-    btn.addEventListener('pointerup', end);
-    btn.addEventListener('pointercancel', end);
+    function end(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      var d = drag; drag = null;
+      sz.view.classList.remove('is-split-drag'); knob.classList.remove('is-dragging');
+      wake();
+      if (!d.moved) { guard(onTap)(); return; }   // a tap on the knob: as on the middle button
+      var px = cur || 0;
+      if (px < 40) { guard(sz.setSplit)(false, false); return; }                 // near the top: folded
+      if (px > d.max - 48) { guard(sz.setSplit)(true, true); return; }          // near the bottom: the chips alone
+      S.setMeta(sz.key, String(Math.round(px)));
+      guard(sz.setSplit)(true, false);
+    }
+    knob.addEventListener('pointerup', end);
+    knob.addEventListener('pointercancel', end);
+    knob.addEventListener('click', function (e) { e.preventDefault(); });
     // the topic (Keywords, Journals, Authors): a slider like the time slider, above it
     var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic') : null;
-    var node = names ? h('div.fold-handle.has-topics', slider.node, btn) : h('div.fold-handle', h('span.fold-line'), btn, h('span.fold-line'));
+    var node = names ? h('div.fold-handle.has-topics', slider.node, btn, knob) : h('div.fold-handle', h('span.fold-line'), btn, h('span.fold-line'), knob);
+    wake();
     return { node: node, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } },
       below: function (el) { node.insertBefore(el, btn); },   // the time slider
+      sizes: function (panel, view, key, setSplit) { sz = { panel: panel, view: view, key: key, setSplit: setSplit }; show(stored()); },
       paint: function (open, active, full) {
+        var was = place;
         place = !open ? 0 : full ? 2 : 1;
         node.classList.toggle('is-open', !!open);
         node.classList.toggle('is-full', !!(open && full));
@@ -176,6 +213,8 @@
         node.classList.toggle('has-filter', !!active && !open);
         btn.setAttribute('aria-expanded', open ? 'true' : 'false');
         btn.setAttribute('aria-label', open ? 'Fold the filters away' : 'Show the filters');
+        if (!drag) show(stored()); else show(cur);
+        if (was !== place) wake();
       } };
   }
 
@@ -480,12 +519,7 @@
       var to = kwPages.children[i].offsetLeft - kwPages.children[0].offsetLeft;
       if (kwPages.clientWidth) { kwPages.slideTo(i); return; }   // the scroll does the rest
       libPage = i; paintPager(); kwPages.scrollLeft = to; render(true);   // the filters folded away: the papers alone
-    }), function (dir) {
-      // dragged one place down or up: folded up, the middle, all the way down
-      var at = !filterOpen ? 0 : splitFull ? 2 : 1;
-      at = Math.max(0, Math.min(2, at + dir));
-      setSplit(at > 0, at === 2);
-    });
+    }));
     // on the split bar, at its left: one button; tapped, it goes all papers, then only one star, only two, only three,
     // and back (another member's library: their stars are not shared, so it hides)
     var starsOnly = 0;   // all papers at first
@@ -595,6 +629,7 @@
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
     // (papers are added from the three-stripe menu: Add papers)
     var el = h('section.view.view-folders', top.node, kwRow.node, labelsBox, fold.node, body);
+    fold.sizes(labelsBox, el, 'library_split_px', setSplit);
     var remark = picksFirst(body, function () {
       var p = {};
       path.forEach(function (k) {
