@@ -237,6 +237,20 @@
           });
         });
         return out;
+      },
+      /**
+       * The logic that brought the paper in, to show it: each matched line (lines are joined by OR) as its parts
+       * (joined by AND), each part its terms (joined by OR), each term with whether the paper has it.
+       */
+      explain: function (text) {
+        var t = canon(text), raw = String(text || '');
+        return matched(text).map(function (gi) {
+          return String(lines[gi]).split(',').map(function (p) { return p.trim(); }).filter(Boolean).map(function (p) {
+            return orTerms(p).map(function (term) {
+              return { term: term, hit: wordsOf(term, map).some(function (w) { return keyForms(w).some(function (f) { return found(raw, t, f); }); }) };
+            });
+          });
+        });
       }
     };
   }
