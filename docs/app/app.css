@@ -3209,3 +3209,28 @@ body.is-simple .chip-logic-btn { display: none; }
 .concept-window .chip-tree-line > .cw-alias { padding: 1.5px 0; }
 /* out of edit mode: tall enough for its two buttons with the same room below as above */
 .concept-window:not(.is-editing) { min-height: 84px !important; }
+
+/* ---- the split bar's knob: thick, at the right end of the line, dragged with the thumb to put the split anywhere
+   (no snapping); faint a few seconds after it was last touched */
+.fold-handle .split-knob { position: absolute; right: 10px; bottom: -24px; z-index: 4; width: 56px; height: 46px; padding: 0; margin: 0;
+  display: flex; align-items: center; justify-content: center; border: 0; background: transparent; touch-action: none; cursor: grab;
+  -webkit-user-select: none; user-select: none; transition: opacity .6s ease; }
+.fold-handle .split-knob::before { content: ''; position: absolute; inset: 6px 4px; border-radius: 17px; background: var(--raised, #2a2a2e);
+  border: 1.5px solid color-mix(in srgb, var(--text-3) 70%, transparent); box-shadow: 0 2px 8px rgba(0, 0, 0, .45); transition: transform .15s ease, background .15s ease; }
+.split-knob-grip { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.split-knob-grip span { display: block; width: 22px; height: 3px; border-radius: 2px; background: var(--text-2); }
+.fold-handle .split-knob.is-faint { opacity: .3; }
+.fold-handle .split-knob.is-dragging, .fold-handle .split-knob:active { cursor: grabbing; opacity: 1; }
+.fold-handle .split-knob.is-dragging::before { transform: scale(1.12); background: color-mix(in srgb, var(--amber) 30%, var(--raised, #2a2a2e)); border-color: var(--amber); }
+.fold-handle .split-knob.is-dragging .split-knob-grip span { background: var(--text); }
+html[data-theme="day"] .fold-handle .split-knob::before { box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+.view.split-full > .fold-handle .split-knob { bottom: -20px; }
+.chipcol .split-knob, body.is-simple .split-knob { display: none !important; }
+/* put anywhere: the chips take the height the knob left them, the papers the rest */
+.view.split-free > .labels-top.filter-panel { flex: 0 1 var(--split-px) !important; min-height: 0; max-height: none !important; display: flex; flex-direction: column; }
+.view.split-free .labels-inner, .view.split-free .labels-inner > .label-cloud:not(.year-row), .view.split-free .feed-filters, .view.split-free .filter-secs { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.view.split-free .labels-inner > :not(.label-cloud):not(.feed-filters), .view.split-free .labels-inner > .year-row { flex: none; }
+.view.split-free .kw-pages { height: auto !important; flex: 1 1 auto; min-height: 0; }
+.view.split-free .kw-page { height: auto; }
+.view.split-free > .view-body { flex: 1 1 0; min-height: 0; }
+.view.is-split-drag .labels-top.filter-panel, .view.is-split-drag .kw-pages { transition: none !important; }

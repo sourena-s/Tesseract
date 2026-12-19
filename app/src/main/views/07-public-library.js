@@ -23,10 +23,7 @@
       if (pg && pg.isConnected && pg.clientWidth && pg.slideTo) { pg.slideTo(i); return; }
       feedPage = i;   // the filters folded away: the papers alone
       draw(lastItems, lastWaiting, true, true);
-    }), function (dir) {
-      var at = Math.max(0, Math.min(2, (!filterOpen ? 0 : splitFull ? 2 : 1) + dir));
-      setSplit(at > 0, at === 2);
-    });
+    }));
     // pulled down at the top of the papers: a yellow circle turns in the space opened above them while every author,
     // journal and keyword you read is searched online (as the menu's Check for new papers now)
     function refreshAll() {
@@ -80,6 +77,7 @@
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
     emptyTapSplits(labelsBox, function () { if (chipsAway) return; if (splitFull) setSplit(false, false); else setSplit(true, true); });
     var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
+    fold.sizes(labelsBox, el, 'public_split_px', setSplit);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)
     picksFirst(body, function () {
       var p = {};
