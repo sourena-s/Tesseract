@@ -435,7 +435,8 @@
     var openAdd = null, addNode = null, addInput = null;   // the + that is a box now, kept while it is open
     var openDrop = null, dropMade = null;                  // the Concept whose list of keywords is open, and the list
     var chosen = {};                                       // the names chosen: key -> what it is
-    var editing = !!opts.editing;                          // edit mode: a name held, or the pencil in the toolbox
+    var editing = !!opts.editing;
+    var shownEditing = editing;                          // edit mode: a name held, or the pencil in the toolbox
     var moving = null;                                     // what is moving: [{ key, info, text }]
     var returnTo = null;                                   // where the screen was when a box was opened
     if (!treeFolded) { try { treeFolded = JSON.parse(S.getMeta('tree_folded', '{}')) || {}; } catch (e) { treeFolded = {}; } }
@@ -688,6 +689,13 @@
         text, shut ? h('span.tree-fold-n', { 'aria-label': fold.n + ' folded' }, String(fold.n)) : null);
       if (editing || fold) { el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0'); }
       if (editing && !moving) el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      // a Concept's window (out of edit mode): a name tapped goes on or off in the library, shown as it is there
+      if (!editing && opts.onPick && info && info.kind !== 'alias') {
+        el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0');
+        var picked = !!(opts.isOn && opts.isOn(info));
+        el.classList.toggle('is-picked', picked);
+        el.setAttribute('aria-pressed', picked ? 'true' : 'false');
+      }
       var timer = null;
       function flip() {
         if (chosen[key]) delete chosen[key]; else chosen[key] = info;
@@ -696,6 +704,7 @@
       function tap() {
         if (moving) return;
         if (editing) { if (info) flip(); return; }
+        if (opts.onPick && info && info.kind !== 'alias') { opts.onPick(info); return; }
         if (fold) foldBranch(fold);
       }
       // (the rows are drawn again under the finger: the phone's own long press and the lift do not count again)
@@ -1095,17 +1104,22 @@
      * A keyword and, under it, its aliases. key: its key there (the keyword in that Concept, or the keyword itself).
      * words: what is typed in the find box (shown: only what has it, unless what it hangs under has it: all).
      */
-    /** Out of edit mode: how many papers, small, in brackets (a Concept: with any of its keywords; an alias: that say it). */
+    /** How many papers, small, in brackets (in edit mode too: nothing changes but the + chips) (a Concept: with any of its keywords; an alias: that say it). */
     function countNote(n) { return h('span.tree-count.is-paren', { title: plural(n, 'paper') }, '(' + n + ')'); }
     function keywordLines(path, w, key, info, words, all) {
       var al = S.aliasesOf(w);
       var shownAl = words.length && !all && !hit(words, [fk(w)]) ? al.filter(function (a) { return hit(words, [fk(a)]); }) : al;
+      // (a Concept's window: singular only, as in the libraries: an alias that is only a plural is not shown)
+      if (opts.onPick) {
+        var seenB = [baseOf(w)];
+        shownAl = shownAl.filter(function (a) { var b = baseOf(a); if (seenB.indexOf(b) >= 0) return false; seenB.push(b); return true; });
+      }
       var fold = al.length ? { key: 'f|' + key, n: al.length } : null;
       var n = paperCount[fk(w)] || 0;
       var open = chosen[key] && editing;   // (+ alias only under a chosen keyword)
       var shut = fold && folded[fold.key] && !words.length;
       out.appendChild(line(1, false, [name('tree-kw', key, w, info, words.length ? null : fold, { kind: 'keyword', word: w }),
-        editing ? (n ? h('span.tree-count', { title: plural(n, 'paper') }, String(n)) : null) : countNote(n), mover(key, info, w)]));
+        countNote(n), mover(key, info, w)]));
       if (shut) return;
       var tail = open ? aliasAdder(path, w) : null, here = moving ? moveHere({ kind: 'keyword', word: w }) : null;
       // (+ alias first under the keyword, then a Move here, then its aliases)
@@ -1113,7 +1127,7 @@
       if (here) out.appendChild(line(2, !shownAl.length, [here]));   // (moving: right under the keyword)
       shownAl.forEach(function (a, i) {
         var ak = 'a|' + fk(w) + '|' + fk(a), ai = { kind: 'alias', word: w, alias: a };
-        out.appendChild(line(2, i === shownAl.length - 1, [name('tree-alias', ak, a, ai, null, null), editing ? null : countNote(S.paperCount([a], [a])), mover(ak, ai, a)]));
+        out.appendChild(line(2, i === shownAl.length - 1, [name('tree-alias', ak, a, ai, null, null), countNote(S.paperCount([a], [a])), mover(ak, ai, a)]));
       });
     }
     function drawRows() {
@@ -1184,7 +1198,7 @@
         lastTop = false;
         var end = i === lastC && !showLoose;
         var cf = words.length || !own(c).length ? null : { key: 'f|' + ck, n: own(c).length };
-        out.appendChild(line(0, end, [name('tree-concept', ck, c.name, ci, cf, { kind: 'concept', name: c.name }), editing ? null : countNote(S.paperCount(c.words)), mover(ck, ci, c.name)]));
+        out.appendChild(line(0, end, [name('tree-concept', ck, c.name, ci, cf, { kind: 'concept', name: c.name }), countNote(S.paperCount(c.words)), mover(ck, ci, c.name)]));
         lastTop = end;
         if (cf && folded[cf.key]) return;
         var tail = chosen[ck] && editing ? keywordAdder(c) : null;   // (+ keyword only under a chosen Concept)
@@ -1341,6 +1355,7 @@
     }
     /** back: a box has gone, the screen goes back to where it was when the box was opened (the keyboard leaving meanwhile). */
     function draw(back, anchor, anchorKey) {
+      if (opts.onEditing && editing !== shownEditing) { shownEditing = editing; opts.onEditing(editing); }   // (a Concept's window: its look)
       var typing = doc.activeElement && (doc.activeElement === addInput || doc.activeElement === renameInput || (dropMade && doc.activeElement === dropMade.input)) ? doc.activeElement : null;
       var to = back ? returnTo : null;
       if (back) returnTo = null;

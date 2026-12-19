@@ -137,13 +137,17 @@
   function foldHandle(onTap, names, onPick) {
     var place = 0;   // 0 folded up, 1 in between, 2 all the way down
     // the knob: thick, on the right, for the thumb
-    var knob = h('button.split-knob', { type: 'button', 'aria-label': 'Drag to move the split' },
-      h('span.split-knob-grip', { 'aria-hidden': 'true' }, h('span'), h('span'), h('span')));
+    // two knobs, one at each end of the line (the same: either thumb); the stars in the middle
+    function makeKnob(side) {
+      return h('button.split-knob.is-' + side, { type: 'button', 'aria-label': 'Drag to move the split' },
+        h('span.split-knob-grip', { 'aria-hidden': 'true' }, h('span'), h('span'), h('span')));
+    }
+    var knob = makeKnob('right'), knobL = makeKnob('left'), knobs = [knob, knobL];
     var sz = null, drag = null, faintT = 0, cur = null;
     function wake() {
-      knob.classList.remove('is-faint');
+      knobs.forEach(function (k) { k.classList.remove('is-faint'); });
       root.clearTimeout(faintT);
-      faintT = root.setTimeout(function () { if (!drag) knob.classList.add('is-faint'); }, 3000);
+      faintT = root.setTimeout(function () { if (!drag) knobs.forEach(function (k) { k.classList.add('is-faint'); }); }, 3000);
     }
     function stored() { var v = sz ? parseInt(S.getMeta(sz.key, ''), 10) : NaN; return v > 0 ? v : null; }
     function room() {
@@ -158,31 +162,31 @@
       sz.view.classList.toggle('split-free', on);
       if (on) sz.view.style.setProperty('--split-px', Math.round(px) + 'px'); else sz.view.style.removeProperty('--split-px');
     }
-    knob.addEventListener('pointerdown', function (e) {
+    function down(e) {
       if (e.button || !sz) return;
       wake();
       var start = place === 0 ? 0 : sz.panel.getBoundingClientRect().height;
-      drag = { y: e.clientY, id: e.pointerId, start: start, moved: false, max: 0 };
-      try { knob.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
+      drag = { y: e.clientY, id: e.pointerId, start: start, moved: false, max: 0, el: e.currentTarget };
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
       e.preventDefault();
-    });
-    knob.addEventListener('pointermove', function (e) {
+    }
+    function move(e) {
       if (!drag || e.pointerId !== drag.id) return;
       var dy = e.clientY - drag.y;
       if (!drag.moved) {
         if (Math.abs(dy) < 4) return;
         drag.moved = true;
-        sz.view.classList.add('is-split-drag'); knob.classList.add('is-dragging');
+        sz.view.classList.add('is-split-drag'); drag.el.classList.add('is-dragging');
         if (place !== 1) { guard(sz.setSplit)(true, false); }   // open in between, then follow the finger
         drag.max = room();
       }
       drag.max = Math.max(drag.max, room());
       show(Math.max(0, Math.min(drag.max, drag.start + dy)));
-    });
+    }
     function end(e) {
       if (!drag || (e && e.pointerId !== drag.id)) return;
       var d = drag; drag = null;
-      sz.view.classList.remove('is-split-drag'); knob.classList.remove('is-dragging');
+      sz.view.classList.remove('is-split-drag'); d.el.classList.remove('is-dragging');
       wake();
       if (!d.moved) { guard(onTap)(); return; }   // a tap on the knob: open or fold
       var px = cur || 0;
@@ -191,26 +195,32 @@
       S.setMeta(sz.key, String(Math.round(px)));
       guard(sz.setSplit)(true, false);
     }
-    knob.addEventListener('pointerup', end);
-    knob.addEventListener('pointercancel', end);
-    knob.addEventListener('click', function (e) { e.preventDefault(); });
+    knobs.forEach(function (k) {
+      k.addEventListener('pointerdown', down);
+      k.addEventListener('pointermove', move);
+      k.addEventListener('pointerup', end);
+      k.addEventListener('pointercancel', end);
+      k.addEventListener('click', function (e) { e.preventDefault(); });
+    });
     // the topic (Keywords, Journals, Authors): a slider like the time slider, above it
     var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic') : null;
     // (no middle button: the knob is tapped to open or fold, and dragged to put the split anywhere)
-    var node = names ? h('div.fold-handle.has-topics', slider.node, knob) : h('div.fold-handle', h('span.fold-line'), knob);
+    var node = names ? h('div.fold-handle.has-topics', slider.node, knobL, knob) : h('div.fold-handle', h('span.fold-line'), knobL, knob);
     wake();
     return { node: node, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } },
-      below: function (el) { node.insertBefore(el, knob); },   // the time slider
+      below: function (el) { node.insertBefore(el, knobL); },   // the time slider
       sizes: function (panel, view, key, setSplit) { sz = { panel: panel, view: view, key: key, setSplit: setSplit }; show(stored()); },
       paint: function (open, active, full) {
         var was = place;
         place = !open ? 0 : full ? 2 : 1;
         node.classList.toggle('is-open', !!open);
         node.classList.toggle('is-full', !!(open && full));
-        knob.classList.toggle('is-edge', place !== 1);   // all the way up or down: bright yellow
         node.classList.toggle('has-filter', !!active && !open);
-        knob.setAttribute('aria-expanded', open ? 'true' : 'false');
-        knob.setAttribute('aria-label', (open ? 'Fold the filters away' : 'Show the filters') + '; drag to move the split');
+        knobs.forEach(function (k) {
+          k.classList.toggle('is-edge', place !== 1);
+          k.setAttribute('aria-expanded', open ? 'true' : 'false');
+          k.setAttribute('aria-label', (open ? 'Fold the filters away' : 'Show the filters') + '; drag to move the split');
+        });
         if (!drag) show(stored()); else show(cur);
         if (was !== place) wake();
       } };
@@ -309,25 +319,25 @@
       return b;
     }
     var w = { node: null, timer: null, outside: null, key: key, watch: null, editing: false, name: title, opts: opts, back: null };
-    var edit = tool('cw-edit', 'edit', 'Edit', function () {
-      w.editing = true; root.clearTimeout(w.timer);
-      w.back = treeBack;   // (the Keywords tab's own Back comes back when the window goes)
-      D.clear(box);
-      openKeywordTree(box, { only: opts.none ? ONLY_NONE : w.name, editing: true, onLeave: function () { root.setTimeout(leaveEdit, 0); } });
-      node.classList.add('is-editing');
-      place();
-    });
-    // edit mode off: the window stays (only its close button or a tap outside closes it), back to its tree, with the changes
-    function leaveEdit() {
-      if (openWin !== w || !w.editing) return;
-      w.editing = false;
+    // the tree in it: the Keywords tab's Tree itself, for this Concept only (its name on top), in view mode as in edit
+    // mode (its pencil, or a name held, for edit mode: then only its + chips and boxes come)
+    var mine = null;   // its Tree's Back (in edit mode, the Keywords tab's Back goes to it)
+    function onEditing(on) {
+      if (openWin !== w || on === w.editing) return;
+      w.editing = on;
+      if (on) { root.clearTimeout(w.timer); w.back = treeBack; treeBack = mine; node.classList.add('is-editing'); place(); return; }
+      // edit mode off: the window stays (only its close button or a tap outside closes it), with the changes
       treeBack = w.back;
       node.classList.remove('is-editing');
       if (opts.changed) { try { opts.changed(); } catch (e) { /* drawn next time */ } }
-      if (openWin !== w) return;
-      w.refresh();
+      if (openWin === w) place();
     }
-    var tools = h('div.cw-tools', tool('cw-close', 'close', 'Close', closeConceptWindow), edit);
+    function drawTree() {
+      var back = treeBack;
+      openKeywordTree(box, { only: opts.none ? ONLY_NONE : w.name, onPick: opts.pick, isOn: opts.picked, onEditing: onEditing });
+      mine = treeBack; treeBack = back;
+    }
+    var tools = h('div.cw-tools', tool('cw-close', 'close', 'Close', closeConceptWindow));
     // the window further left than its chip (no room under it): the stem turns right with a rounded corner, and up
     // again to the top edge right under the chip (inside the window, a little room at its top for it)
     var NS = 'http://www.w3.org/2000/svg';
@@ -376,15 +386,14 @@
       if (first && left < r.left - 2) { first = false; node.style.maxWidth = (vw - 16) + 'px'; }
       node.style.maxWidth = Math.max(160, vw - left - 8) + 'px';   // (never past the screen's right edge)
       // wide enough that the bend reaches under its chip clear of the buttons (on the right)
-      var need = r.left + Math.min(14, r.width / 2) - left + 54;
-      if (need > node.offsetWidth) node.style.minWidth = Math.min(vw - left - 8, need) + 'px';
+
       var top = r.bottom + 1;
-      var bend = !first && left < r.left - 2;
+      var bend = false;   // (no line to the chip: the Concept's name heads its tree)
       node.classList.toggle('has-bend', bend);
       node.style.left = left + 'px';
       // the stem's place: where the tree's own first line runs (measured, so the two always meet)
-      var B = 2, STEM = stemX();
-      stem.style.left = (STEM - 0.5) + 'px';
+      var B = 2, STEM = 0;
+      stem.style.display = 'none';
       if (lineLook) { stem.style.borderLeftColor = lineLook.colour; stem.style.borderLeftWidth = lineLook.width + 'px'; bendPath.style.stroke = lineLook.colour; bendPath.style.strokeWidth = String(lineLook.width); }
       if (bend) {
         var R = 0, TOP = 18, MID = 9;   // sharp corners; the room at the top
@@ -411,7 +420,7 @@
     w.refresh = function () {
       if (w.editing) { place(); mark(); return; }   // (editing: the Tree draws itself)
       D.clear(box);
-      fill(box, w);
+      if (opts.pick) drawTree(); else fill(box, w);
       place(); mark();
     };
     // a tap outside closes it, except while editing (then only its close button or the edit button does)
@@ -901,7 +910,22 @@
             return kind === 'keyword' ? S.paperCount(g.all.map(function (k) { return nameOfLeaf(cx, k); })) : S.paperCount([n], [n]);
           });
         });
-      }, timed, key, { none: key === NONE, changed: function () { labelsFor = null; cmap = {}; render(true); } });
+      }, timed, key, { none: key === NONE, changed: function () { labelsFor = null; cmap = {}; render(true); },
+        // (the window's tree: a keyword tapped goes on or off, by its singular; the Concept's name, the Concept)
+        pick: function (info) {
+          if (info.kind === 'concept') { toggleKey(key); var w = conceptWindowOpen(); if (w) w.refresh(); return; }
+          var g = groupOf(info.word);
+          if (g) tapLeaf(key, g.all);
+        },
+        picked: function (info) {
+          if (info.kind === 'concept') return isOn(key, 0);
+          var g = groupOf(info.word);
+          return !!g && isOn(g.rep, 0);
+        } });
+      function groupOf(word) {
+        var cx = leavesOf(key) || x, b = baseOf(word);
+        return leafGroups(cx, true).filter(function (g) { return g.all.some(function (k) { return baseOf(nameOfLeaf(cx, k)) === b; }); })[0];
+      }
       return true;
     }
     /** A keyword tapped in a Concept's window: on or off; the Concept on while one of its keywords is. */

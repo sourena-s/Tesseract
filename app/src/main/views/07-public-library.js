@@ -1037,7 +1037,27 @@
             return (lastItems || []).filter(function (x) { var said = L.canon(x.text || ''); return fs.some(function (f) { return L.hasPhrase(said, f); }); }).length;
           });
         });
-      }, timed, k, { none: k === NONE_P, changed: function () { drawLabels(lastItems); } });
+      }, timed, k, { none: k === NONE_P, changed: function () { drawLabels(lastItems); },
+        // (the window's tree: a keyword tapped goes on or off, by its singular; the Concept's name, the Concept)
+        pick: function (info) {
+          if (info.kind === 'concept') {
+            var c = root.document.querySelector('.view-feed .label-chip[data-key="' + k.replace(/"/g, '') + '"]');
+            if (c) c.click();
+            var w = conceptWindowOpen(); if (w) w.refresh();
+            return;
+          }
+          var g = groupOfP(info.word);
+          if (g) tapLeafP(k, g.all.map(function (x) { return x.key; }));
+        },
+        picked: function (info) {
+          if (info.kind === 'concept') return picked.indexOf(k) >= 0;
+          var g = groupOfP(info.word);
+          return !!g && picked.indexOf(g.rep.key) >= 0;
+        } });
+      function groupOfP(word) {
+        var b = baseOf(word);
+        return bySingular(treeLeaves(k), function (t) { return t.name; }).filter(function (g) { return g.all.some(function (t) { return baseOf(t.name) === b; }); })[0];
+      }
       return true;
     }
     /** A keyword tapped in a Concept's window: on or off; the Concept on while one of its keywords is. */
