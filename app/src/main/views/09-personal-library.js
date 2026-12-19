@@ -209,8 +209,13 @@
     });
     return out;
   }
-  function treeLeaf(box, last, chipEl, name) {
-    box.appendChild(h('div.chip-tree-line' + (last ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }), chipEl));
+  /** How many papers, small in brackets after a name (count: (kind 'keyword' | 'alias', name) -> a number, or none). */
+  function paperNote(count, kind, name) {
+    var n = count ? count(kind, name) : null;
+    return n === null || n === undefined ? null : h('span.cw-count', { title: n + (n === 1 ? ' paper' : ' papers') }, '(' + n + ')');
+  }
+  function treeLeaf(box, last, chipEl, name, count) {
+    box.appendChild(h('div.chip-tree-line' + (last ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }), chipEl, paperNote(count, 'keyword', name)));
     // its aliases, singular only (none that is only its own plural)
     var own = baseOf(name);
     var al = bySingular(S.aliasesOf(name).filter(function (a) { return U.fold(a) !== U.fold(name) && baseOf(a) !== own; }), function (a) { return a; })
@@ -218,7 +223,7 @@
     al.forEach(function (a, j) {
       box.appendChild(h('div.chip-tree-line.is-alias' + (j === al.length - 1 ? '.is-end' : ''),
         h('span.chip-tree-cell.is-pass' + (last ? '.is-gone' : ''), { 'aria-hidden': 'true' }), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
-        h('span.cw-alias', a)));
+        h('span.cw-alias', a), paperNote(count, 'alias', a)));
     });
   }
   /** The click that ends a hold, swallowed (the chip may have been drawn anew under the finger meanwhile). */
@@ -287,34 +292,51 @@
     var r = anchor.getBoundingClientRect();
     /** Where the tree's first vertical line runs, from the window's inner left edge (its middle, half a pixel in). */
     function stemX() {
-      var cell = box.querySelector('.chip-tree-cell, .tree-cell');
+      var cell = Array.prototype.filter.call(box.querySelectorAll('.chip-tree-cell, .tree-cell'), function (c) {
+        return root.getComputedStyle(c, '::before').display !== 'none' && c.getBoundingClientRect().width;   // (a line drawn: not a blank)
+      })[0];
       if (!cell) return 7.5;
       var nb = node.getBoundingClientRect(), cb = cell.getBoundingClientRect();
       var cs = root.getComputedStyle(cell, '::before');
       var off = parseFloat(cs.left) || 0, bw = parseFloat(cs.borderLeftWidth) || parseFloat(cs.width) || 1;
       if (cs.left === 'auto' || isNaN(parseFloat(cs.left))) off = cb.width / 2;
+      lineLook = { colour: cs.borderLeftColor || cs.backgroundColor, width: bw };
       return Math.round((cb.left - nb.left - B0 + off) * 2) / 2 + bw / 2;
+    }
+    var lineLook = null;   // the tree's own line (its colour and width): the stem and its bend drawn the same
+    /** Whether the chip is the first in its row (nothing to its left on the same line): the window then hangs straight under it. */
+    function firstInRow() {
+      var a = anchor && anchor.parentNode;
+      if (!a) return true;
+      return !Array.prototype.some.call(a.querySelectorAll('.label-chip'), function (c) {
+        if (c === anchor) return false;
+        var b = c.getBoundingClientRect();
+        return b.width && Math.abs(b.top - r.top) < 4 && b.right <= r.left + 1;
+      });
     }
     var B0 = 2;
     function place() {
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
       var width = node.offsetWidth;
-      var left = Math.max(8, Math.min(r.left, vw - width - 8));   // under the chip, further left only to fit
+      // under the chip, further left only to fit (never for the first chip in a row: it stays straight under it)
+      var first = firstInRow();
+      if (first) node.style.maxWidth = Math.max(160, vw - r.left - 8) + 'px';
+      var left = first ? r.left : Math.max(8, Math.min(r.left, vw - width - 8));
       var top = r.bottom + 1;
-      var bend = left < r.left - 2;
+      var bend = !first && left < r.left - 2;
       node.classList.toggle('has-bend', bend);
       node.style.left = left + 'px';
       // the stem's place: where the tree's own first line runs (measured, so the two always meet)
       var B = 2, STEM = stemX();
       stem.style.left = (STEM - 0.5) + 'px';
+      if (lineLook) { stem.style.borderLeftColor = lineLook.colour; stem.style.borderLeftWidth = lineLook.width + 'px'; bendPath.style.stroke = lineLook.colour; bendPath.style.strokeWidth = String(lineLook.width); }
       if (bend) {
-        var R = 5, TOP = 18, MID = 9;   // the corners' radius, the room at the top
+        var R = 0, TOP = 18, MID = 9;   // sharp corners; the room at the top
         var ax = r.left + Math.min(14, r.width / 2) - left - B;   // under the chip, in the window
         var X = Math.max(STEM + 2 * R + 2, Math.min(ax, node.clientWidth - 34));
         bendSvg.setAttribute('width', String(node.clientWidth)); bendSvg.setAttribute('height', String(TOP));
-        bendPath.setAttribute('d', 'M' + STEM + ' ' + TOP + ' V' + (MID + R) + ' A' + R + ' ' + R + ' 0 0 1 ' + (STEM + R) + ' ' + MID +
-          ' H' + (X - R) + ' A' + R + ' ' + R + ' 0 0 0 ' + X + ' ' + (MID - R) + ' V0');
+        bendPath.setAttribute('d', 'M' + STEM + ' ' + TOP + ' V' + MID + ' H' + X + ' V0');
       }
       node.style.left = left + 'px';
       node.style.top = top + 'px';
@@ -822,7 +844,11 @@
         gs.forEach(function (g, i) {
           var nm = nameOfLeaf(cx, g.rep);
           var c = chip(nm, g.rep, isOn(g.rep, 0), null, false, function () { tapLeaf(w.key, g.all); });
-          treeLeaf(box, i === gs.length - 1, c, nm);
+          // (how many papers in your library: a keyword by the papers that have it (or its plural), an alias by the papers
+          // that say it)
+          treeLeaf(box, i === gs.length - 1, c, nm, function (kind, n) {
+            return kind === 'keyword' ? S.paperCount(g.all.map(function (k) { return nameOfLeaf(cx, k); })) : S.paperCount([n], [n]);
+          });
         });
       }, timed, key, { none: key === NONE, changed: function () { labelsFor = null; cmap = {}; render(true); } });
       return true;

@@ -6940,7 +6940,8 @@
       items.forEach(function (x) {
         tagsOf(x).forEach(function (t) {
           var k = 't:' + U.fold(t);
-          if (!tagSeen[k]) { tagSeen[k] = 1; tags.push({ key: k, name: t }); }
+          if (!tagSeen[k]) { tagSeen[k] = { key: k, name: t, n: 0 }; tags.push(tagSeen[k]); }
+          tagSeen[k].n++;
         });
       });
       tags.sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -7401,7 +7402,12 @@
         gs.forEach(function (g, i) {
           var t = g.rep, on = picked.indexOf(t.key) >= 0;
           treeLeaf(box, i === gs.length - 1, h('button.label-chip', { type: 'button', 'class': on ? 'is-on' : '', 'aria-pressed': on ? 'true' : 'false', 'data-key': t.key, style: '--c:' + labelColour(t.name),
-            onclick: guard(function () { tapLeafP(w.key, g.all.map(function (x) { return x.key; })); }) }, t.name), t.name);
+            onclick: guard(function () { tapLeafP(w.key, g.all.map(function (x) { return x.key; })); }) }, t.name), t.name, function (kind, n) {
+            // (how many of these papers: a keyword by the papers it matched, an alias by the papers that say it)
+            if (kind === 'keyword') return g.all.reduce(function (s, x) { return s + (x.n || 0); }, 0);
+            var L = TESS.logic, fs = L.keyForms(n);
+            return (lastItems || []).filter(function (x) { var said = L.canon(x.text || ''); return fs.some(function (f) { return L.hasPhrase(said, f); }); }).length;
+          });
         });
       }, timed, k, { none: k === NONE_P, changed: function () { drawLabels(lastItems); } });
       return true;
@@ -8575,8 +8581,13 @@
     });
     return out;
   }
-  function treeLeaf(box, last, chipEl, name) {
-    box.appendChild(h('div.chip-tree-line' + (last ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }), chipEl));
+  /** How many papers, small in brackets after a name (count: (kind 'keyword' | 'alias', name) -> a number, or none). */
+  function paperNote(count, kind, name) {
+    var n = count ? count(kind, name) : null;
+    return n === null || n === undefined ? null : h('span.cw-count', { title: n + (n === 1 ? ' paper' : ' papers') }, '(' + n + ')');
+  }
+  function treeLeaf(box, last, chipEl, name, count) {
+    box.appendChild(h('div.chip-tree-line' + (last ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }), chipEl, paperNote(count, 'keyword', name)));
     // its aliases, singular only (none that is only its own plural)
     var own = baseOf(name);
     var al = bySingular(S.aliasesOf(name).filter(function (a) { return U.fold(a) !== U.fold(name) && baseOf(a) !== own; }), function (a) { return a; })
@@ -8584,7 +8595,7 @@
     al.forEach(function (a, j) {
       box.appendChild(h('div.chip-tree-line.is-alias' + (j === al.length - 1 ? '.is-end' : ''),
         h('span.chip-tree-cell.is-pass' + (last ? '.is-gone' : ''), { 'aria-hidden': 'true' }), h('span.chip-tree-cell', { 'aria-hidden': 'true' }),
-        h('span.cw-alias', a)));
+        h('span.cw-alias', a), paperNote(count, 'alias', a)));
     });
   }
   /** The click that ends a hold, swallowed (the chip may have been drawn anew under the finger meanwhile). */
@@ -8653,34 +8664,51 @@
     var r = anchor.getBoundingClientRect();
     /** Where the tree's first vertical line runs, from the window's inner left edge (its middle, half a pixel in). */
     function stemX() {
-      var cell = box.querySelector('.chip-tree-cell, .tree-cell');
+      var cell = Array.prototype.filter.call(box.querySelectorAll('.chip-tree-cell, .tree-cell'), function (c) {
+        return root.getComputedStyle(c, '::before').display !== 'none' && c.getBoundingClientRect().width;   // (a line drawn: not a blank)
+      })[0];
       if (!cell) return 7.5;
       var nb = node.getBoundingClientRect(), cb = cell.getBoundingClientRect();
       var cs = root.getComputedStyle(cell, '::before');
       var off = parseFloat(cs.left) || 0, bw = parseFloat(cs.borderLeftWidth) || parseFloat(cs.width) || 1;
       if (cs.left === 'auto' || isNaN(parseFloat(cs.left))) off = cb.width / 2;
+      lineLook = { colour: cs.borderLeftColor || cs.backgroundColor, width: bw };
       return Math.round((cb.left - nb.left - B0 + off) * 2) / 2 + bw / 2;
+    }
+    var lineLook = null;   // the tree's own line (its colour and width): the stem and its bend drawn the same
+    /** Whether the chip is the first in its row (nothing to its left on the same line): the window then hangs straight under it. */
+    function firstInRow() {
+      var a = anchor && anchor.parentNode;
+      if (!a) return true;
+      return !Array.prototype.some.call(a.querySelectorAll('.label-chip'), function (c) {
+        if (c === anchor) return false;
+        var b = c.getBoundingClientRect();
+        return b.width && Math.abs(b.top - r.top) < 4 && b.right <= r.left + 1;
+      });
     }
     var B0 = 2;
     function place() {
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
       var width = node.offsetWidth;
-      var left = Math.max(8, Math.min(r.left, vw - width - 8));   // under the chip, further left only to fit
+      // under the chip, further left only to fit (never for the first chip in a row: it stays straight under it)
+      var first = firstInRow();
+      if (first) node.style.maxWidth = Math.max(160, vw - r.left - 8) + 'px';
+      var left = first ? r.left : Math.max(8, Math.min(r.left, vw - width - 8));
       var top = r.bottom + 1;
-      var bend = left < r.left - 2;
+      var bend = !first && left < r.left - 2;
       node.classList.toggle('has-bend', bend);
       node.style.left = left + 'px';
       // the stem's place: where the tree's own first line runs (measured, so the two always meet)
       var B = 2, STEM = stemX();
       stem.style.left = (STEM - 0.5) + 'px';
+      if (lineLook) { stem.style.borderLeftColor = lineLook.colour; stem.style.borderLeftWidth = lineLook.width + 'px'; bendPath.style.stroke = lineLook.colour; bendPath.style.strokeWidth = String(lineLook.width); }
       if (bend) {
-        var R = 5, TOP = 18, MID = 9;   // the corners' radius, the room at the top
+        var R = 0, TOP = 18, MID = 9;   // sharp corners; the room at the top
         var ax = r.left + Math.min(14, r.width / 2) - left - B;   // under the chip, in the window
         var X = Math.max(STEM + 2 * R + 2, Math.min(ax, node.clientWidth - 34));
         bendSvg.setAttribute('width', String(node.clientWidth)); bendSvg.setAttribute('height', String(TOP));
-        bendPath.setAttribute('d', 'M' + STEM + ' ' + TOP + ' V' + (MID + R) + ' A' + R + ' ' + R + ' 0 0 1 ' + (STEM + R) + ' ' + MID +
-          ' H' + (X - R) + ' A' + R + ' ' + R + ' 0 0 0 ' + X + ' ' + (MID - R) + ' V0');
+        bendPath.setAttribute('d', 'M' + STEM + ' ' + TOP + ' V' + MID + ' H' + X + ' V0');
       }
       node.style.left = left + 'px';
       node.style.top = top + 'px';
@@ -9188,7 +9216,11 @@
         gs.forEach(function (g, i) {
           var nm = nameOfLeaf(cx, g.rep);
           var c = chip(nm, g.rep, isOn(g.rep, 0), null, false, function () { tapLeaf(w.key, g.all); });
-          treeLeaf(box, i === gs.length - 1, c, nm);
+          // (how many papers in your library: a keyword by the papers that have it (or its plural), an alias by the papers
+          // that say it)
+          treeLeaf(box, i === gs.length - 1, c, nm, function (kind, n) {
+            return kind === 'keyword' ? S.paperCount(g.all.map(function (k) { return nameOfLeaf(cx, k); })) : S.paperCount([n], [n]);
+          });
         });
       }, timed, key, { none: key === NONE, changed: function () { labelsFor = null; cmap = {}; render(true); } });
       return true;
@@ -10744,6 +10776,8 @@
      * A keyword and, under it, its aliases. key: its key there (the keyword in that Concept, or the keyword itself).
      * words: what is typed in the find box (shown: only what has it, unless what it hangs under has it: all).
      */
+    /** Out of edit mode: how many papers, small, in brackets (a Concept: with any of its keywords; an alias: that say it). */
+    function countNote(n) { return h('span.tree-count.is-paren', { title: plural(n, 'paper') }, '(' + n + ')'); }
     function keywordLines(path, w, key, info, words, all) {
       var al = S.aliasesOf(w);
       var shownAl = words.length && !all && !hit(words, [fk(w)]) ? al.filter(function (a) { return hit(words, [fk(a)]); }) : al;
@@ -10752,7 +10786,7 @@
       var open = chosen[key] && editing;   // (+ alias only under a chosen keyword)
       var shut = fold && folded[fold.key] && !words.length;
       out.appendChild(line(1, false, [name('tree-kw', key, w, info, words.length ? null : fold, { kind: 'keyword', word: w }),
-        n ? h('span.tree-count', { title: plural(n, 'paper') }, String(n)) : null, mover(key, info, w)]));
+        editing ? (n ? h('span.tree-count', { title: plural(n, 'paper') }, String(n)) : null) : countNote(n), mover(key, info, w)]));
       if (shut) return;
       var tail = open ? aliasAdder(path, w) : null, here = moving ? moveHere({ kind: 'keyword', word: w }) : null;
       // (+ alias first under the keyword, then a Move here, then its aliases)
@@ -10760,7 +10794,7 @@
       if (here) out.appendChild(line(2, !shownAl.length, [here]));   // (moving: right under the keyword)
       shownAl.forEach(function (a, i) {
         var ak = 'a|' + fk(w) + '|' + fk(a), ai = { kind: 'alias', word: w, alias: a };
-        out.appendChild(line(2, i === shownAl.length - 1, [name('tree-alias', ak, a, ai, null, null), mover(ak, ai, a)]));
+        out.appendChild(line(2, i === shownAl.length - 1, [name('tree-alias', ak, a, ai, null, null), editing ? null : countNote(S.paperCount([a], [a])), mover(ak, ai, a)]));
       });
     }
     function drawRows() {
@@ -10830,7 +10864,7 @@
         lastTop = false;
         var end = i === lastC && !showLoose;
         var cf = words.length || !own(c).length ? null : { key: 'f|' + ck, n: own(c).length };
-        out.appendChild(line(0, end, [name('tree-concept', ck, c.name, ci, cf, { kind: 'concept', name: c.name }), mover(ck, ci, c.name)]));
+        out.appendChild(line(0, end, [name('tree-concept', ck, c.name, ci, cf, { kind: 'concept', name: c.name }), editing ? null : countNote(S.paperCount(c.words)), mover(ck, ci, c.name)]));
         lastTop = end;
         if (cf && folded[cf.key]) return;
         var tail = chosen[ck] && editing ? keywordAdder(c) : null;   // (+ keyword only under a chosen Concept)

@@ -32,10 +32,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const T = '.view-library .kw-tree ';
   const TB = '.view-library .tree-toolbox ';
   // each line: how deep it is, then what it holds (the name, its paper count, the other Concepts it is in)
-  const lines = () => page.$$eval(T + '.tree-line', (n) => n.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + Array.from(l.children).filter((x) => !x.classList.contains('tree-cell') && !x.classList.contains('tree-twist')).map((x) => x.textContent.trim()).filter(Boolean).join(' ')));
+  const lines = () => page.$$eval(T + '.tree-line', (n) => n.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + Array.from(l.children).filter((x) => !x.classList.contains('tree-cell') && !x.classList.contains('tree-twist') && !(x.classList.contains('is-paren') && !l.querySelector('.tree-kw'))).map((x) => x.classList.contains('is-paren') ? x.textContent.replace(/[()]/g, '').replace(/^0$/, '') : x.textContent.trim()).filter(Boolean).join(' ')));
+  // out of edit mode: how many papers, small, in brackets, after every Concept, keyword and alias
+  const parens = () => page.$$eval(T + '.tree-line', (n) => n.map((l) => { const nm = l.querySelector('.tree-name'), c = l.querySelector('.tree-count.is-paren'); return nm ? nm.textContent + (c ? c.textContent : '') : ''; }).filter(Boolean));
   let t = await lines();
   ok(t.join('|') === '0 Dementia|1 Tau 2|2 MAPT|1 Sleep 1|0 Rest|1 Sleep 1|0 In no Concept|1 Owls 1', 'the tree, with paper counts (no + Concept outside edit mode): ' + t.join(' / '));
   ok(await page.$$eval(T + '.tree-line', (n) => n.every((l) => l.getBoundingClientRect().height <= 18.5)), 'the lines close together (18px)');
+  ok((await parens()).join('|') === 'Dementia(2)|Tau(2)|MAPT(0)|Sleep(1)|Rest(1)|Sleep(1)|In no Concept|Owls(1)' && await page.$eval(T + '.tree-count.is-paren', (c) => getComputedStyle(c).fontSize) === '12px', 'paper counts in brackets, small: ' + (await parens()).join('|'));
   ok(!(await page.$(T + '.tree-twist')) && !(await page.$(T + '.tree-also')) && await page.$$eval(T + '.tree-cell:not(.is-blank)', (n) => n.every((c) => { const a = c.getBoundingClientRect(), l = c.parentNode.getBoundingClientRect(); return Math.abs(a.height - l.height) < 0.5; })), 'no arrows, no "also in": lines joined from line to line');
   const geo = await page.evaluate((sel) => {
     const c = Array.from(document.querySelectorAll(sel + '.tree-head-cell'));
@@ -241,7 +244,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Owls', words: ['Owls', 'Tau'] }])));
   await page.click('.tab[data-root=folders]'); await wait(200); await page.click('.tab[data-root=library]'); await wait(300);
   await page.click('.view-library .search-tabs [data-sub=tree]'); await wait(400);
-  const ow = await page.$$eval(T + '.tree-line', (n) => n.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + l.textContent.replace(/\d+$/, '')));
+  const ow = await page.$$eval(T + '.tree-line', (n) => n.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + l.textContent.replace(/\s*\(\d+\)/g, '').replace(/\d+$/, '')));
   const at = ow.indexOf('0 Owls');
   ok(at >= 0 && ow[at + 1] === '1 Tau' && ow.slice(at + 1).every((x) => x !== '1 Owls'), 'the Concept Owls: no leaf named Owls under it: ' + ow.join(' / '));
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));

@@ -683,6 +683,32 @@
     countsMemo = tagCountsNow();
     return countsMemo.slice();
   }
+  /**
+   * How many papers have any of these keywords (tags), or any of these phrases in their title or abstract (an alias:
+   * the words it stands for). Kept until the library changes.
+   */
+  var rowsMemo = null, rowsAt = -1;
+  function paperRows() {
+    if (rowsMemo && rowsAt === changeSeq) return rowsMemo;
+    rowsAt = changeSeq;
+    rowsMemo = query('SELECT tags, title, abstract FROM refs').map(function (row) {
+      var tags = {};
+      String(row.tags || '').split('\n').forEach(function (t) { var k = U.fold(t); if (k) tags[k] = 1; });
+      return { tags: tags, text: String(row.title || '') + ' ' + String(row.abstract || ''), said: null };
+    });
+    return rowsMemo;
+  }
+  function paperCount(words, phrases) {
+    var ks = (words || []).map(U.fold), L = root.TESS && root.TESS.logic, n = 0;
+    var forms = L ? (phrases || []).map(function (p) { return L.keyForms(p); }) : [];
+    paperRows().forEach(function (r) {
+      if (ks.some(function (k) { return r.tags[k]; })) { n++; return; }
+      if (!forms.length) return;
+      if (r.said === null) r.said = L.canon(r.text);
+      if (forms.some(function (fs) { return fs.some(function (f) { return L.hasPhrase(r.said, f); }); })) n++;
+    });
+    return n;
+  }
   function tagCountsNow() {
     var seen = {}, out = [];
     query("SELECT tags FROM refs WHERE tags <> ''").forEach(function (row) {
@@ -1910,7 +1936,7 @@
   return { readingRefs: readingRefs, findIds: findIds, find: find, forgetMissingPdfs: forgetMissingPdfs, labelled: labelled, tagIndex: tagIndex, rowsFor: rowsFor,
     aliasList: aliasList, aliasMap: aliasMap, mainOf: mainOf, aliasesOf: aliasesOf, setAliasList: setAliasList, addAliases: addAliases, removeAlias: removeAlias, mergePlurals: mergePlurals,
     init: init, insert: insert, update: update, get: get, remove: remove, setStar: setStar, setPriority: setPriority, joinVersions: joinVersions, followOptions: followOptions, setFollowOption: setFollowOption, concepts: concepts, setConcepts: setConcepts, priorityOf: priorityOf, setPdf: setPdf,
-    list: list, all: all, stats: stats, wipeLibrary: wipeLibrary, parseQuery: parseQuery, tagCounts: tagCounts, addTag: addTag, retag: retag, browse: browse, UNTAGGED: UNTAGGED,
+    list: list, all: all, stats: stats, wipeLibrary: wipeLibrary, parseQuery: parseQuery, tagCounts: tagCounts, paperCount: paperCount, addTag: addTag, retag: retag, browse: browse, UNTAGGED: UNTAGGED,
     setNotices: setNotices, dueForCheck: dueForCheck, withPdfs: withPdfs,
     shelf: shelf, follows: follows, isSimple: isSimple, simpleOn: simpleOn, setSimpleOn: setSimpleOn, simpleParked: simpleParked, simpleKeywords: simpleKeywords, setSimpleKeywords: setSimpleKeywords, addSimpleFollow: addSimpleFollow, findFollow: findFollow, addFollow: addFollow, removeFollow: removeFollow, setFollowKeywords: setFollowKeywords, forgetIndex: forgetIndex, generation: generation, fullBackup: fullBackup, profileExport: profileExport, restoreFull: restoreFull, lastChange: lastChange, journalGroups: journalGroups, setJournalGroups: setJournalGroups, authorGroups: authorGroups, setAuthorGroups: setAuthorGroups, readsAll: readsAll, setReadsAll: setReadsAll, setFollow: setFollow,
     feedSig: feedSig, feedItems: feedItems, feedUnseen: feedUnseen, setFeedState: setFeedState,

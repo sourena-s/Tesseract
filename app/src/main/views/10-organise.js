@@ -1092,6 +1092,8 @@
      * A keyword and, under it, its aliases. key: its key there (the keyword in that Concept, or the keyword itself).
      * words: what is typed in the find box (shown: only what has it, unless what it hangs under has it: all).
      */
+    /** Out of edit mode: how many papers, small, in brackets (a Concept: with any of its keywords; an alias: that say it). */
+    function countNote(n) { return h('span.tree-count.is-paren', { title: plural(n, 'paper') }, '(' + n + ')'); }
     function keywordLines(path, w, key, info, words, all) {
       var al = S.aliasesOf(w);
       var shownAl = words.length && !all && !hit(words, [fk(w)]) ? al.filter(function (a) { return hit(words, [fk(a)]); }) : al;
@@ -1100,7 +1102,7 @@
       var open = chosen[key] && editing;   // (+ alias only under a chosen keyword)
       var shut = fold && folded[fold.key] && !words.length;
       out.appendChild(line(1, false, [name('tree-kw', key, w, info, words.length ? null : fold, { kind: 'keyword', word: w }),
-        n ? h('span.tree-count', { title: plural(n, 'paper') }, String(n)) : null, mover(key, info, w)]));
+        editing ? (n ? h('span.tree-count', { title: plural(n, 'paper') }, String(n)) : null) : countNote(n), mover(key, info, w)]));
       if (shut) return;
       var tail = open ? aliasAdder(path, w) : null, here = moving ? moveHere({ kind: 'keyword', word: w }) : null;
       // (+ alias first under the keyword, then a Move here, then its aliases)
@@ -1108,7 +1110,7 @@
       if (here) out.appendChild(line(2, !shownAl.length, [here]));   // (moving: right under the keyword)
       shownAl.forEach(function (a, i) {
         var ak = 'a|' + fk(w) + '|' + fk(a), ai = { kind: 'alias', word: w, alias: a };
-        out.appendChild(line(2, i === shownAl.length - 1, [name('tree-alias', ak, a, ai, null, null), mover(ak, ai, a)]));
+        out.appendChild(line(2, i === shownAl.length - 1, [name('tree-alias', ak, a, ai, null, null), editing ? null : countNote(S.paperCount([a], [a])), mover(ak, ai, a)]));
       });
     }
     function drawRows() {
@@ -1178,7 +1180,7 @@
         lastTop = false;
         var end = i === lastC && !showLoose;
         var cf = words.length || !own(c).length ? null : { key: 'f|' + ck, n: own(c).length };
-        out.appendChild(line(0, end, [name('tree-concept', ck, c.name, ci, cf, { kind: 'concept', name: c.name }), mover(ck, ci, c.name)]));
+        out.appendChild(line(0, end, [name('tree-concept', ck, c.name, ci, cf, { kind: 'concept', name: c.name }), editing ? null : countNote(S.paperCount(c.words)), mover(ck, ci, c.name)]));
         lastTop = end;
         if (cf && folded[cf.key]) return;
         var tail = chosen[ck] && editing ? keywordAdder(c) : null;   // (+ keyword only under a chosen Concept)
