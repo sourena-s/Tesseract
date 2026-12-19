@@ -96,12 +96,12 @@ async function quiet() {
   // the toggle, tapped: folds and opens (no hint any more)
   await page.evaluate(() => TESS.store.importRefs([TESS.model.normalizeRef({ type: 'article', title: 'A', doi: '10.4444/a', tags: ['Sleep'] })]));
   await page.click('.tab[data-root=library]'); await page.waitForTimeout(300); await page.click('.tab[data-root=folders]'); await page.waitForTimeout(600);
-  const grip = page.locator('.view-folders .fold-btn:visible').first();
+  const grip = page.locator('.view-folders .split-knob:visible').first();
   if ((await grip.getAttribute('aria-expanded')) !== 'true') { await grip.click(); await page.waitForTimeout(300); }
   await grip.click(); await page.waitForTimeout(300);
-  ok((await page.getAttribute('.view-folders .fold-btn', 'aria-expanded')) === 'false', 'one tap: folded');
-  await page.locator('.view-folders .fold-btn').first().click(); await page.waitForTimeout(300);
-  ok((await page.getAttribute('.view-folders .fold-btn', 'aria-expanded')) === 'true' && !(await page.$('.view-folders .fold-hint')), 'again: open, no hint');
+  ok((await page.getAttribute('.view-folders .split-knob', 'aria-expanded')) === 'false', 'one tap: folded');
+  await page.locator('.view-folders .split-knob').first().click(); await page.waitForTimeout(300);
+  ok((await page.getAttribute('.view-folders .split-knob', 'aria-expanded')) === 'true' && !(await page.$('.view-folders .fold-hint')), 'again: open, no hint');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
 }

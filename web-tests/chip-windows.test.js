@@ -48,10 +48,10 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   ok(seen.every((x) => Math.abs(parseInt(x, 10) - parseInt(seen[0], 10)) <= 6 && x.split(',')[1] === seen[0].split(',')[1]), 'every topic: the split fixed, All / None at the same right edge (it moves up or down to a free spot) (' + seen + ')');
   // the toggle: a tap folds the open chips, and opens them again; no grip lines
   ok(!(await page.$('.view-folders .fold-grip-bar')), 'no grip lines');
-  await page.click('.view-folders .fold-btn'); await wait(500);
-  ok(await page.getAttribute('.view-folders .fold-btn', 'aria-expanded') === 'false', 'open: a tap folds');
-  await page.click('.view-folders .fold-btn'); await wait(500);
-  ok(await page.getAttribute('.view-folders .fold-btn', 'aria-expanded') === 'true', 'folded: a tap opens');
+  await page.click('.view-folders .split-knob'); await wait(500);
+  ok(await page.getAttribute('.view-folders .split-knob', 'aria-expanded') === 'false', 'open: a tap folds');
+  await page.click('.view-folders .split-knob'); await wait(500);
+  ok(await page.getAttribute('.view-folders .split-knob', 'aria-expanded') === 'true', 'folded: a tap opens');
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('chip-windows: ' + passed + ' passed, ' + failed + ' failed');

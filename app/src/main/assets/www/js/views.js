@@ -344,10 +344,11 @@
     var box = inner.getBoundingClientRect(), b = btn.getBoundingClientRect(), hb = hd.getBoundingClientRect();
     var w = b.width, hgt = b.height, left = b.left, right = b.right;
     var chips = Array.prototype.map.call(inner.querySelectorAll('.label-chip'), function (c) { return c.getBoundingClientRect(); })
-      .filter(function (r) { return r.bottom > box.top && r.top < box.bottom && r.right > left - 2 && r.left < right + 2; });
+      .filter(function (r) { return r.bottom > box.top && r.top < box.bottom && r.right > left - 8 && r.left < right + 8; });
     var parentTop = hb.top - hd.offsetTop;   // the head's offset parent, on screen
     var homeY = parentTop + hd.home + (b.top - hb.top);
-    function free(y) { return !chips.some(function (r) { return r.bottom > y - 1 && r.top < y + hgt + 1; }); }
+    var GAP = 7;   // (well clear of the chips above and below it)
+    function free(y) { return !chips.some(function (r) { return r.bottom > y - GAP && r.top < y + hgt + GAP; }); }
     var best = null;
     for (var d = 0; d <= box.height; d += 4) {
       var tries = [homeY + d, homeY - d];
@@ -8518,10 +8519,7 @@
    * setting that keeps the height, and how to open, fold or go all the way down.
    */
   function foldHandle(onTap, names, onPick) {
-    var grip = h('span.fold-grip', { 'aria-hidden': 'true' }, icon('down', 14));
-    var btn = h('button.fold-btn', { type: 'button' }, grip);
     var place = 0;   // 0 folded up, 1 in between, 2 all the way down
-    btn.addEventListener('click', guard(function () { onTap(); }));
     // the knob: thick, on the right, for the thumb
     var knob = h('button.split-knob', { type: 'button', 'aria-label': 'Drag to move the split' },
       h('span.split-knob-grip', { 'aria-hidden': 'true' }, h('span'), h('span'), h('span')));
@@ -8570,7 +8568,7 @@
       var d = drag; drag = null;
       sz.view.classList.remove('is-split-drag'); knob.classList.remove('is-dragging');
       wake();
-      if (!d.moved) { guard(onTap)(); return; }   // a tap on the knob: as on the middle button
+      if (!d.moved) { guard(onTap)(); return; }   // a tap on the knob: open or fold
       var px = cur || 0;
       if (px < 40) { guard(sz.setSplit)(false, false); return; }                 // near the top: folded
       if (px > d.max - 48) { guard(sz.setSplit)(true, true); return; }          // near the bottom: the chips alone
@@ -8582,20 +8580,21 @@
     knob.addEventListener('click', function (e) { e.preventDefault(); });
     // the topic (Keywords, Journals, Authors): a slider like the time slider, above it
     var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic') : null;
-    var node = names ? h('div.fold-handle.has-topics', slider.node, btn, knob) : h('div.fold-handle', h('span.fold-line'), btn, h('span.fold-line'), knob);
+    // (no middle button: the knob is tapped to open or fold, and dragged to put the split anywhere)
+    var node = names ? h('div.fold-handle.has-topics', slider.node, knob) : h('div.fold-handle', h('span.fold-line'), knob);
     wake();
     return { node: node, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } },
-      below: function (el) { node.insertBefore(el, btn); },   // the time slider
+      below: function (el) { node.insertBefore(el, knob); },   // the time slider
       sizes: function (panel, view, key, setSplit) { sz = { panel: panel, view: view, key: key, setSplit: setSplit }; show(stored()); },
       paint: function (open, active, full) {
         var was = place;
         place = !open ? 0 : full ? 2 : 1;
         node.classList.toggle('is-open', !!open);
         node.classList.toggle('is-full', !!(open && full));
-        btn.classList.toggle('is-edge', place !== 1);   // all the way up or down: bright yellow
+        knob.classList.toggle('is-edge', place !== 1);   // all the way up or down: bright yellow
         node.classList.toggle('has-filter', !!active && !open);
-        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        btn.setAttribute('aria-label', open ? 'Fold the filters away' : 'Show the filters');
+        knob.setAttribute('aria-expanded', open ? 'true' : 'false');
+        knob.setAttribute('aria-label', (open ? 'Fold the filters away' : 'Show the filters') + '; drag to move the split');
         if (!drag) show(stored()); else show(cur);
         if (was !== place) wake();
       } };

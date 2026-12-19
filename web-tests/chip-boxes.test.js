@@ -61,7 +61,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await pageTo('.view-feed', 0); await wait(700);
   const ftap = async (k) => { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k + '$') }).first().evaluate((c) => c.click()); await wait(500); };
   await ftap('Dementia'); await wait(800);
-  if (!(await page.$('.view-feed .fold-handle.is-open'))) { await page.click('.view-feed .fold-btn'); await wait(500); }   // (the chips in sight to hold one)
+  if (!(await page.$('.view-feed .fold-handle.is-open'))) { await page.click('.view-feed .split-knob'); await wait(500); }   // (the chips in sight to hold one)
   await hold('.view-feed .feed-pages > :nth-child(1) .label-chip', 'Dementia');
   ok((await page.$$eval('.concept-window .label-chip', (n) => n.map((c) => c.textContent + (c.classList.contains('is-on') ? '+' : '')))).join() === 'Tau+,Amyloid+', 'Public, Dementia on: its tree in a window, its leaves on');
   await page.locator('.concept-window .label-chip', { hasText: /^Amyloid$/ }).evaluate((c) => c.click()); await wait(500); await ftap('Eyes');
@@ -95,7 +95,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   for (const v of ['.view-folders', '.view-feed']) {
     await page.click(v === '.view-feed' ? '.tab[data-root=feed]' : '.tab[data-root=folders]'); await wait(900);
     if (!(await page.$(v + ' .fold-handle.is-open'))) { await dragFold(page, v, 1); await wait(600); }
-    ok(await page.$$eval(v + ' .fold-handle .fold-btn', (n) => n.length) === 1, v + ': one arrow, under the slider');
+    ok(await page.$$eval(v + ' .fold-handle .split-knob', (n) => n.length) === 1, v + ': one arrow, under the slider');
     await tapTopic(v, 'Keywords'); await wait(600);
     const before = await at(v);
     await flick(v, -120); await wait(600);
