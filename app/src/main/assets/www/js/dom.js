@@ -478,6 +478,9 @@
     groups: [['path', { d: 'M4 4.5v6M4 13.5v6' }], ['path', { d: 'M7.5 5.5h12.5M7.5 9.5h8M7.5 14.5h12.5M7.5 18.5h8' }]],
     // newest first: an arrow pointing down beside a stopwatch
     // one by one, newest published first: the stopwatch with a small page; newest added first: with a small plus
+    // how the chips combine: two rings, OR shaded all over, AND shaded only where they meet
+    'logic-or': [['path', { d: 'M12 6.8A6 6 0 1 0 12 17.2A6 6 0 1 0 12 6.8Z', fill: 'currentColor', 'fill-opacity': '0.45', stroke: 'none' }], ['circle', { cx: 9, cy: 12, r: 6 }], ['circle', { cx: 15, cy: 12, r: 6 }]],
+    'logic-and': [['path', { d: 'M12 6.8A6 6 0 0 1 12 17.2A6 6 0 0 1 12 6.8Z', fill: 'currentColor', stroke: 'none' }], ['circle', { cx: 9, cy: 12, r: 6 }], ['circle', { cx: 15, cy: 12, r: 6 }]],
     'chrono-pub': [['path', { d: 'M4.5 4v15.5M1.8 16.8l2.7 2.7 2.7-2.7' }], ['circle', { cx: 13.5, cy: 11.5, r: 5.5 }], ['path', { d: 'M11.8 3.5h3.4M13.5 3.5v2.5M13.5 11.5V8.6M17.6 6.4l1-1M17.5 16.5h3.2l1.6 1.6V23h-4.8z' }]],
     'chrono-added': [['path', { d: 'M4.5 4v15.5M1.8 16.8l2.7 2.7 2.7-2.7' }], ['circle', { cx: 13.5, cy: 11.5, r: 5.5 }], ['path', { d: 'M11.8 3.5h3.4M13.5 3.5v2.5M13.5 11.5V8.6M17.6 6.4l1-1M20 16.2v6.4M16.8 19.4h6.4' }]],
     chrono: [['path', { d: 'M4.5 4v15.5M1.8 16.8l2.7 2.7 2.7-2.7' }], ['circle', { cx: 15, cy: 13.5, r: 6.5 }], ['path', { d: 'M13 4h4M15 4v3M15 13.5V10M20 7.5l1.2-1.2' }]],

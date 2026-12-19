@@ -483,13 +483,14 @@
     }
     paintBoxBtn();
     // the Concepts and keywords that match what is typed: one tapped filters the papers by it
+    var logicBtn = logicButton(function () { render(); body.scrollTop = 0; });
     var kwRow = kwMatchRow(function (kind, name) {
       top.set(''); folderQuery = ''; kwRow.update('');
       go([kind === 'c' ? 'c:' + U.fold(name) : kwKey(name)]);
     });
     var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0; }, function () {
       openMainMenu();
-    }, 'Menu', [boxBtn]);
+    }, 'Menu', [logicBtn, boxBtn]);
     // three pages side by side, swiped between: Concepts and keywords (one page: the Concepts first), Journals, then the
     // authors you read or follow. Each page's name switches all its chips off or on. The time strip sits under them.
     var cloudC = h('div.label-cloud', { role: 'group', 'aria-label': 'Concepts' });
@@ -678,7 +679,12 @@
       return !!(p.keys[c.same] || c.words.some(function (w) { return path.indexOf(w) >= 0 && p.keys[w]; }));
     }
     /** A paper stays if it has one of the chips switched on (or none is). */
-    function keeps(p) { return !path.length || path.some(function (k) { return hasKey(p, k); }); }
+    // (AND: every chip on, a Concept by one of its keywords on; a keyword on only as a Concept's leaf is not a chip of its own)
+    function keeps(p) {
+      if (!path.length) return true;
+      if (chipsAnd()) return path.filter(function (k) { return !absorbed(k); }).every(function (k) { return hasKey(p, k); });
+      return path.some(function (k) { return hasKey(p, k); });
+    }
     // one page filters at a time: the chips of every other page show off. headMemo: the chips switched off by a page's
     // square, to bring back
     var headMemo = null;

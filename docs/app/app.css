@@ -3174,3 +3174,4 @@ body.cw-open .lib-top .label-chip:not(.is-linked), body.cw-open .feed-filters .l
 .concept-window.is-editing { padding-right: 42px; min-height: 160px; }
 .concept-window .tree-toolbox { top: 36px; }
 .concept-window .cw-tools, .concept-window .tree-toolbox, .concept-window .tree-edit-tools { gap: 5px; }
+body.is-simple .chip-logic-btn { display: none; }
