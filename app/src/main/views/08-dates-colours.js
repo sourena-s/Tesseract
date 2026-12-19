@@ -292,6 +292,27 @@
    * The view switch beside the search, in both libraries: its icon shows the view (the boxes, compact by author and
    * date; or the papers one by one, newest first: a stopwatch with an arrow pointing down), not a colour.
    */
+  /**
+   * Beside it, how the chips switched on combine, one setting for both libraries: OR (a paper with any of them, the
+   * start) or AND (a paper with each: at least one switched-on keyword of every Concept on).
+   */
+  function chipsAnd() { return S.getMeta('chips_and', '') === '1'; }
+  var logicButtons = [];
+  function logicButton(changed) {
+    var btn = D.iconButton('logic-or', '', guard(function () {
+      S.setMeta('chips_and', chipsAnd() ? '' : '1'); logicButtons.forEach(function (b) { b.paint(); }); changed();
+    }), 'chip-logic-btn');
+    logicButtons.push(btn);   // (one setting: the other library's button shows it too)
+    function paint() {
+      var and = chipsAnd(), want = and ? 'logic-and' : 'logic-or';
+      if (btn.getAttribute('data-icon') !== want) { btn.setAttribute('data-icon', want); D.clear(btn); btn.appendChild(icon(want)); }
+      btn.setAttribute('aria-pressed', and ? 'true' : 'false');
+      btn.setAttribute('aria-label', and ? 'Chips: papers with all of them (AND). Show papers with any' : 'Chips: papers with any of them (OR). Show papers with all');
+    }
+    paint();
+    btn.paint = paint;
+    return btn;
+  }
   function viewIcon(btn, boxes) {
     // (in the Personal library, 'published' or 'added': the stopwatch with a small page, or a small plus)
     var want = boxes === 'added' ? 'chrono-added' : boxes === 'published' ? 'chrono-pub' : boxes ? 'groups' : 'chrono';

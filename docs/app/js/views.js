@@ -6433,13 +6433,14 @@
       if (netOn) filterOpen = true;
       draw(lastItems, lastWaiting); body.scrollTop = 0;
     }), 'feed-net-btn');
+    var logicBtn = logicButton(function () { draw(lastItems, lastWaiting); body.scrollTop = 0; });
     var kwRow = kwMatchRow(function (kind, name) {
       top.set(''); feedQuery = ''; kwRow.update('');
       picked = withLeavesP([(kind === 'c' ? 'c:' : 't:') + U.fold(name)]); activeAt = 0;
       render(); body.scrollTop = 0;
     });
     var top = ribbon('Search papers', function (q) { feedQuery = q; kwRow.update(q); render(); }, function () { openMainMenu(); }, 'Menu',
-      [netBtn, boxBtn]);
+      [netBtn, logicBtn, boxBtn]);
     var cloud = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read and follow' });
     var timeRow = h('div.label-cloud.year-row', { role: 'group', 'aria-label': 'How recent' });
     // the filters slide open under the search, pushing the papers down, and slide shut again
@@ -7447,6 +7448,8 @@
     function passes(x) {
       if (!picked.length) return true;
       var has = chipsOn(x, activeAt);
+      // (AND: every chip on, a Concept by one of its keywords on)
+      if (chipsAnd()) return picked.filter(function (k) { return !absorbedP(k); }).every(function (k) { return hasP(x, k, has); });
       return picked.some(function (k) { return hasP(x, k, has); });
     }
     // one page filters at a time: the chips of every other page show off. headMemo: the chips switched off by a page's
@@ -7942,6 +7945,27 @@
    * The view switch beside the search, in both libraries: its icon shows the view (the boxes, compact by author and
    * date; or the papers one by one, newest first: a stopwatch with an arrow pointing down), not a colour.
    */
+  /**
+   * Beside it, how the chips switched on combine, one setting for both libraries: OR (a paper with any of them, the
+   * start) or AND (a paper with each: at least one switched-on keyword of every Concept on).
+   */
+  function chipsAnd() { return S.getMeta('chips_and', '') === '1'; }
+  var logicButtons = [];
+  function logicButton(changed) {
+    var btn = D.iconButton('logic-or', '', guard(function () {
+      S.setMeta('chips_and', chipsAnd() ? '' : '1'); logicButtons.forEach(function (b) { b.paint(); }); changed();
+    }), 'chip-logic-btn');
+    logicButtons.push(btn);   // (one setting: the other library's button shows it too)
+    function paint() {
+      var and = chipsAnd(), want = and ? 'logic-and' : 'logic-or';
+      if (btn.getAttribute('data-icon') !== want) { btn.setAttribute('data-icon', want); D.clear(btn); btn.appendChild(icon(want)); }
+      btn.setAttribute('aria-pressed', and ? 'true' : 'false');
+      btn.setAttribute('aria-label', and ? 'Chips: papers with all of them (AND). Show papers with any' : 'Chips: papers with any of them (OR). Show papers with all');
+    }
+    paint();
+    btn.paint = paint;
+    return btn;
+  }
   function viewIcon(btn, boxes) {
     // (in the Personal library, 'published' or 'added': the stopwatch with a small page, or a small plus)
     var want = boxes === 'added' ? 'chrono-added' : boxes === 'published' ? 'chrono-pub' : boxes ? 'groups' : 'chrono';
@@ -8825,13 +8849,14 @@
     }
     paintBoxBtn();
     // the Concepts and keywords that match what is typed: one tapped filters the papers by it
+    var logicBtn = logicButton(function () { render(); body.scrollTop = 0; });
     var kwRow = kwMatchRow(function (kind, name) {
       top.set(''); folderQuery = ''; kwRow.update('');
       go([kind === 'c' ? 'c:' + U.fold(name) : kwKey(name)]);
     });
     var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0; }, function () {
       openMainMenu();
-    }, 'Menu', [boxBtn]);
+    }, 'Menu', [logicBtn, boxBtn]);
     // three pages side by side, swiped between: Concepts and keywords (one page: the Concepts first), Journals, then the
     // authors you read or follow. Each page's name switches all its chips off or on. The time strip sits under them.
     var cloudC = h('div.label-cloud', { role: 'group', 'aria-label': 'Concepts' });
@@ -9020,7 +9045,12 @@
       return !!(p.keys[c.same] || c.words.some(function (w) { return path.indexOf(w) >= 0 && p.keys[w]; }));
     }
     /** A paper stays if it has one of the chips switched on (or none is). */
-    function keeps(p) { return !path.length || path.some(function (k) { return hasKey(p, k); }); }
+    // (AND: every chip on, a Concept by one of its keywords on; a keyword on only as a Concept's leaf is not a chip of its own)
+    function keeps(p) {
+      if (!path.length) return true;
+      if (chipsAnd()) return path.filter(function (k) { return !absorbed(k); }).every(function (k) { return hasKey(p, k); });
+      return path.some(function (k) { return hasKey(p, k); });
+    }
     // one page filters at a time: the chips of every other page show off. headMemo: the chips switched off by a page's
     // square, to bring back
     var headMemo = null;

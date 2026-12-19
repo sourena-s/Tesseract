@@ -62,13 +62,14 @@
       if (netOn) filterOpen = true;
       draw(lastItems, lastWaiting); body.scrollTop = 0;
     }), 'feed-net-btn');
+    var logicBtn = logicButton(function () { draw(lastItems, lastWaiting); body.scrollTop = 0; });
     var kwRow = kwMatchRow(function (kind, name) {
       top.set(''); feedQuery = ''; kwRow.update('');
       picked = withLeavesP([(kind === 'c' ? 'c:' : 't:') + U.fold(name)]); activeAt = 0;
       render(); body.scrollTop = 0;
     });
     var top = ribbon('Search papers', function (q) { feedQuery = q; kwRow.update(q); render(); }, function () { openMainMenu(); }, 'Menu',
-      [netBtn, boxBtn]);
+      [netBtn, logicBtn, boxBtn]);
     var cloud = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read and follow' });
     var timeRow = h('div.label-cloud.year-row', { role: 'group', 'aria-label': 'How recent' });
     // the filters slide open under the search, pushing the papers down, and slide shut again
@@ -1076,6 +1077,8 @@
     function passes(x) {
       if (!picked.length) return true;
       var has = chipsOn(x, activeAt);
+      // (AND: every chip on, a Concept by one of its keywords on)
+      if (chipsAnd()) return picked.filter(function (k) { return !absorbedP(k); }).every(function (k) { return hasP(x, k, has); });
       return picked.some(function (k) { return hasP(x, k, has); });
     }
     // one page filters at a time: the chips of every other page show off. headMemo: the chips switched off by a page's
