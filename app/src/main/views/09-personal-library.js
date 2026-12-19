@@ -323,6 +323,10 @@
       var first = firstInRow();
       if (first) node.style.maxWidth = Math.max(160, vw - r.left - 8) + 'px';
       var left = first ? r.left : Math.max(8, Math.min(r.left, vw - width - 8));
+      // and its left edge always within the screen's left third
+      left = Math.min(left, Math.floor(vw / 3));
+      if (first && left < r.left - 2) { first = false; node.style.maxWidth = (vw - 16) + 'px'; }
+      node.style.maxWidth = Math.max(160, vw - left - 8) + 'px';   // (never past the screen's right edge)
       var top = r.bottom + 1;
       var bend = !first && left < r.left - 2;
       node.classList.toggle('has-bend', bend);
