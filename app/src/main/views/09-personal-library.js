@@ -288,29 +288,7 @@
       node.classList.remove('is-editing');
       if (opts.changed) { try { opts.changed(); } catch (e) { /* drawn next time */ } }
       if (openWin !== w) return;
-      sized = null;
       w.refresh();
-    }
-    /**
-     * Its size: as large as the tree in view and in edit mode (measured once, in a copy out of sight), so edit mode
-     * on and off rarely changes it.
-     */
-    var sized = null;
-    function measureEdit() {
-      if (sized) return sized;
-      sized = { w: 0, h: 0 };
-      var back = treeBack;
-      var mbox = h('div.cw-body.label-cloud');
-      var copy = h('div.concept-window.is-editing', { 'aria-hidden': 'true', style: '--c:' + labelColour(title) + ';visibility:hidden;left:0;top:0;max-width:' + (root.innerWidth - 16) + 'px' },
-        h('div.cw-tools', h('span.cw-tool'), h('span.cw-tool')), mbox);
-      doc.body.appendChild(copy);
-      try {
-        openKeywordTree(mbox, { only: opts.none ? ONLY_NONE : w.name, editing: true });
-        sized = { w: copy.offsetWidth, h: copy.offsetHeight };
-      } catch (e) { /* measured from its tree in view */ }
-      if (copy.parentNode) copy.parentNode.removeChild(copy);
-      treeBack = back;
-      return sized;
     }
     var tools = h('div.cw-tools', tool('cw-close', 'close', 'Close', closeConceptWindow), edit);
     // the window further left than its chip (no room under it): the stem turns right with a rounded corner, and up
@@ -350,9 +328,7 @@
     function place() {
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
-      var es = measureEdit();
-      node.style.minWidth = Math.min(vw - 16, Math.max(140, es.w)) + 'px';
-      node.style.minHeight = Math.min(Math.max(120, vh - r.bottom - 9), es.h) + 'px';
+      node.style.minWidth = ''; node.style.minHeight = '';   // (just as large as its tree: edit mode may make it larger)
       var width = node.offsetWidth;
       // under the chip, further left only to fit (never for the first chip in a row: it stays straight under it)
       var first = firstInRow();
