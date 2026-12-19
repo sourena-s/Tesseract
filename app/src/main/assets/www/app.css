@@ -3190,3 +3190,16 @@ body.is-simple .chip-logic-btn { display: none; }
 .kw-tree .tree-add-box .org-chip-edit { box-sizing: border-box; height: 18px !important; min-height: 0 !important; padding: 0 5px !important; font: inherit !important; line-height: 16px !important; border-radius: 5px !important; border-width: 1px; }
 .kw-tree .tree-add-box .org-kw-ok, .kw-tree .tree-add-box .org-kw-no { width: 18px !important; height: 18px !important; min-height: 0 !important; padding: 0 !important; }
 .kw-tree .tree-add-box .org-kw-ok .icon, .kw-tree .tree-add-box .org-kw-no .icon { width: 12px; height: 12px; }
+/* the popup's buttons: as far from its top edge as from its right one */
+.concept-window .cw-tools { top: 9px !important; right: 9px !important; }
+.concept-window .tree-toolbox { top: 42px !important; right: 9px !important; }
+/* a name too long for one line: the chip grows to hold its lines (in every tree and chip list) */
+.concept-window .label-chip, .chip-tree .label-chip, .kw-tree .label-chip, .org-cloud .label-chip, .lib-top .label-chip, .feed-filters .label-chip {
+  height: auto !important; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.concept-window .label-chip { min-height: 19px !important; padding-top: 1px; padding-bottom: 1px; }
+.kw-tree .label-chip.tree-move-here, .kw-tree .label-chip.tree-add { min-height: 18px !important; }
+.chip-tree-line > .label-chip { max-width: calc(100% - var(--tw) - 4px); }
+/* edit mode: tall enough for its five buttons */
+.concept-window.is-editing { min-height: 214px !important; }
+.concept-window .chip-tree-line { height: auto !important; padding: 1.5px 0; }
+.concept-window .chip-tree-line .cw-count { align-self: flex-start; margin-top: 4px; }
