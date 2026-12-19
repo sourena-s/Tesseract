@@ -129,7 +129,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const moverOf = (cls, name) => page.locator(T + '.tree-line', { has: page.locator('.tree-' + cls, { hasText: new RegExp('^' + name + '$') }) }).first().locator('.tree-mov');
   ok(await page.$$eval(T + '.tree-line', (n) => n.every((l) => { const nm = l.querySelector('.tree-name'), mv = l.querySelector('.tree-mov'); if (!nm) return true; if (nm.classList.contains('tree-none')) return !mv; return !!mv && mv.getBoundingClientRect().left >= nm.getBoundingClientRect().right - 0.5; })), 'a move icon after every Concept, keyword and alias');
   await moverOf('kw', 'Owls').click(); await wait(250);
-  ok((await moves()).join('|') === 'Move Owls here@Dementia|Move Owls here@Tau|Move Owls here@Sleep|Move Owls here@Rest|Move Owls here@Sleep|New Concept@Sleep', 'Owls: (a dashed + New Concept by In no Concept), under each Concept, or under each keyword (an alias): ' + (await moves()).join('|'));
+  ok((await moves()).join('|') === 'Move Owls here@Dementia|Move Owls here@Tau|Move Owls here@Sleep|Move Owls here@Rest|Move Owls here@Sleep|In no Concept@Sleep', 'Owls: (In no Concept itself a dashed + chip: a Concept of its own), under each Concept, or under each keyword (an alias): ' + (await moves()).join('|'));
   ok(await page.$$eval(T + '.tree-move-here', (n) => n.every((x) => getComputedStyle(x).borderTopStyle === 'dashed' && getComputedStyle(x).borderTopColor === 'rgb(34, 164, 71)')), 'green and dashed');
   await moverOf('kw', 'Owls').click(); await wait(200);
   ok(!(await page.$(T + '.tree-move-here')), 'its icon again: not moving');
@@ -156,7 +156,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).join('|')) === 'Dementia:Tau,Sleep|Rest:Sleep', 'Undo: as before');
   // an alias: to another keyword
   await moverOf('alias', 'MAPT').click(); await wait(250);
-  ok((await moves()).join('|') === 'Move MAPT here@Dementia|Move MAPT here@Sleep|Move MAPT here@Rest|Move MAPT here@Sleep|New Concept@Sleep|Move MAPT here@In no Concept|Move MAPT here@Owls', 'MAPT: a Concept, a keyword (in a Concept or none), or under the other keywords: ' + (await moves()).join('|'));
+  ok((await moves()).join('|') === 'Move MAPT here@Dementia|Move MAPT here@Sleep|Move MAPT here@Rest|Move MAPT here@Sleep|In no Concept@Sleep|Move MAPT here@Sleep|Move MAPT here@Owls', 'MAPT: a Concept, a keyword (in a Concept or none), or under the other keywords: ' + (await moves()).join('|'));
   await page.locator(T + '.tree-move-here').nth(1).click(); await wait(400);
   ok(await page.evaluate(() => TESS.store.aliasesOf('Sleep').join('|') + '/' + TESS.store.aliasesOf('Tau').length) === 'MAPT/0', 'MAPT an alias of Sleep');
   await page.click('.toast-action'); await wait(400);
@@ -164,7 +164,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Night', words: ['Owls'] }])));
   await page.click(TB + '.tree-tool-edit'); await wait(150); await page.click(TB + '.tree-tool-edit'); await wait(200);   // (drawn again)
   await moverOf('kw', 'Tau').click(); await wait(250);
-  ok((await moves()).join('|') === 'Move Tau here@Sleep|Move Tau here@Rest|Move Tau here@Sleep|Move Tau here@Night|Move Tau here@Owls|New Concept@Strigiformes|Move Tau here@In no Concept', 'Tau: a Concept, other Concepts, In no Concept, or under a keyword: ' + (await moves()).join('|'));
+  ok((await moves()).join('|') === 'Move Tau here@Sleep|Move Tau here@Rest|Move Tau here@Sleep|Move Tau here@Night|Move Tau here@Owls|In no Concept@Strigiformes|Move Tau here@Strigiformes', 'Tau: a Concept, other Concepts, In no Concept, or under a keyword: ' + (await moves()).join('|'));
   await page.locator(T + '.tree-move-here').last().click(); await wait(400);
   ok(await page.evaluate(() => TESS.store.concepts()[0].words.join('|')) === 'Sleep' && (await lines()).indexOf('1 Tau 2') > (await lines()).indexOf('0 In no Concept'), 'Tau in no Concept now');
   await page.click('.toast-action'); await wait(400);
@@ -247,6 +247,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const ow = await page.$$eval(T + '.tree-line', (n) => n.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + l.textContent.replace(/\s*\(\d+\)/g, '').replace(/\d+$/, '')));
   const at = ow.indexOf('0 Owls');
   ok(at >= 0 && ow[at + 1] === '1 Tau' && ow.slice(at + 1).every((x) => x !== '1 Owls'), 'the Concept Owls: no leaf named Owls under it: ' + ow.join(' / '));
+  // ---- leaving the tab and coming back: the subtab it was left on (kept while the app runs)
+  await page.click('.tab[data-root=folders]'); await wait(400);
+  await page.click('.tab[data-root=library]'); await wait(600);
+  ok(await page.$eval('.view-library .search-tabs .is-on', (b) => b.getAttribute('data-sub')) === 'tree' && await page.isVisible(T + '.tree-line'), 'back to Search logic: still on Tree');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('tree: ' + passed + ' passed, ' + failed + ' failed');

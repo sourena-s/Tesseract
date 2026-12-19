@@ -1164,10 +1164,12 @@
         return ws.length ? { all: false, words: ws } : null;
       });
       var looseShown = loose.filter(kwShown);
-      var showLoose = words.length ? looseShown.length > 0 : (loose.length || !concepts.length || !!(moving && (movesTo({ kind: 'none' }) || (!only && movesTo({ kind: 'top' })))));
+      // (moving, but no Concept: In no Concept itself a dashed + chip, there to make it a Concept of its own)
+      var canTop = !!(moving && !moving.some(function (m) { return m.info.kind === 'concept'; }) && movesTo({ kind: 'top' }));
+      var showLoose = words.length ? looseShown.length > 0 : (loose.length || !concepts.length || !!(moving && (movesTo({ kind: 'none' }) || canTop)));
       // (one Concept's window: In no Concept only as a place to move to; the No concept window: it alone)
       var looseList = !only || only === ONLY_NONE;
-      if (only && only !== ONLY_NONE) showLoose = !!(moving && movesTo({ kind: 'none' }));
+      if (only && only !== ONLY_NONE) showLoose = !!(moving && (movesTo({ kind: 'none' }) || canTop));
       var lastC = -1;
       cShown.forEach(function (x, i) { if (x) lastC = i; });
       concepts.forEach(function (c, i) {
@@ -1197,9 +1199,9 @@
         lastTop = false;
         var list = words.length ? looseShown : loose;
         var nf = words.length ? null : { key: 'f|none', n: loose.length };
-        var newC = moving && !only && movesTo({ kind: 'top' }) ? h('button.label-chip.tree-move-here.tree-new-concept.is-same', { type: 'button', onclick: guard(function () { moveTo({ kind: 'top' }); }),
-          'aria-label': 'Make ' + (moving.length === 1 ? moving[0].text : moving.length + ' names') + ' a Concept' }, icon('plus', 14), 'New Concept') : null;
-        out.appendChild(line(0, true, [name('tree-none', 'none', 'In no Concept', null, nf, { kind: 'none' }), newC]));
+        var newC = canTop ? h('button.label-chip.tree-move-here.tree-new-concept.is-same', { type: 'button', onclick: guard(function () { moveTo({ kind: 'top' }); }),
+          'aria-label': 'Make ' + (moving.length === 1 ? moving[0].text : moving.length + ' names') + ' a Concept', title: 'A Concept of its own' }, icon('plus', 14), 'In no Concept') : null;
+        out.appendChild(line(0, true, [newC || name('tree-none', 'none', 'In no Concept', null, nf, { kind: 'none' })]));
         lastTop = true;
         if (!(nf && folded[nf.key])) {
           var tailL = editing && !words.length && looseList ? adder('loose', 'keyword', 'Keyword', addLoose) : null;
