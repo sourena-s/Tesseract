@@ -812,12 +812,12 @@
     /** Its window; false (and nothing shown) when it has no keywords under it. */
     function showTree(key, anchor, timed) {
       var x = leavesOf(key);
-      if (!x || !leafGroups(x).length) return false;   // no keywords under it: no window
+      if (!x || !leafGroups(x, true).length) return false;   // (the whole tree, as in the Tree: not only what these papers have)   // no keywords under it: no window
       conceptWindow(anchor, x.name || (labelsFor && labelsFor.names[key]) || key.slice(2), function (box, w) {
         // (a keyword spelled as the Concept is the Concept itself: no branch of its own)
         // singular only: a plural goes on and off with its singular, without a branch of its own
         var cx = leavesOf(w.key) || x;
-        var gs = leafGroups(cx);
+        var gs = leafGroups(cx, true);
         if (!gs.length) { box.appendChild(h('p.kw-hint', 'No keywords here.')); return; }
         gs.forEach(function (g, i) {
           var nm = nameOfLeaf(cx, g.rep);
