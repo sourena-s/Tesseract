@@ -3203,3 +3203,7 @@ body.is-simple .chip-logic-btn { display: none; }
 .concept-window.is-editing { min-height: 214px !important; }
 .concept-window .chip-tree-line { height: auto !important; padding: 1.5px 0; }
 .concept-window .chip-tree-line .cw-count { align-self: flex-start; margin-top: 4px; }
+/* the popup's tree: its lines run on unbroken (room around a tall chip by its margin, inside the line, not the line's padding) */
+.concept-window .chip-tree-line { padding: 0 !important; }
+.concept-window .chip-tree-line > .label-chip { margin: 1.5px 0 !important; }
+.concept-window .chip-tree-line > .cw-alias { padding: 1.5px 0; }
