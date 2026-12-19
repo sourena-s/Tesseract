@@ -345,12 +345,13 @@
             var e = byLabel[l], f = e ? e.f : null;
             var kind = f ? f.kind : 'author';
             // the keyword groups of its query that this paper matched
-            var matched = [];
+            var matched = [], logic = null;
             if (f && (kind === 'journal' || kind === 'author') && !e.all) {
               if (said === null) said = TESS.logic.canon([r.title, r.abstract].join(' '));
               matched = e.rule.words(said);
+              logic = e.rule.explain(said);   // (the logic itself, AND and OR, when more than one word was asked for)
             }
-            return { key: 'r:' + U.fold(l), name: kind === 'author' ? displayName(l) : kind === 'journal' ? shortJournal(l) : l, role: kind === 'author' ? 'published' : kind === 'journal' ? 'journal' : 'search', matched: matched };
+            return { logic: logic, key: 'r:' + U.fold(l), name: kind === 'author' ? displayName(l) : kind === 'journal' ? shortJournal(l) : l, role: kind === 'author' ? 'published' : kind === 'journal' ? 'journal' : 'search', matched: matched };
           }) };
       }));
     }

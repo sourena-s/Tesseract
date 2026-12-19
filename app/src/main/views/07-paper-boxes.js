@@ -108,9 +108,42 @@
       // Concepts and keywords that brought it in are (a search: its name too)
       if (role === 'published' && !words.length) return;
       var who = role === 'published' ? null : [tags(list), h('span', ROLE[role])];
+      function wordTag(w, faint) {
+        var t = w.charAt(0) === '@' ? conceptTag(w.slice(1), 'span.ltag', null, true) : h('span.ltag', { style: '--c:' + labelColour(w) }, w);
+        if (faint) t.classList.add('is-unmet');
+        return t;
+      }
+      // a search logic of more than one word (AND, OR): the logic itself, its words the paper has bright, the others faint
+      var lg = [];
+      list.forEach(function (src) {
+        (src.logic || []).forEach(function (line) {
+          var key = line.map(function (p) { return p.map(function (x) { return U.fold(x.term); }).join('|'); }).join('&');
+          if (lg.some(function (y) { return y.key === key; })) return;
+          lg.push({ key: key, line: line });
+        });
+      });
+      var asLogic = !simple() && lg.length && (lg.length > 1 || lg.some(function (y) { return y.line.length > 1 || y.line.some(function (p) { return p.length > 1; }); }));
+      function op(w) { return h('span.src-op', w); }
+      function logicNodes() {
+        var out = [];
+        lg.forEach(function (y, li) {
+          if (li) out.push(op('OR'));
+          var many = lg.length > 1 && y.line.length > 1;
+          if (many) out.push(h('span.src-paren', '('));
+          y.line.forEach(function (p, pi) {
+            if (pi) out.push(op('AND'));
+            if (p.length > 1) out.push(h('span.src-paren', '('));
+            p.forEach(function (x, xi) { if (xi) out.push(op('OR')); out.push(wordTag(x.term, !x.hit)); });
+            if (p.length > 1) out.push(h('span.src-paren', ')'));
+          });
+          if (many) out.push(h('span.src-paren', ')'));
+        });
+        return out;
+      }
       lines.push(h('span.pcard-src',
         who ? h('span.src-who', who) : null,
-        words.length ? h('span.src-matched', words.map(function (w) { return w.charAt(0) === '@' ? conceptTag(w.slice(1), 'span.ltag', null, true) : h('span.ltag', { style: '--c:' + labelColour(w) }, w); })) : null));
+        asLogic ? h('span.src-matched.is-logic', logicNodes())
+          : words.length ? h('span.src-matched', words.map(function (w) { return wordTag(w); })) : null));
     }
     var srcs = x.sources || [];
     pool('published', srcs.filter(function (s) { return s.role === 'published' || s.role === 'journal'; }));
@@ -364,6 +397,20 @@
       if (s0.dx > 0 && ctx.panel && s0.level > 0) { if (ctx.saveBySwipe) togglePanel(card, x, ctx); else swipeTools(card, x, ctx); return; }
       if (s0.dx > 0 && !ctx.panel && s0.level > 0) ctx.add(x, card);
     }
+    // with a mouse (a computer): two buttons doing what a swipe right and a swipe left do (shown only with a mouse: app.css)
+    function act(dir) {
+      if (panelCard && panelCard !== card) closePanel(panelCard);
+      st = { x: 0, y: 0, id: -1, on: true, dx: dir * step(), level: 0 };
+      show(st.dx);
+      st.dx = dir * step();
+      end(true);
+    }
+    var rightIcon = ctx.saveBySwipe ? 'plus' : ctx.panel ? 'share' : 'plus';
+    var rightWord = ctx.saveBySwipe ? 'Save to your Personal library (as a swipe right)' : ctx.panel ? 'Share (as a swipe right)' : 'Add to your library (as a swipe right)';
+    var leftWord = (ctx.left ? 'Remove' : ctx.leftWord || 'Out of scope') + ' (as a swipe left)';
+    head.appendChild(h('span.pcard-swipe-btns',
+      ctx.noLeft ? null : h('button.pcard-swipe-btn.is-left', { type: 'button', title: leftWord, 'aria-label': leftWord, onclick: guard(function (e) { e.stopPropagation(); act(-1); }) }, icon(ctx.left ? 'trash' : 'close', 15)),
+      h('button.pcard-swipe-btn.is-right', { type: 'button', title: rightWord, 'aria-label': rightWord, onclick: guard(function (e) { e.stopPropagation(); act(1); }) }, icon(rightIcon, 15))));
     // a red paper (out of scope, or to be removed) does not swipe: a tap keeps it (before anything else hears the tap)
     function isRed() { return card.classList.contains('is-low') || card.classList.contains('is-doomed'); }
     var redDown = null;   // where the finger last went down on the paper (a tap moves less than 10px)

@@ -3250,3 +3250,23 @@ html[data-theme="day"] .fold-handle .split-knob::before { box-shadow: 0 2px 6px 
 .fold-handle .split-knob.is-edge .split-knob-grip span { background: #111 !important; }
 .fold-handle .split-knob.is-edge { opacity: 1 !important; }
 .view.split-full > .fold-handle .split-knob { bottom: -12px !important; }
+/* the search logic that brought a paper in: its words (the ones the paper lacks faint), AND / OR small between them */
+.src-matched.is-logic { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 3px; }
+.src-op { font-size: var(--fs-xxs); font-weight: 600; color: var(--text-3); letter-spacing: .02em; }
+.src-paren { font-size: var(--fs-xs); color: var(--text-3); }
+.src-matched .ltag.is-unmet { opacity: .45; }
+/* the knob: no yellow, at the ends either */
+.fold-handle .split-knob.is-edge::before { background: var(--raised, #2a2a2e) !important; border-color: var(--text-3) !important; }
+.fold-handle .split-knob.is-edge .split-knob-grip span { background: var(--text-2, var(--text)) !important; }
+.fold-handle .split-knob.is-dragging::before { background: var(--raised, #2a2a2e) !important; border-color: var(--text-2, var(--text)) !important; }
+/* a paper's swipe, by mouse: two small buttons at the end of its head (only with a mouse) */
+.pcard-swipe-btns { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .pcard-swipe-btns { display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+  .pcard-swipe-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--text-2, var(--text)); cursor: pointer; opacity: .55; }
+  .pcard:hover .pcard-swipe-btn { opacity: 1; }
+  .pcard-swipe-btn.is-left:hover { color: var(--danger); border-color: var(--danger); }
+  .pcard-swipe-btn.is-right:hover { color: #34c759; border-color: #34c759; }
+  .pcard.is-low .pcard-swipe-btn.is-left, .pcard.is-doomed .pcard-swipe-btn.is-left { display: none; }
+}
+@media (hover: hover) and (pointer: fine) { .pcard.has-dots .pcard-swipe-btns { margin-right: 32px; } }
