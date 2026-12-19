@@ -19,7 +19,7 @@
 
 html {
   /* one type scale: every font-size in the app is one of these */
-  --fs-xxs: 10.5px;  /* a paper card's keywords only (the owner's choice: as small and close together as they go) */
+  --fs-xxs: 10.5px;  /* a paper card's keywords, and the trees' paper counts (the owner's choice) */
   --fs-xs: 12px;     /* labels, badges, small print (nothing smaller, but the cards' keywords) */
   --fs-s: 13px;      /* meta lines, hints */
   --fs-m: 14px;      /* controls, paper titles */
@@ -3178,3 +3178,15 @@ body.is-simple .chip-logic-btn { display: none; }
 /* paper counts in the trees: small, in brackets */
 .concept-window .cw-count { flex: none; margin-left: 4px; color: var(--text-3); font-size: var(--fs-xs); line-height: 1; align-self: center; }
 .tree-count.is-paren { margin-left: 3px; }
+/* the popup's buttons: clear of its scrollbar, each in a grey box */
+.concept-window .cw-tools, .concept-window .tree-toolbox { right: 9px !important; }
+.concept-window .cw-tool, .concept-window .tree-tool { box-sizing: border-box; border: 1px solid var(--text-3) !important; border-radius: 4px !important; background: var(--raised) !important; }
+.concept-window .cw-tool.is-on, .concept-window .tree-tool[aria-pressed="true"] { border-color: var(--c) !important; }
+.concept-window { padding-right: 46px !important; }
+/* paper counts: smaller still */
+.concept-window .cw-count, .tree-count.is-paren { font-size: var(--fs-xxs); }
+/* a name being typed (new or renamed): just where the name is, in its own type and size, as high as a line */
+.kw-tree .tree-add-box { margin: 0 0 0 2px !important; align-self: flex-start; height: var(--tree-h); }
+.kw-tree .tree-add-box .org-chip-edit { box-sizing: border-box; height: 18px !important; min-height: 0 !important; padding: 0 5px !important; font: inherit !important; line-height: 16px !important; border-radius: 5px !important; border-width: 1px; }
+.kw-tree .tree-add-box .org-kw-ok, .kw-tree .tree-add-box .org-kw-no { width: 18px !important; height: 18px !important; min-height: 0 !important; padding: 0 !important; }
+.kw-tree .tree-add-box .org-kw-ok .icon, .kw-tree .tree-add-box .org-kw-no .icon { width: 12px; height: 12px; }

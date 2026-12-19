@@ -38,7 +38,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let t = await lines();
   ok(t.join('|') === '0 Dementia|1 Tau 2|2 MAPT|1 Sleep 1|0 Rest|1 Sleep 1|0 In no Concept|1 Owls 1', 'the tree, with paper counts (no + Concept outside edit mode): ' + t.join(' / '));
   ok(await page.$$eval(T + '.tree-line', (n) => n.every((l) => l.getBoundingClientRect().height <= 18.5)), 'the lines close together (18px)');
-  ok((await parens()).join('|') === 'Dementia(2)|Tau(2)|MAPT(0)|Sleep(1)|Rest(1)|Sleep(1)|In no Concept|Owls(1)' && await page.$eval(T + '.tree-count.is-paren', (c) => getComputedStyle(c).fontSize) === '12px', 'paper counts in brackets, small: ' + (await parens()).join('|'));
+  ok((await parens()).join('|') === 'Dementia(2)|Tau(2)|MAPT(0)|Sleep(1)|Rest(1)|Sleep(1)|In no Concept|Owls(1)' && await page.$eval(T + '.tree-count.is-paren', (c) => getComputedStyle(c).fontSize) === '10.5px', 'paper counts in brackets, small: ' + (await parens()).join('|'));
   ok(!(await page.$(T + '.tree-twist')) && !(await page.$(T + '.tree-also')) && await page.$$eval(T + '.tree-cell:not(.is-blank)', (n) => n.every((c) => { const a = c.getBoundingClientRect(), l = c.parentNode.getBoundingClientRect(); return Math.abs(a.height - l.height) < 0.5; })), 'no arrows, no "also in": lines joined from line to line');
   const geo = await page.evaluate((sel) => {
     const c = Array.from(document.querySelectorAll(sel + '.tree-head-cell'));
@@ -129,7 +129,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const moverOf = (cls, name) => page.locator(T + '.tree-line', { has: page.locator('.tree-' + cls, { hasText: new RegExp('^' + name + '$') }) }).first().locator('.tree-mov');
   ok(await page.$$eval(T + '.tree-line', (n) => n.every((l) => { const nm = l.querySelector('.tree-name'), mv = l.querySelector('.tree-mov'); if (!nm) return true; if (nm.classList.contains('tree-none')) return !mv; return !!mv && mv.getBoundingClientRect().left >= nm.getBoundingClientRect().right - 0.5; })), 'a move icon after every Concept, keyword and alias');
   await moverOf('kw', 'Owls').click(); await wait(250);
-  ok((await moves()).join('|') === 'Make Owls a Concept@|Move Owls here@Dementia|Move Owls here@Tau|Move Owls here@Sleep|Move Owls here@Rest|Move Owls here@Sleep', 'Owls: a Concept of its own, under each Concept, or under each keyword (an alias): ' + (await moves()).join('|'));
+  ok((await moves()).join('|') === 'Move Owls here@Dementia|Move Owls here@Tau|Move Owls here@Sleep|Move Owls here@Rest|Move Owls here@Sleep|New Concept@Sleep', 'Owls: (a dashed + New Concept by In no Concept), under each Concept, or under each keyword (an alias): ' + (await moves()).join('|'));
   ok(await page.$$eval(T + '.tree-move-here', (n) => n.every((x) => getComputedStyle(x).borderTopStyle === 'dashed' && getComputedStyle(x).borderTopColor === 'rgb(34, 164, 71)')), 'green and dashed');
   await moverOf('kw', 'Owls').click(); await wait(200);
   ok(!(await page.$(T + '.tree-move-here')), 'its icon again: not moving');
@@ -140,12 +140,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(await page.evaluate(() => TESS.store.concepts()[1].words.join('|')) === 'Sleep', 'Undo: out of Rest again');
   // a level down: Owls an alias of Tau (its papers get Tau)
   await moverOf('kw', 'Owls').click(); await wait(250);
-  await page.locator(T + '.tree-move-here').nth(2).click(); await wait(400);
+  await page.locator(T + '.tree-move-here').nth(1).click(); await wait(400);
   ok(await page.evaluate(() => TESS.store.aliasesOf('Tau').join('|') + '/' + TESS.store.tagCounts().map((t) => t.tag).filter((t) => t !== 'Owls').length) === 'Owls|MAPT|Night birds|Strigiformes/4' && !(await page.evaluate(() => TESS.store.tagCounts().some((t) => t.tag === 'Owls'))), 'Owls down: an alias of Tau, its papers have Tau');
   await page.click('.toast-action'); await wait(400);
   // a level up: Tau a Concept of its own, its alias MAPT its keyword
   await moverOf('kw', 'Tau').click(); await wait(250);
-  await page.locator(T + '.tree-move-here', { hasText: 'Make Tau a Concept' }).click(); await wait(400);
+  await page.locator(T + '.tree-new-concept').click(); await wait(400);
   ok(await page.evaluate(() => JSON.stringify(TESS.store.concepts().map((c) => c.name + ':' + c.words.join(','))) + '/' + TESS.store.aliasesOf('Tau').length) === '["Tau:Tau,MAPT","Dementia:Sleep","Rest:Sleep"]/0', 'Tau up: a Concept, MAPT its keyword, out of Dementia');
   await page.click('.toast-action'); await wait(400);
   // a Concept down: Rest a keyword in Dementia, its keywords merged into it as aliases
@@ -156,15 +156,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(await page.evaluate(() => TESS.store.concepts().map((c) => c.name + ':' + c.words.join(',')).join('|')) === 'Dementia:Tau,Sleep|Rest:Sleep', 'Undo: as before');
   // an alias: to another keyword
   await moverOf('alias', 'MAPT').click(); await wait(250);
-  ok((await moves()).join('|') === 'Make MAPT a Concept@|Move MAPT here@Dementia|Move MAPT here@Sleep|Move MAPT here@Rest|Move MAPT here@Sleep|Move MAPT here@In no Concept|Move MAPT here@Owls', 'MAPT: a Concept, a keyword (in a Concept or none), or under the other keywords: ' + (await moves()).join('|'));
-  await page.locator(T + '.tree-move-here').nth(2).click(); await wait(400);
+  ok((await moves()).join('|') === 'Move MAPT here@Dementia|Move MAPT here@Sleep|Move MAPT here@Rest|Move MAPT here@Sleep|New Concept@Sleep|Move MAPT here@In no Concept|Move MAPT here@Owls', 'MAPT: a Concept, a keyword (in a Concept or none), or under the other keywords: ' + (await moves()).join('|'));
+  await page.locator(T + '.tree-move-here').nth(1).click(); await wait(400);
   ok(await page.evaluate(() => TESS.store.aliasesOf('Sleep').join('|') + '/' + TESS.store.aliasesOf('Tau').length) === 'MAPT/0', 'MAPT an alias of Sleep');
   await page.click('.toast-action'); await wait(400);
   // a keyword out of its Concept
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Night', words: ['Owls'] }])));
   await page.click(TB + '.tree-tool-edit'); await wait(150); await page.click(TB + '.tree-tool-edit'); await wait(200);   // (drawn again)
   await moverOf('kw', 'Tau').click(); await wait(250);
-  ok((await moves()).join('|') === 'Make Tau a Concept@|Move Tau here@Sleep|Move Tau here@Rest|Move Tau here@Sleep|Move Tau here@Night|Move Tau here@Owls|Move Tau here@In no Concept', 'Tau: a Concept, other Concepts, In no Concept, or under a keyword: ' + (await moves()).join('|'));
+  ok((await moves()).join('|') === 'Move Tau here@Sleep|Move Tau here@Rest|Move Tau here@Sleep|Move Tau here@Night|Move Tau here@Owls|New Concept@Strigiformes|Move Tau here@In no Concept', 'Tau: a Concept, other Concepts, In no Concept, or under a keyword: ' + (await moves()).join('|'));
   await page.locator(T + '.tree-move-here').last().click(); await wait(400);
   ok(await page.evaluate(() => TESS.store.concepts()[0].words.join('|')) === 'Sleep' && (await lines()).indexOf('1 Tau 2') > (await lines()).indexOf('0 In no Concept'), 'Tau in no Concept now');
   await page.click('.toast-action'); await wait(400);

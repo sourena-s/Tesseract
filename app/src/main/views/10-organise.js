@@ -1150,9 +1150,7 @@
       })]));
       // and beside it + keyword: a keyword in no Concept
       if (editing && !only) out.appendChild(line(0, false, [adder('loose0', 'keyword', 'Keyword', addLoose)]));
-      // moving: up to a Concept of its own
-      var hereTop = moving && !only ? moveHere({ kind: 'top' }) : null;
-      if (hereTop) out.appendChild(line(0, false, [hereTop]));
+      // (moving: up to a Concept of its own, by In no Concept at the bottom: a dashed + New Concept)
       // what the find box keeps
       function kwShown(w) { return !words.length || hit(words, withAliases([w])); }
       // (a keyword spelled as its Concept is the Concept itself: never a leaf of its own, so it cannot be deleted
@@ -1166,7 +1164,7 @@
         return ws.length ? { all: false, words: ws } : null;
       });
       var looseShown = loose.filter(kwShown);
-      var showLoose = words.length ? looseShown.length > 0 : (loose.length || !concepts.length || !!(moving && movesTo({ kind: 'none' })));
+      var showLoose = words.length ? looseShown.length > 0 : (loose.length || !concepts.length || !!(moving && (movesTo({ kind: 'none' }) || (!only && movesTo({ kind: 'top' })))));
       // (one Concept's window: In no Concept only as a place to move to; the No concept window: it alone)
       var looseList = !only || only === ONLY_NONE;
       if (only && only !== ONLY_NONE) showLoose = !!(moving && movesTo({ kind: 'none' }));
@@ -1199,7 +1197,9 @@
         lastTop = false;
         var list = words.length ? looseShown : loose;
         var nf = words.length ? null : { key: 'f|none', n: loose.length };
-        out.appendChild(line(0, true, [name('tree-none', 'none', 'In no Concept', null, nf, { kind: 'none' })]));
+        var newC = moving && !only && movesTo({ kind: 'top' }) ? h('button.label-chip.tree-move-here.tree-new-concept.is-same', { type: 'button', onclick: guard(function () { moveTo({ kind: 'top' }); }),
+          'aria-label': 'Make ' + (moving.length === 1 ? moving[0].text : moving.length + ' names') + ' a Concept' }, icon('plus', 14), 'New Concept') : null;
+        out.appendChild(line(0, true, [name('tree-none', 'none', 'In no Concept', null, nf, { kind: 'none' }), newC]));
         lastTop = true;
         if (!(nf && folded[nf.key])) {
           var tailL = editing && !words.length && looseList ? adder('loose', 'keyword', 'Keyword', addLoose) : null;
