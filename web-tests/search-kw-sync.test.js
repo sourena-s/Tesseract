@@ -5,7 +5,7 @@
  * Run: node web-tests/search-kw-sync.test.js   (Playwright)
  */
 'use strict';
-const { openApp, dragFold } = require('./harness');
+const { openApp, dragFold, splitTap } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -60,7 +60,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   await page.fill('.view-folders .search-input', ''); await wait(500);
 
   // ---- the chips open: the first page shows the matches itself, each Concept with its keywords' tree, and the row waits
-  if (!(await page.$('.view-folders .fold-handle.is-open'))) { await page.click('.view-folders .split-knob'); await wait(500); }
+  if (!(await page.$('.view-folders .fold-handle.is-open'))) { await splitTap(page, '.view-folders'); await wait(500); }
   await page.fill('.view-folders .search-input', 'gli'); await wait(600);
   const tree = await page.evaluate(() => { const b = document.querySelector('.view-folders .kw-page1 .chip-tree-box'); return b ? b.querySelector('.is-concept').textContent + ':' + [...b.querySelectorAll('.chip-tree .label-chip')].map((c) => c.textContent).join(',') : ''; });
   ok(tree === 'Glia:Microglia,Astrocytes' && !(await page.isVisible(row)), 'three letters, chips open: the Concept with its keywords\u2019 tree, no row: ' + tree);
@@ -113,13 +113,13 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   ok(!(await page.$('.concept-window')), 'its close button: the window goes');
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().map((c) => c.name === 'Glia' ? { name: 'Glia', words: ['Glia', 'Microglia', 'Astrocytes'] } : c)));
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
-  // a Concept with nothing under it, held: switched as by a tap, no window
+  // a Concept with nothing under it, held: its window all the same (a tree of one, to add keywords to it); not switched on
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Empty', words: ['Empty'] }])));
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
   const eb = await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Empty$/ }).boundingBox();
   if (eb) { await page.mouse.move(eb.x + 8, eb.y + 5); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(400); }
-  ok(eb && !(await page.$('.concept-window')) && await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Empty$/ }).evaluate((c) => c.classList.contains('is-on')), 'nothing under it, held: on, no window');
-  await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Empty$/ }).click(); await wait(300);
+  ok(eb && (await page.$$eval('.concept-window .tree-concept', (n) => n.map((x) => x.textContent).join())) === 'Empty' && !(await page.$('.concept-window .tree-kw')) && !(await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Empty$/ }).evaluate((c) => c.classList.contains('is-on'))), 'nothing under it, held: its window, the tree of one; not switched on');
+  await page.click('.concept-window .cw-close'); await wait(300);
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().filter((c) => c.name !== 'Empty')));
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
   await page.locator('.view-folders .kw-page1 .label-chip', { hasText: /^Glia$/ }).click(); await wait(400);
@@ -138,7 +138,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().filter((c) => c.name !== 'Sleep')));
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
   // folded: the matches show in a row under the search
-  await page.click('.view-folders .split-knob'); await wait(500);
+  if (await page.$('.view-folders .fold-handle.is-open')) { await splitTap(page, '.view-folders'); await wait(500); }
 
   // ---- the search box
   await page.fill('.view-folders .search-input', 'gl'); await wait(500);
@@ -171,7 +171,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
   const st = () => page.evaluate(() => { const v = document.querySelector('.view-folders'), f = v.querySelector('.fold-handle'), b = f.querySelector('.split-knob');
     return (!f.classList.contains('is-open') ? 'up' : v.classList.contains('split-full') ? 'down' : 'middle') + (b.classList.contains('is-edge') ? '*' : ''); });
-  if ((await st()).indexOf('up') !== 0) { await page.click('.view-folders .split-knob'); await wait(400); }
+  if ((await st()).indexOf('up') !== 0) { await splitTap(page, '.view-folders'); await wait(400); }
   ok(await st() === 'up*', 'folded up: the button bright yellow');
   await dragFold(page, '.view-folders', 1); await wait(500);
   ok(await st() === 'middle', 'dragged down: the middle, the button as before');
@@ -194,14 +194,14 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   await wait(3300);
   ok(await page.$eval('.view-folders .split-knob', (k) => k.classList.contains('is-faint') && getComputedStyle(k).opacity < 0.5), 'the knob faint after a few seconds');
   const kb = await page.$eval('.view-folders .split-knob', (k) => { const r = k.getBoundingClientRect(); return [r.width, r.height]; });
-  ok(kb[0] >= 36 && kb[1] >= 20 && kb[1] <= 24, 'the knob: small and squared, on the line (' + kb + ')');
+  ok(kb[0] >= 24 && kb[1] >= 28, 'a grip: slim, but big enough for a thumb (' + kb + ')');
   await dragFold(page, '.view-folders', 1, 2000); await wait(500);
   ok(await st() === 'down*' && !(await page.isVisible('.view-folders .view-body')), 'dragged down again: the chips alone, the button bright yellow');
   await dragFold(page, '.view-folders', -1, 200); await wait(500);
   ok(await st() === 'middle', 'dragged up: in between again');
   await dragFold(page, '.view-folders', -1, 2000); await wait(500);
   ok(await st() === 'up*', 'dragged to the top: folded');
-  await page.click('.view-folders .split-knob'); await wait(500);
+  await splitTap(page, '.view-folders'); await wait(500);
   ok(await st() === 'middle', 'a tap: open again');
   const ib = await page.locator('.view-folders .labels-inner').boundingBox();
   await page.mouse.click(ib.x + ib.width - 4, ib.y + ib.height - 4); await wait(500);

@@ -3,7 +3,7 @@
  * two of them in both, and no Uncategorized; in both libraries. Run: node web-tests/chip-boxes.test.js
  */
 'use strict';
-const { openApp, dragFold } = require('./harness');
+const { openApp, dragFold, splitTap } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -61,7 +61,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await pageTo('.view-feed', 0); await wait(700);
   const ftap = async (k) => { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k + '$') }).first().evaluate((c) => c.click()); await wait(500); };
   await ftap('Dementia'); await wait(800);
-  if (!(await page.$('.view-feed .fold-handle.is-open'))) { await page.click('.view-feed .split-knob'); await wait(500); }   // (the chips in sight to hold one)
+  if (!(await page.$('.view-feed .fold-handle.is-open'))) { await splitTap(page, '.view-feed'); await wait(500); }   // (the chips in sight to hold one)
   await hold('.view-feed .feed-pages > :nth-child(1) .label-chip', 'Dementia');
   ok((await page.$$eval('.concept-window .tree-kw', (n) => n.map((c) => c.textContent + (c.classList.contains('is-picked') ? '+' : '')).sort())).join() === 'Amyloid+,Tau+', 'Public, Dementia on: its tree in a window, its leaves on');
   await page.locator('.concept-window .tree-kw', { hasText: /^Amyloid$/ }).evaluate((c) => c.click()); await wait(500); await ftap('Eyes');
