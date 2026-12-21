@@ -123,7 +123,9 @@
         var tx = d.transaction(DB_STORE, 'readwrite');
         tx.objectStore(DB_STORE).put(value, key);
         tx.oncomplete = function () { resolve(true); };
-        tx.onerror = function () { resolve(false); };
+        tx.onerror = tx.onabort = function () { resolve(false); };
+        // at once: a page that is closing or reloading is gone before the browser would commit by itself
+        if (tx.commit) { try { tx.commit(); } catch (e) { /* it commits by itself */ } }
       });
     }, function () { return false; });
   }

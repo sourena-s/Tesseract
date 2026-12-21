@@ -44,7 +44,7 @@
       .filter(function (r) { return r.bottom > box.top && r.top < box.bottom && r.right > left - 8 && r.left < right + 8; });
     var parentTop = hb.top - hd.offsetTop;   // the head's offset parent, on screen
     var homeY = parentTop + hd.home + (b.top - hb.top);
-    var GAP = 7;   // (well clear of the chips above and below it)
+    var GAP = 6;   // (well clear of the chips above and below it)
     function free(y) { return !chips.some(function (r) { return r.bottom > y - GAP && r.top < y + hgt + GAP; }); }
     var best = null;
     for (var d = 0; d <= box.height; d += 4) {
@@ -380,13 +380,13 @@
       { icon: 'import', label: 'Add papers', hint: 'A file, links or DOIs, PDFs, a backup', action: guard(openAddSheet) });
     // the Simple version: adding papers, the settings, your account, the tour and the way to Advanced; no other
     // people's libraries, AI or reading network
-    if (simple()) items.push(sep, { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
+    if (simple()) items.push(sep, { icon: 'settings', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
     else {
       // Libraries: yours, and those of people you follow that are open to you
       items.push({ icon: 'person', label: 'Libraries', hint: 'Yours and those shared with you', action: guard(function () { openLibraries(); }) }, sep);
       if (!visiting) items.push(
         { icon: 'sparkle', label: 'AI services', hint: T.configured() ? T.picked().map(function (p) { return p.name; }).join(', ') : 'Not set up', action: guard(openTagSetup) },
-        { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
+        { icon: 'settings', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
     }
     if (P && P.menuItems) items = items.concat(P.menuItems(), [sep]);
     if (!visiting) items.push(modeItem());

@@ -283,7 +283,8 @@
         count.textContent = res.exact || res.failed ? '' : res.total.toLocaleString('en');
         if (res.exact) say('Found by its ' + (O.oneId(q).doi ? 'DOI' : 'ID') + ', from ' + res.source + '.');
         else if (res.failed) say(plural(shown, 'paper') + ' from ' + res.source + '.' + why, key);
-        else say(res.total > shown ? 'The ' + shown + ' that fit best.' : plural(shown, 'paper') + '.');
+        else if (res.total > shown) say('The ' + shown + ' that fit best.');
+        else D.clear(status);   // (all of them: their number is beside Papers already)
       }), { page: page });
     }
     more.addEventListener('click', guard(function () { page++; more.disabled = true; more.textContent = 'Searching\u2026'; load(); }));

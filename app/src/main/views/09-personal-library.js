@@ -376,7 +376,7 @@
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
       node.style.minWidth = ''; node.style.minHeight = '';   // (just as large as its tree: edit mode may make it larger)
-      var width = node.offsetWidth;
+      var width = Math.ceil(node.getBoundingClientRect().width) + 1;   // (rounded up: half a pixel less wraps a name)
       // under the chip, further left only to fit (never for the first chip in a row: it stays straight under it)
       var first = firstInRow();
       if (first) node.style.maxWidth = Math.max(160, vw - r.left - 8) + 'px';

@@ -347,7 +347,7 @@
       .filter(function (r) { return r.bottom > box.top && r.top < box.bottom && r.right > left - 8 && r.left < right + 8; });
     var parentTop = hb.top - hd.offsetTop;   // the head's offset parent, on screen
     var homeY = parentTop + hd.home + (b.top - hb.top);
-    var GAP = 7;   // (well clear of the chips above and below it)
+    var GAP = 6;   // (well clear of the chips above and below it)
     function free(y) { return !chips.some(function (r) { return r.bottom > y - GAP && r.top < y + hgt + GAP; }); }
     var best = null;
     for (var d = 0; d <= box.height; d += 4) {
@@ -683,13 +683,13 @@
       { icon: 'import', label: 'Add papers', hint: 'A file, links or DOIs, PDFs, a backup', action: guard(openAddSheet) });
     // the Simple version: adding papers, the settings, your account, the tour and the way to Advanced; no other
     // people's libraries, AI or reading network
-    if (simple()) items.push(sep, { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
+    if (simple()) items.push(sep, { icon: 'settings', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
     else {
       // Libraries: yours, and those of people you follow that are open to you
       items.push({ icon: 'person', label: 'Libraries', hint: 'Yours and those shared with you', action: guard(function () { openLibraries(); }) }, sep);
       if (!visiting) items.push(
         { icon: 'sparkle', label: 'AI services', hint: T.configured() ? T.picked().map(function (p) { return p.name; }).join(', ') : 'Not set up', action: guard(openTagSetup) },
-        { icon: 'more', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
+        { icon: 'settings', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
     }
     if (P && P.menuItems) items = items.concat(P.menuItems(), [sep]);
     if (!visiting) items.push(modeItem());
@@ -1776,7 +1776,8 @@
         count.textContent = res.exact || res.failed ? '' : res.total.toLocaleString('en');
         if (res.exact) say('Found by its ' + (O.oneId(q).doi ? 'DOI' : 'ID') + ', from ' + res.source + '.');
         else if (res.failed) say(plural(shown, 'paper') + ' from ' + res.source + '.' + why, key);
-        else say(res.total > shown ? 'The ' + shown + ' that fit best.' : plural(shown, 'paper') + '.');
+        else if (res.total > shown) say('The ' + shown + ' that fit best.');
+        else D.clear(status);   // (all of them: their number is beside Papers already)
       }), { page: page });
     }
     more.addEventListener('click', guard(function () { page++; more.disabled = true; more.textContent = 'Searching\u2026'; load(); }));
@@ -7772,18 +7773,52 @@
   var labelUsed = null;
   function labelColour(tag) {
     var k = U.fold(tag);
-    if (!labelMap) { try { labelMap = JSON.parse(S.getMeta('label_colours', '{}')) || {}; } catch (e) { labelMap = {}; } labelUsed = null; }
+    if (k === 'no concept') return '#94949f';   // (not a Concept: a plain grey, no Concept's colour)
+    if (!labelMap) { try { labelMap = JSON.parse(S.getMeta('label_colours', '{}')) || {}; } catch (e) { labelMap = {}; } labelUsed = null; spreadConcepts(); }
     if (labelMap[k] === undefined) {
       // how often each colour is used: counted once, then kept up to date (not counted again for every new keyword)
       if (!labelUsed) { labelUsed = {}; Object.keys(labelMap).forEach(function (x) { labelUsed[labelMap[x]] = (labelUsed[labelMap[x]] || 0) + 1; }); }
       var used = labelUsed;
-      var best = 0;
-      for (var i = 1; i < LABEL_COLOURS.length; i++) if ((used[i] || 0) < (used[best] || 0)) best = i;
+      // a Concept: first a colour no other Concept has (their chips and boxes are side by side)
+      var taken = null;
+      S.concepts().forEach(function (c) { if (U.fold(c.name) === k) taken = conceptColoursUsed(k); });
+      var best = leastUsed(taken, used);
       labelMap[k] = best;
       used[best] = (used[best] || 0) + 1;
-      if (!labelSave) labelSave = root.setTimeout(function () { labelSave = null; S.setMeta('label_colours', JSON.stringify(labelMap)); }, 0);
+      saveLabels();
     }
     return LABEL_COLOURS[labelMap[k] % LABEL_COLOURS.length];
+  }
+  function saveLabels() {
+    if (!labelSave) labelSave = root.setTimeout(function () { labelSave = null; S.setMeta('label_colours', JSON.stringify(labelMap)); }, 0);
+  }
+  /** The colour used least: by Concepts (taken) first, then by all labels (used). */
+  function leastUsed(taken, used) {
+    var best = 0;
+    function n(i) { return (taken && taken[i] || 0) * 1e6 + (used[i] || 0); }
+    for (var i = 1; i < LABEL_COLOURS.length; i++) if (n(i) < n(best)) best = i;
+    return best;
+  }
+  /** How many Concepts have each colour (but the Concept k). */
+  function conceptColoursUsed(k) {
+    var out = {};
+    S.concepts().forEach(function (c) { var f = U.fold(c.name), i = labelMap[f]; if (f !== k && i !== undefined) out[i] = (out[i] || 0) + 1; });
+    return out;
+  }
+  /** Two Concepts of one colour while others are free: the later one gets a free one (once, when the colours are read). */
+  function spreadConcepts() {
+    var seen = {}, all = {}, changed = false;
+    Object.keys(labelMap).forEach(function (x) { all[labelMap[x]] = (all[labelMap[x]] || 0) + 1; });
+    S.concepts().forEach(function (c) {
+      var f = U.fold(c.name), i = labelMap[f];
+      if (i === undefined) return;
+      if (seen[i]) {
+        var taken = conceptColoursUsed(f), free = leastUsed(taken, all);
+        if (!taken[free]) { all[i]--; all[free] = (all[free] || 0) + 1; labelMap[f] = i = free; changed = true; }
+      }
+      seen[i] = 1;
+    });
+    if (changed) saveLabels();
   }
 
   // a paper box with the keyboard's focus (reached with Tab): Enter or Space opens or closes it, as a tap does
@@ -8843,7 +8878,7 @@
       var vw = root.innerWidth, vh = root.innerHeight;
       node.style.maxWidth = (vw - 16) + 'px';    // as wide as its tree needs (at most the screen)
       node.style.minWidth = ''; node.style.minHeight = '';   // (just as large as its tree: edit mode may make it larger)
-      var width = node.offsetWidth;
+      var width = Math.ceil(node.getBoundingClientRect().width) + 1;   // (rounded up: half a pixel less wraps a name)
       // under the chip, further left only to fit (never for the first chip in a row: it stays straight under it)
       var first = firstInRow();
       if (first) node.style.maxWidth = Math.max(160, vw - r.left - 8) + 'px';

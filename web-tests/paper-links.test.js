@@ -84,7 +84,7 @@ const NEURON = { id: 'https://openalex.org/W4414671868', doi: 'https://doi.org/1
   ok(await pub.locator('.pcard-toolwin .pcard-read').isVisible() && await pub.locator('.pcard-toolwin .pcard-link').isVisible(), 'and its window: PDF and link');
   // the citation: the author you read in yellow, after the first author; no line naming who brought it in
   const cite = await pub.evaluate((c) => ({ meta: c.querySelector('.pcard-meta').textContent, hit: [...c.querySelectorAll('.pcard-meta .cite-hit')].map((x) => x.textContent + ':' + getComputedStyle(x).color).join('|'), src: c.querySelector('.pcard-tags').textContent }));
-  ok(/^Keller, Alba et al\. \(2026\) Neuron/.test(cite.meta) && cite.hit === 'Alba:rgb(255, 212, 0)', 'the citation: Keller, Alba (yellow) et al.: ' + JSON.stringify(cite));
+  ok(/^Keller, Alba et al\. \(2026\) Neuron/.test(cite.meta) && cite.hit === 'Alba:rgb(243, 182, 63)', 'the citation: Keller, Alba (amber) et al.: ' + JSON.stringify(cite));
   ok(!/Tyto Alba|wrote this|published this/.test(cite.src), 'no line naming the author you read: ' + cite.src);
   const n0 = await page.evaluate(() => TESS.store.all({}).length);
   await pub.locator('.pcard-link').click(); await wait(200);

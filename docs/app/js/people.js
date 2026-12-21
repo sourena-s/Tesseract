@@ -369,7 +369,7 @@
           'aria-label': 'Notify me of new papers from ' + nameText + (onNet ? ' (on Tesseract)' : ''),
           onclick: ui.guard(function (e) { e.stopPropagation(); change('notify', op.notify); }) },
           h('span.logic-kind', { 'aria-hidden': 'true' }, icon(journal ? 'journal' : 'author', 18)), onNet ? D.tesseractGlow(15, 'logic-net') : null,
-          nameText, op.notify ? h('span.logic-bell-on', { 'aria-hidden': 'true' }, '\ud83d\udd14') : null),
+          nameText, op.notify ? h('span.logic-bell-on', { 'aria-hidden': 'true' }, icon('bell', 15)) : null),
         f.fresh ? h('span.person-rel.logic-fresh', plural(f.fresh, 'new paper')) : null));
       // authors: first the author position (it narrows their papers before any keyword), then all papers
       if (!journal) {
