@@ -57,7 +57,7 @@ const PAGE1 = { status: 200, body: JSON.stringify({ meta: { count: 31 }, results
   await page.click('.view-library .online-more');
   await page.waitForFunction(() => document.querySelectorAll('.view-library .online-list .row').length === 31, null, { timeout: 6000 });
   ok(/&page=2/.test((await asked()).pop()), 'the next page is asked for');
-  ok(!(await page.isVisible('.view-library .online-more')) && /31 papers/.test(await status()), 'all 31 shown, nothing more to fetch: ' + await status());
+  ok(!(await page.isVisible('.view-library .online-more')) && (await status()).trim() === '' && await page.textContent('.view-library .online-papers-head .section-count') === '31', 'all 31 shown, nothing more to fetch: the count beside Papers, no second line: ' + await status());
 
   // a DOI on its own names one paper (OpenAlex's own record of it, which costs nothing)
   await type('https://doi.org/10.5555/one.1');

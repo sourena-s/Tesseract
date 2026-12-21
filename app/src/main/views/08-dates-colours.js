@@ -31,18 +31,52 @@
   var labelUsed = null;
   function labelColour(tag) {
     var k = U.fold(tag);
-    if (!labelMap) { try { labelMap = JSON.parse(S.getMeta('label_colours', '{}')) || {}; } catch (e) { labelMap = {}; } labelUsed = null; }
+    if (k === 'no concept') return '#94949f';   // (not a Concept: a plain grey, no Concept's colour)
+    if (!labelMap) { try { labelMap = JSON.parse(S.getMeta('label_colours', '{}')) || {}; } catch (e) { labelMap = {}; } labelUsed = null; spreadConcepts(); }
     if (labelMap[k] === undefined) {
       // how often each colour is used: counted once, then kept up to date (not counted again for every new keyword)
       if (!labelUsed) { labelUsed = {}; Object.keys(labelMap).forEach(function (x) { labelUsed[labelMap[x]] = (labelUsed[labelMap[x]] || 0) + 1; }); }
       var used = labelUsed;
-      var best = 0;
-      for (var i = 1; i < LABEL_COLOURS.length; i++) if ((used[i] || 0) < (used[best] || 0)) best = i;
+      // a Concept: first a colour no other Concept has (their chips and boxes are side by side)
+      var taken = null;
+      S.concepts().forEach(function (c) { if (U.fold(c.name) === k) taken = conceptColoursUsed(k); });
+      var best = leastUsed(taken, used);
       labelMap[k] = best;
       used[best] = (used[best] || 0) + 1;
-      if (!labelSave) labelSave = root.setTimeout(function () { labelSave = null; S.setMeta('label_colours', JSON.stringify(labelMap)); }, 0);
+      saveLabels();
     }
     return LABEL_COLOURS[labelMap[k] % LABEL_COLOURS.length];
+  }
+  function saveLabels() {
+    if (!labelSave) labelSave = root.setTimeout(function () { labelSave = null; S.setMeta('label_colours', JSON.stringify(labelMap)); }, 0);
+  }
+  /** The colour used least: by Concepts (taken) first, then by all labels (used). */
+  function leastUsed(taken, used) {
+    var best = 0;
+    function n(i) { return (taken && taken[i] || 0) * 1e6 + (used[i] || 0); }
+    for (var i = 1; i < LABEL_COLOURS.length; i++) if (n(i) < n(best)) best = i;
+    return best;
+  }
+  /** How many Concepts have each colour (but the Concept k). */
+  function conceptColoursUsed(k) {
+    var out = {};
+    S.concepts().forEach(function (c) { var f = U.fold(c.name), i = labelMap[f]; if (f !== k && i !== undefined) out[i] = (out[i] || 0) + 1; });
+    return out;
+  }
+  /** Two Concepts of one colour while others are free: the later one gets a free one (once, when the colours are read). */
+  function spreadConcepts() {
+    var seen = {}, all = {}, changed = false;
+    Object.keys(labelMap).forEach(function (x) { all[labelMap[x]] = (all[labelMap[x]] || 0) + 1; });
+    S.concepts().forEach(function (c) {
+      var f = U.fold(c.name), i = labelMap[f];
+      if (i === undefined) return;
+      if (seen[i]) {
+        var taken = conceptColoursUsed(f), free = leastUsed(taken, all);
+        if (!taken[free]) { all[i]--; all[free] = (all[free] || 0) + 1; labelMap[f] = i = free; changed = true; }
+      }
+      seen[i] = 1;
+    });
+    if (changed) saveLabels();
   }
 
   // a paper box with the keyboard's focus (reached with Tab): Enter or Space opens or closes it, as a tap does

@@ -79,6 +79,14 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await page.waitForTimeout(300);
   ok(await count(page) === 1, 'the second tab saved nothing over the first');
 
+  // a change made just before a reload (sooner than the 4 quiet seconds) is kept
+  const late = await page.evaluate(() => TESS.store.insert({ type: 'article', title: 'Added at the last moment', year: 2024 }));
+  await page.reload();
+  await page.waitForSelector('.view-folders');
+  await page.waitForTimeout(300);
+  ok(await count(page) === 2, 'a change made just before a reload is kept');
+  await page.evaluate((id) => { TESS.store.all({}).filter((r) => r.title === 'Added at the last moment').forEach((r) => Android.dbExec('DELETE FROM refs WHERE id = ?', JSON.stringify([r.id]))); return window.Android.__save(); }, late);
+
   // storage that cannot be read: the page says so and never saves over it
   const broken = await context.newPage();
   broken.on('pageerror', (e) => errors.push(e.message));
