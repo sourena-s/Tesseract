@@ -479,7 +479,7 @@
       watch: function () { return String(roots.folders.peek().span); },
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .fold-handle', title: 'Screen split',
-      text: 'Slide or tap to change the topic. Tap the small button on the line to let the papers fill the whole screen, and again to bring the topics back.',
+      text: 'Slide or tap to change the topic. Drag a grip at either end of the time slider to move the split: up to the top for papers only, down for chips only.',
       tryIt: 'Try it now.',
       watch: function () { return String(roots.folders.peek().open); },
       prep: function () { tourLib({ clear: true, open: true }); } },
@@ -7453,7 +7453,9 @@
     /** A Concept's tree in the window over the chips; its keywords tapped on or off there. */
     /** Its window; false (and nothing shown) when it has no keywords under it. */
     function showTreeP(k, anchor, timed) {
-      if (!bySingular(treeLeaves(k), function (t) { return t.name; }).length) return false;   // no keywords under it: no window
+      // a Concept with no keywords under it: its window all the same, the tree of one (to add keywords to it)
+      var conceptP = k !== NONE_P && S.concepts().some(function (c) { return 'c:' + U.fold(c.name) === k; });
+      if (!conceptP && !bySingular(treeLeaves(k), function (t) { return t.name; }).length) return false;
       var name = k === NONE_P ? 'No concept' : (S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0] || {}).name || k.slice(2);
       conceptWindow(anchor, name, function (box, w) {
         // singular only: a plural goes on and off with its singular, without a branch of its own
@@ -8291,6 +8293,19 @@
     card.appendChild(dots);
     card.appendChild(win);
     card.classList.add('has-dots');
+    // an open paper (its abstract under the header): the dots stay at the header's foot, where they were closed
+    function keepUp() {
+      var head = card.querySelector('.pcard-head'), b = 0;
+      if (head && card.classList.contains('is-open')) {
+        var c = card.getBoundingClientRect(), hb = head.getBoundingClientRect();
+        b = Math.max(0, Math.round(c.bottom - hb.bottom));
+      }
+      var v = b + 'px';
+      if (card.style.getPropertyValue('--dots-b') !== v) card.style.setProperty('--dots-b', v);
+    }
+    keepUp();
+    if (root.ResizeObserver) { try { new root.ResizeObserver(keepUp).observe(card); } catch (e) { /* fine: placed when drawn */ } }
+    if (root.MutationObserver) { try { new root.MutationObserver(keepUp).observe(card, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* fine */ } }
   }
   /** lead: a button shown at the window's left while it is open (the Share of a paper swiped right) */
   function openCornerTools(card, lead, auto) {
@@ -8389,7 +8404,7 @@
 
   /** The PDF button in a paper box's corner: Open PDF, Find PDF, or Attach PDF when there is nothing to look it up by. */
   function pdfTag(r) {
-    if (WEB) return r.doi || r.pmid || r.pmcid || r.url ? quiet(h('button.ltag.pcard-pdf.when-open', { type: 'button', onclick: guard(function () { getPdf(r.id, []); }) }, icon('open', 12), 'PDF')) : null;
+    if (WEB) return r.doi || r.pmid || r.pmcid || r.url ? quiet(h('button.ltag.pcard-pdf.when-open', { type: 'button', onclick: guard(function () { getPdf(r.id, []); }) }, icon('import', 12), 'PDF')) : null;   // (no PDF here: the download icon)
     if (pdfJobs[r.id]) {
       // a progress bar: it fills as the PDF comes in (and runs to and fro while the copy is being looked for)
       var job = pdfJobs[r.id], pc = job.pct;
@@ -8592,7 +8607,7 @@
     // two knobs, one at each end of the line (the same: either thumb); the stars in the middle
     function makeKnob(side) {
       return h('button.split-knob.is-' + side, { type: 'button', 'aria-label': 'Drag to move the split' },
-        h('span.split-knob-grip', { 'aria-hidden': 'true' }, h('span'), h('span'), h('span')));
+        h('span.split-knob-grip', { 'aria-hidden': 'true' }, h('span'), h('span'), h('span'), h('span'), h('span'), h('span')));
     }
     var knob = makeKnob('right'), knobL = makeKnob('left'), knobs = [knob, knobL];
     var sz = null, drag = null, faintT = 0, cur = null;
@@ -8640,7 +8655,7 @@
       var d = drag; drag = null;
       sz.view.classList.remove('is-split-drag'); d.el.classList.remove('is-dragging');
       wake();
-      if (!d.moved) { guard(onTap)(); return; }   // a tap on the knob: open or fold
+      if (!d.moved) return;   // a tap on a grip: nothing (it is only dragged)
       var px = cur || 0;
       if (px < 40) { guard(sz.setSplit)(false, false); return; }                 // near the top: folded
       if (px > d.max - 48) { guard(sz.setSplit)(true, true); return; }          // near the bottom: the chips alone
@@ -8947,7 +8962,7 @@
   }
 
   // left to right: the last week, then ever further back, then all (on the right)
-  var SPANS = [[7, '1 week', 'last week'], [31, '1 mo', 'last month'], [92, '3 mo', 'last 3 months'], [183, '6 mo', 'last 6 months'],
+  var SPANS = [[7, '1 week', 'last week'], [31, '1 mo', 'last month'], [183, '6 mo', 'last 6 months'],
     [366, '1 y', 'last year'], [731, '2 y', 'last 2 years'], [0, 'All', 'any time']];
   var SPAN_ALL = SPANS.length - 1;
   /** The place on the slider of a span in days (0: all). */
@@ -9346,7 +9361,11 @@
     /** Its window; false (and nothing shown) when it has no keywords under it. */
     function showTree(key, anchor, timed) {
       var x = leavesOf(key);
-      if (!x || !leafGroups(x, true).length) return false;   // (the whole tree, as in the Tree: not only what these papers have)   // no keywords under it: no window
+      // a Concept with no keywords under it: its window all the same, the tree of one (to add keywords to it); No concept
+      // with none: no window
+      var concept = key !== NONE && key.indexOf('c:') === 0 && S.concepts().some(function (c) { return 'c:' + U.fold(c.name) === key; });
+      if (!x && concept) x = { name: S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === key; })[0].name, words: [] };
+      if (!x || (!concept && !leafGroups(x, true).length)) return false;
       conceptWindow(anchor, x.name || (labelsFor && labelsFor.names[key]) || key.slice(2), function (box, w) {
         // (a keyword spelled as the Concept is the Concept itself: no branch of its own)
         // singular only: a plural goes on and off with its singular, without a branch of its own

@@ -9,7 +9,7 @@
 'use strict';
 const { chromium } = require('playwright');
 if (process.env.CHROME) { const launch = chromium.launch.bind(chromium); chromium.launch = (o) => launch(Object.assign({ executablePath: process.env.CHROME }, o || {})); }
-const { openApp, dragFold } = require('./harness');
+const { openApp, dragFold, splitTap } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -99,9 +99,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 250));
   // ---- step 6: the fold
   await next();
   ok(await title() === 'Screen split', 'step 6: the fold');
-  await page.click('.view-folders .fold-handle .split-knob'); await wait(600);
-  ok(await tried() === true && !(await page.$('.view-folders .labels-top.is-open')), 'a tap on the button: folded, and ticked');
-  ok(/Tap the small button/.test(await page.textContent('.tour-card, .tour')), 'the step says to tap it');
+  await splitTap(page, '.view-folders'); await wait(600);
+  ok(await tried() === true && !(await page.$('.view-folders .labels-top.is-open')), 'a grip dragged up: folded, and ticked');
+  ok(/Drag a grip/.test(await page.textContent('.tour-card, .tour')), 'the step says to drag a grip');
 
   // ---- step 7: a paper, tapped and swiped (the Third-person library step is gone)
   await next();

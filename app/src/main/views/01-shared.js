@@ -176,7 +176,7 @@
       watch: function () { return String(roots.folders.peek().span); },
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .fold-handle', title: 'Screen split',
-      text: 'Slide or tap to change the topic. Tap the small button on the line to let the papers fill the whole screen, and again to bring the topics back.',
+      text: 'Slide or tap to change the topic. Drag a grip at either end of the time slider to move the split: up to the top for papers only, down for chips only.',
       tryIt: 'Try it now.',
       watch: function () { return String(roots.folders.peek().open); },
       prep: function () { tourLib({ clear: true, open: true }); } },

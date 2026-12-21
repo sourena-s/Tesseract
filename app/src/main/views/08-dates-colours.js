@@ -552,6 +552,19 @@
     card.appendChild(dots);
     card.appendChild(win);
     card.classList.add('has-dots');
+    // an open paper (its abstract under the header): the dots stay at the header's foot, where they were closed
+    function keepUp() {
+      var head = card.querySelector('.pcard-head'), b = 0;
+      if (head && card.classList.contains('is-open')) {
+        var c = card.getBoundingClientRect(), hb = head.getBoundingClientRect();
+        b = Math.max(0, Math.round(c.bottom - hb.bottom));
+      }
+      var v = b + 'px';
+      if (card.style.getPropertyValue('--dots-b') !== v) card.style.setProperty('--dots-b', v);
+    }
+    keepUp();
+    if (root.ResizeObserver) { try { new root.ResizeObserver(keepUp).observe(card); } catch (e) { /* fine: placed when drawn */ } }
+    if (root.MutationObserver) { try { new root.MutationObserver(keepUp).observe(card, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* fine */ } }
   }
   /** lead: a button shown at the window's left while it is open (the Share of a paper swiped right) */
   function openCornerTools(card, lead, auto) {
@@ -650,7 +663,7 @@
 
   /** The PDF button in a paper box's corner: Open PDF, Find PDF, or Attach PDF when there is nothing to look it up by. */
   function pdfTag(r) {
-    if (WEB) return r.doi || r.pmid || r.pmcid || r.url ? quiet(h('button.ltag.pcard-pdf.when-open', { type: 'button', onclick: guard(function () { getPdf(r.id, []); }) }, icon('open', 12), 'PDF')) : null;
+    if (WEB) return r.doi || r.pmid || r.pmcid || r.url ? quiet(h('button.ltag.pcard-pdf.when-open', { type: 'button', onclick: guard(function () { getPdf(r.id, []); }) }, icon('import', 12), 'PDF')) : null;   // (no PDF here: the download icon)
     if (pdfJobs[r.id]) {
       // a progress bar: it fills as the PDF comes in (and runs to and fro while the copy is being looked for)
       var job = pdfJobs[r.id], pc = job.pct;

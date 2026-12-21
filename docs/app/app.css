@@ -3210,21 +3210,6 @@ body.is-simple .chip-logic-btn { display: none; }
 /* out of edit mode: tall enough for its two buttons with the same room below as above */
 .concept-window:not(.is-editing) { min-height: 84px !important; }
 
-/* ---- the split bar's knob: thick, at the right end of the line, dragged with the thumb to put the split anywhere
-   (no snapping); faint a few seconds after it was last touched */
-.fold-handle .split-knob { position: absolute; right: 10px; bottom: -24px; z-index: 4; width: 56px; height: 46px; padding: 0; margin: 0;
-  display: flex; align-items: center; justify-content: center; border: 0; background: transparent; touch-action: none; cursor: grab;
-  -webkit-user-select: none; user-select: none; transition: opacity .6s ease; }
-.fold-handle .split-knob::before { content: ''; position: absolute; inset: 6px 4px; border-radius: 17px; background: var(--raised, #2a2a2e);
-  border: 1.5px solid color-mix(in srgb, var(--text-3) 70%, transparent); box-shadow: 0 2px 8px rgba(0, 0, 0, .45); transition: transform .15s ease, background .15s ease; }
-.split-knob-grip { position: relative; display: flex; flex-direction: column; gap: 4px; }
-.split-knob-grip span { display: block; width: 22px; height: 3px; border-radius: 2px; background: var(--text-2); }
-.fold-handle .split-knob.is-faint { opacity: .3; }
-.fold-handle .split-knob.is-dragging, .fold-handle .split-knob:active { cursor: grabbing; opacity: 1; }
-.fold-handle .split-knob.is-dragging::before { transform: scale(1.12); background: color-mix(in srgb, var(--amber) 30%, var(--raised, #2a2a2e)); border-color: var(--amber); }
-.fold-handle .split-knob.is-dragging .split-knob-grip span { background: var(--text); }
-html[data-theme="day"] .fold-handle .split-knob::before { box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
-.view.split-full > .fold-handle .split-knob { bottom: -20px; }
 .chipcol .split-knob, body.is-simple .split-knob { display: none !important; }
 /* put anywhere: the chips take the height the knob left them, the papers the rest */
 .view.split-free > .labels-top.filter-panel { flex: 0 1 var(--split-px) !important; min-height: 0; max-height: none !important; display: flex; flex-direction: column; }
@@ -3240,25 +3225,11 @@ html[data-theme="day"] .fold-handle .split-knob::before { box-shadow: 0 2px 6px 
 .fold-handle.has-topics:not(.is-open) .lib-span { display: flex; }
 .fold-handle.has-topics:not(.is-open) > .lib-span:first-child { display: none; }
 .fold-handle.has-topics:not(.is-open) { padding-top: 4px; }
-/* the knob: a small squared handle on the line's right end, under the time slider's All (not over it) */
-.fold-handle .split-knob { right: 12px !important; bottom: -12px !important; width: 40px !important; height: 20px !important; }
-.fold-handle .split-knob::before { inset: 0 !important; border-radius: 5px !important; border: 1px solid var(--text-3) !important; background: var(--raised, #2a2a2e) !important; box-shadow: none !important; }
-.split-knob-grip { gap: 3px !important; }
-.split-knob-grip span { width: 16px !important; height: 2px !important; border-radius: 1px !important; }
-.fold-handle .split-knob.is-dragging::before { transform: none !important; }
-.fold-handle .split-knob.is-edge::before { background: #ffd60a !important; border-color: #ffd60a !important; }
-.fold-handle .split-knob.is-edge .split-knob-grip span { background: #111 !important; }
-.fold-handle .split-knob.is-edge { opacity: 1 !important; }
-.view.split-full > .fold-handle .split-knob { bottom: -12px !important; }
 /* the search logic that brought a paper in: its words (the ones the paper lacks faint), AND / OR small between them */
 .src-matched.is-logic { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 3px; }
 .src-op { font-size: var(--fs-xxs); font-weight: 600; color: var(--text-3); letter-spacing: .02em; }
 .src-paren { font-size: var(--fs-xs); color: var(--text-3); }
 .src-matched .ltag.is-unmet { opacity: .45; }
-/* the knob: no yellow, at the ends either */
-.fold-handle .split-knob.is-edge::before { background: var(--raised, #2a2a2e) !important; border-color: var(--text-3) !important; }
-.fold-handle .split-knob.is-edge .split-knob-grip span { background: var(--text-2, var(--text)) !important; }
-.fold-handle .split-knob.is-dragging::before { background: var(--raised, #2a2a2e) !important; border-color: var(--text-2, var(--text)) !important; }
 /* a paper's swipe, by mouse: two small buttons at the end of its head (only with a mouse) */
 .pcard-swipe-btns { display: none; }
 @media (hover: hover) and (pointer: fine) {
@@ -3274,9 +3245,34 @@ html[data-theme="day"] .fold-handle .split-knob::before { box-shadow: 0 2px 6px 
 .concept-window .tree-name.is-picked { background: color-mix(in srgb, var(--c) 26%, transparent); color: var(--text); border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent); }
 .concept-window .cw-stem, .concept-window .cw-bend { display: none !important; }
 .concept-window.has-bend { padding-top: 6px; }
-/* the split bar: a knob at each end, the stars in the middle */
-.fold-handle .split-knob.is-left { right: auto !important; left: 12px !important; }
 .fold-handle.has-topics > .star-pick { left: 50% !important; transform: translateX(-50%); }
-/* all the way down: the knobs and stars above the line, inside the bar (nothing under the tabs or the browser's bar) */
-.view.split-full > .fold-handle.has-topics { padding-bottom: 36px !important; margin-bottom: 8px !important; }
-.view.split-full > .fold-handle .split-knob, .view.split-full > .fold-handle.has-topics > .star-pick { bottom: 8px !important; }
+/* the Public library's Concepts and keywords: chips side by side, each as wide as its name (not the screen's width) */
+.view-feed .label-cloud.words-concepts { flex-direction: row !important; flex-wrap: wrap !important; align-items: flex-start !important; align-content: flex-start; }
+.view-feed .label-cloud.words-concepts > .label-chip { flex: none; max-width: 100%; }
+
+/* ---- the split: a slim grip at each end of the time slider's row (either thumb), dragged to put the split anywhere;
+   a tap does nothing. Faint a few seconds after it was last touched. The stars in the middle of the line. */
+.fold-handle.has-topics > .lib-span:not(:first-child) { margin-left: 30px !important; margin-right: 30px !important; }
+.fold-handle .split-knob { position: absolute; bottom: 9px; right: 2px; z-index: 4; width: 28px; height: 32px; padding: 0; margin: 0;
+  display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-3);
+  touch-action: none; cursor: ns-resize; -webkit-user-select: none; user-select: none; transition: opacity .6s ease, color .15s ease, background .15s ease; }
+.fold-handle .split-knob.is-left { right: auto; left: 2px; }
+.split-knob-grip { display: grid; grid-template-columns: 3px 3px; gap: 3px 4px; }
+.split-knob-grip span { display: block; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+.fold-handle .split-knob.is-faint { opacity: .45; }
+.fold-handle .split-knob:hover, .fold-handle .split-knob.is-dragging { opacity: 1; color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.fold-handle .split-knob.is-dragging { cursor: grabbing; }
+.fold-handle.has-topics > .star-pick { left: 50% !important; transform: translateX(-50%); }
+/* an open paper: its dots (and their window) stay at the header's foot, not under the abstract */
+.pcard.has-dots > .pcard-dots { bottom: calc(var(--dots-b, 0px) + 2px); }
+.pcard.has-dots > .pcard-toolwin { bottom: calc(var(--dots-b, 0px) + 6px); }
+/* the dots' window: every tool in a box of one size (Share, pen, PDF, link); the PDF's icon and word kept inside it */
+.pcard-toolwin .pcard-edit, .pcard-toolwin .pcard-pdf, .pcard-toolwin .pcard-link, .pcard-toolwin > .tool-share {
+  box-sizing: border-box !important; width: 40px !important; min-width: 40px !important; max-width: 40px !important; height: 30px !important; flex: none !important;
+  margin: 0 !important; padding: 0 2px !important; overflow: hidden; display: inline-flex !important; align-items: center; justify-content: center; }
+.pcard-toolwin > .tool-share { border: 1.5px solid #ffd60a !important; border-radius: 6px !important; margin-right: 3px !important; }
+.pcard-toolwin > .tool-share .label, .pcard-toolwin > .tool-share > span:not(.icon) { display: none; }
+.pcard-toolwin > .tool-share .icon { width: 16px !important; height: 16px !important; }
+.pcard-toolwin .pcard-pdf { gap: 1px !important; font-size: var(--fs-xxs) !important; letter-spacing: -.02em; }
+.pcard-toolwin .pcard-pdf .icon { width: 12px !important; height: 12px !important; flex: none; }
+.pcard-toolwin .pcard-edit .icon, .pcard-toolwin .pcard-link .icon { width: 16px !important; height: 16px !important; }

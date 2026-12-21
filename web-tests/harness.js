@@ -99,3 +99,10 @@ async function openGraph(page) {
   await page.click('.view-network .net-tabs [data-section=graph]'); await page.waitForTimeout(900);
 }
 module.exports.openGraph = openGraph;
+/** Folds view v's chips away, or (folded) opens them in between: by dragging a grip (a tap on a grip does nothing). */
+async function splitTap(page, v) {
+  const open = await page.$eval(v + ' .fold-handle', (f) => f.classList.contains('is-open'));
+  await dragFold(page, v, open ? -1 : 1, open ? 900 : 140);
+  await page.waitForTimeout(150);
+}
+module.exports.splitTap = splitTap;

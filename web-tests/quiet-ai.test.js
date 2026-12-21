@@ -5,7 +5,7 @@
  * Run: node web-tests/quiet-ai.test.js   (needs Playwright)
  */
 'use strict';
-const { openApp } = require('./harness');
+const { openApp, splitTap } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -97,10 +97,12 @@ async function quiet() {
   await page.evaluate(() => TESS.store.importRefs([TESS.model.normalizeRef({ type: 'article', title: 'A', doi: '10.4444/a', tags: ['Sleep'] })]));
   await page.click('.tab[data-root=library]'); await page.waitForTimeout(300); await page.click('.tab[data-root=folders]'); await page.waitForTimeout(600);
   const grip = page.locator('.view-folders .split-knob:visible').first();
-  if ((await grip.getAttribute('aria-expanded')) !== 'true') { await grip.click(); await page.waitForTimeout(300); }
+  if ((await grip.getAttribute('aria-expanded')) !== 'true') { await splitTap(page, '.view-folders'); await page.waitForTimeout(300); }
   await grip.click(); await page.waitForTimeout(300);
-  ok((await page.getAttribute('.view-folders .split-knob', 'aria-expanded')) === 'false', 'one tap: folded');
-  await page.locator('.view-folders .split-knob').first().click(); await page.waitForTimeout(300);
+  ok((await page.getAttribute('.view-folders .split-knob', 'aria-expanded')) === 'true', 'a tap on a grip: nothing');
+  await splitTap(page, '.view-folders'); await page.waitForTimeout(300);
+  ok((await page.getAttribute('.view-folders .split-knob', 'aria-expanded')) === 'false', 'dragged up: folded');
+  await splitTap(page, '.view-folders'); await page.waitForTimeout(300);
   ok((await page.getAttribute('.view-folders .split-knob', 'aria-expanded')) === 'true' && !(await page.$('.view-folders .fold-hint')), 'again: open, no hint');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();

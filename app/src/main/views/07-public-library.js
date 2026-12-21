@@ -1021,7 +1021,9 @@
     /** A Concept's tree in the window over the chips; its keywords tapped on or off there. */
     /** Its window; false (and nothing shown) when it has no keywords under it. */
     function showTreeP(k, anchor, timed) {
-      if (!bySingular(treeLeaves(k), function (t) { return t.name; }).length) return false;   // no keywords under it: no window
+      // a Concept with no keywords under it: its window all the same, the tree of one (to add keywords to it)
+      var conceptP = k !== NONE_P && S.concepts().some(function (c) { return 'c:' + U.fold(c.name) === k; });
+      if (!conceptP && !bySingular(treeLeaves(k), function (t) { return t.name; }).length) return false;
       var name = k === NONE_P ? 'No concept' : (S.concepts().filter(function (c) { return 'c:' + U.fold(c.name) === k; })[0] || {}).name || k.slice(2);
       conceptWindow(anchor, name, function (box, w) {
         // singular only: a plural goes on and off with its singular, without a branch of its own
