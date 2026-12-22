@@ -128,8 +128,9 @@
 
   /**
    * The split bar between the chips and the papers: folded up (papers only), anywhere in between, or all the way
-   * down (chips only). Its middle button: a tap opens or folds. A thick knob at its right end is dragged with the
-   * thumb to put the split anywhere (no snapping): let go near the top it folds, near the bottom the chips alone.
+   * down (chips only). A grip at each end is dragged with the thumb to put the split anywhere: let go near the top it
+   * folds, near the bottom the chips alone. A tap on a grip puts the split just under the last chip (no empty space);
+   * tapped again there, it goes to the bottom of the screen; and again, back under the chips.
    * The knob goes faint a few seconds after it was last touched. names: the topics (Keywords, Journals, Authors), on
    * a slider above the time slider. sizes(panel, view, key, setSplit): the chips' box it sizes, its screen, the
    * setting that keeps the height, and how to open, fold or go all the way down.
@@ -162,6 +163,28 @@
       sz.view.classList.toggle('split-free', on);
       if (on) sz.view.style.setProperty('--split-px', Math.round(px) + 'px'); else sz.view.style.removeProperty('--split-px');
     }
+    /** The height that just holds the chips of the page shown (papers keep some room when there are many); null: none. */
+    function fit() {
+      var p = sz.panel.getBoundingClientRect(), low = 0;
+      Array.prototype.forEach.call(sz.panel.querySelectorAll('.label-chip, .kw-hint, .kw-all, .feed-net-graph'), function (c) {
+        var r = c.getBoundingClientRect();
+        if (!r.width || !r.height || r.left >= p.right - 2 || r.right <= p.left + 2) return;   // (another page's, beside this one)
+        var y = r.bottom - p.top;
+        for (var n = c.parentElement; n && n !== sz.panel.parentNode; n = n.parentElement) y += n.scrollTop || 0;
+        if (y > low) low = y;
+      });
+      return low ? Math.max(40, Math.min(Math.ceil(low) + 8, room() - 150)) : null;
+    }
+    /** A tap on a grip: the split right under the chips; there already, down to the bottom of the screen. */
+    function tapped() {
+      wake();
+      var there = place === 1 ? cur : null;
+      if (place !== 1) guard(sz.setSplit)(true, false);
+      var px = fit();
+      if (px === null || (there !== null && Math.abs(there - px) < 4)) { guard(sz.setSplit)(true, true); return; }
+      S.setMeta(sz.key, String(px));
+      show(px);
+    }
     function down(e) {
       if (e.button || !sz) return;
       wake();
@@ -188,7 +211,7 @@
       var d = drag; drag = null;
       sz.view.classList.remove('is-split-drag'); d.el.classList.remove('is-dragging');
       wake();
-      if (!d.moved) return;   // a tap on a grip: nothing (it is only dragged)
+      if (!d.moved) { if (e && e.type === 'pointerup') tapped(); return; }
       var px = cur || 0;
       if (px < 40) { guard(sz.setSplit)(false, false); return; }                 // near the top: folded
       if (px > d.max - 48) { guard(sz.setSplit)(true, true); return; }          // near the bottom: the chips alone
@@ -200,7 +223,7 @@
       k.addEventListener('pointermove', move);
       k.addEventListener('pointerup', end);
       k.addEventListener('pointercancel', end);
-      k.addEventListener('click', function (e) { e.preventDefault(); });
+      k.addEventListener('click', function (e) { e.preventDefault(); if (!e.detail && sz) tapped(); });   // (Enter or Space; a finger's tap is in end)
     });
     // the topic (Keywords, Journals, Authors): a slider like the time slider, above it
     var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic') : null;
@@ -219,7 +242,7 @@
         knobs.forEach(function (k) {
           k.classList.toggle('is-edge', place !== 1);
           k.setAttribute('aria-expanded', open ? 'true' : 'false');
-          k.setAttribute('aria-label', (open ? 'Fold the filters away' : 'Show the filters') + '; drag to move the split');
+          k.setAttribute('aria-label', 'Split: tap to fit the chips, tap again for the bottom, or drag');
         });
         if (!drag) show(stored()); else show(cur);
         if (was !== place) wake();
@@ -1159,7 +1182,7 @@
       var open = !!openShelves[key];
       var head = h('button.shelf-head', { type: 'button', 'aria-expanded': open ? 'true' : 'false',
         onclick: guard(function () { open = !open; openShelves[key] = open; paint(); }) },
-        h('span.shelf-name', name), h('span.shelf-count', String(ids.length)), h('span.shelf-arrow', icon('down', 16)));
+        h('span.shelf-name', { 'class': uncategorised ? '' : isConceptName(name) ? 'is-cname' : 'is-wname' }, name), h('span.shelf-count', String(ids.length)), h('span.shelf-arrow', icon('down', 16)));
       if (!uncategorised && onPage(key, '')) head.__shelf = { dropTag: name };   // papers dropped on a keyword shelf get that keyword
       // folded, each paper as a row under the name: first author et al. (year); tap one to open it
       var CITES = 8, allCites = false;   // folded: the first rows, and the rest on request (the box stays folded)

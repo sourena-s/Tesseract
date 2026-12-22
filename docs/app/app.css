@@ -3327,3 +3327,33 @@ html[data-theme="day"] .pcard-meta .cite-hit { color: #8A5A00; font-weight: 500;
 
 /* ---- the keyboard's focus on a tab: drawn inside it (outside, the screen's edge cut it) */
 .tab:focus-visible { outline-offset: -3px; border-radius: 8px; }
+
+/* ================================================================ keywords white, Concepts yellow
+   (chips, paper boxes, boxes' names, the Tree). Each keeps its own colour in its edge, softened, and switched on in
+   full. On the light theme white and yellow would not show: near black and dark gold. */
+:root { --kw-ink: #ffffff; --concept-ink: #FFD84A; }
+html[data-theme="day"] { --kw-ink: #1b1c21; --concept-ink: #8A6100; }
+.label-chip[style*="--c:"], .kw-chip[style*="--c:"], .ltag[style*="--c:"], .tree-name[style*="--c:"]:not(.tree-alias) { color: var(--kw-ink) !important; }
+.label-chip.is-concept[style*="--c:"], .label-chip.concept-chip[style*="--c:"], .kw-chip.kw-concept[style*="--c:"], .kw-chip.is-concept[style*="--c:"],
+.ltag.is-concept[style*="--c:"], .ltag.is-cname[style*="--c:"], .tree-name.tree-concept[style*="--c:"] { color: var(--concept-ink) !important; }
+.kw-chip.is-missing[style*="--c:"], .ltag.is-missing[style*="--c:"] { color: var(--danger) !important; }
+/* the Tree's level names, as what they name */
+.tree-head-cell.is-concepts, .tree-tool-level.is-concepts { color: var(--concept-ink) !important; }
+.tree-head-cell.is-keywords, .tree-tool-level.is-keywords { color: var(--kw-ink) !important; }
+/* (a Concept's window open: the other chips are their names only, in the same colours) */
+body.cw-open .lib-top .label-chip:not(.is-linked):not(.is-concept), body.cw-open .feed-filters .label-chip:not(.is-linked):not(.is-concept) { color: var(--kw-ink) !important; }
+body.cw-open .lib-top .label-chip.is-concept:not(.is-linked):not(#_), body.cw-open .feed-filters .label-chip.is-concept:not(.is-linked):not(#_) { color: var(--concept-ink) !important; }
+/* (No concept is not a Concept: grey) */
+.label-chip.is-concept[style*="#94949f"]:not(#_):not(#_) { color: var(--text-2) !important; }
+.shelf-name.is-wname { color: var(--kw-ink) !important; }
+.shelf-name.is-cname { color: var(--concept-ink) !important; }
+.label-chip[style*="--c:"]:not(.is-on) { border-color: color-mix(in srgb, var(--c) 50%, transparent); }
+/* a paper's keywords: white words side by side, told apart by a small dot in each one's colour */
+.pcard-tags .ltag[style*="--c:"]::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 4px; border-radius: 50%; background: var(--c); vertical-align: 2px; }
+.src-matched.is-logic .ltag[style*="--c:"]::before { display: none; }   /* (AND, OR between them already) */
+
+/* ---- Search logic, Keywords: the four tools in one narrow row, icon beside its name */
+.org-form .org-bar-tools { grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 0 4px; padding: 0; border: 0; background: none !important; }
+.org-form .org-tool { flex-direction: row; gap: 4px; height: 32px; padding: 0 2px; border: 1px solid var(--line); border-radius: 7px; min-width: 0; box-sizing: border-box; }
+.org-form .org-tool .icon, .org-form .org-tool.is-ai .icon { width: 15px; height: 15px; flex: none; }
+.org-form .org-tool-label { white-space: nowrap; }

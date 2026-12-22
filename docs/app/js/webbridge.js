@@ -314,18 +314,19 @@
     /** Writes the library to the browser's storage shortly after a change (and when the page is hidden). */
     // the whole database is written each time (tens of MB in a big library): after 4 quiet seconds, at least every 30
     // seconds while changes go on, and at once when the page is hidden or closed
-    var firstUnsaved = 0;
+    // (a library under 4 MB is written after 0.8 seconds: quick, and little is ever unsaved)
+    var firstUnsaved = 0, lastSize = saved ? saved.byteLength || 0 : 0;
     function saveSoon() {
       if (saveTimer) root.clearTimeout(saveTimer);
       if (!firstUnsaved) firstUnsaved = Date.now();
-      saveTimer = root.setTimeout(saveNow, Date.now() - firstUnsaved > 30000 ? 0 : 4000);
+      saveTimer = root.setTimeout(saveNow, Date.now() - firstUnsaved > 30000 ? 0 : lastSize < 4e6 ? 800 : 4000);
     }
     function saveNow() {
       if (saveTimer) { root.clearTimeout(saveTimer); saveTimer = null; }
       firstUnsaved = 0;
       if (readOnly) return Promise.resolve(false);
       var p;
-      try { p = idbPut(DB_KEY, db.export().buffer); } catch (e) { p = Promise.resolve(false); }
+      try { var bytes = db.export(); lastSize = bytes.byteLength; p = idbPut(DB_KEY, bytes.buffer); } catch (e) { p = Promise.resolve(false); }
       return p.then(function (done) {
         if (done) { if (saveFails) banner(''); saveFails = 0; return true; }
         // say so (once), and try again a little later
@@ -335,6 +336,8 @@
       });
     }
     doc.addEventListener('visibilitychange', function () { if (doc.hidden && saveTimer) saveNow(); });
+    // (beforeunload: the page is still whole, so the write gets through; pagehide where a browser has no beforeunload)
+    root.addEventListener('beforeunload', function () { if (saveTimer) saveNow(); });
     root.addEventListener('pagehide', function () { if (saveTimer) saveNow(); });
 
     function push(ev) {

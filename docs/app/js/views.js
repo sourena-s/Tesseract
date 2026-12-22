@@ -479,7 +479,7 @@
       watch: function () { return String(roots.folders.peek().span); },
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .fold-handle', title: 'Screen split',
-      text: 'Slide or tap to change the topic. Drag a grip at either end of the time slider to move the split: up to the top for papers only, down for chips only.',
+      text: 'Slide or tap to change the topic. Tap a grip at either end of the time slider to fit the split to the chips, and again to send it to the bottom. Drag it anywhere else.',
       tryIt: 'Try it now.',
       watch: function () { return String(roots.folders.peek().open); },
       prep: function () { tourLib({ clear: true, open: true }); } },
@@ -5469,7 +5469,7 @@
       if (role === 'published' && !words.length) return;
       var who = role === 'published' ? null : [tags(list), h('span', ROLE[role])];
       function wordTag(w, faint) {
-        var t = w.charAt(0) === '@' ? conceptTag(w.slice(1), 'span.ltag', null, true) : h('span.ltag', { style: '--c:' + labelColour(w) }, w);
+        var t = w.charAt(0) === '@' ? conceptTag(w.slice(1), 'span.ltag', null, true) : h('span.ltag', { 'class': isConceptName(w) ? 'is-cname' : '', style: '--c:' + labelColour(w) }, w);
         if (faint) t.classList.add('is-unmet');
         return t;
       }
@@ -6503,7 +6503,10 @@
     var cloud = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read and follow' });
     var timeRow = h('div.label-cloud.year-row', { role: 'group', 'aria-label': 'How recent' });
     // the filters slide open under the search, pushing the papers down, and slide shut again
-    var feedSpan = spanSlider(SPAN_ALL, function (i) { if (SPANS[i][0] === within) return; within = SPANS[i][0]; draw(lastItems, lastWaiting); body.scrollTop = 0; });
+    // the time slider starts at the last month each time the app opens (the tour's examples: any time), and keeps what is
+    // chosen until it closes (tests that need old papers ask for any time)
+    function startSpan() { return demo || root.__feedAnyTime ? 0 : 31; }
+    var feedSpan = spanSlider(spanAt(startSpan()), function (i) { if (SPANS[i][0] === within) return; within = SPANS[i][0]; draw(lastItems, lastWaiting); body.scrollTop = 0; });
     // the chips on top, then how recent, just above the papers
     var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
     fold.below(feedSpan.node);
@@ -6521,7 +6524,7 @@
       return p;
     });
     var feedPage = -1;     // the filter page shown: 0 Concepts and keywords, 1 Journals, 2 Authors (-1: not chosen yet)
-    var within = 0;        // days, 0 = any time
+    var within = startSpan();   // days, 0 = any time
     var following = [];    // names of the people you follow on the network (loaded when shown)
     var lastItems = [], lastWaiting = false;
     var refreshing = false;
@@ -7257,7 +7260,7 @@
       var open = !!openBoxes[key], CITES = 8, allCites = false, page = feedPage < 0 ? 0 : feedPage;
       var list = h('div.shelf-papers'), cites = h('div.shelf-cites', { role: 'list' });
       var head = h('button.shelf-head', { type: 'button', onclick: guard(function () { open = !open; openBoxes[key] = open; paint(); }) },
-        h('span.shelf-name', name), h('span.shelf-count', String(items.length)), h('span.shelf-arrow', icon('down', 16)));
+        h('span.shelf-name', { 'class': colour || uncategorised ? '' : isConceptName(name) ? 'is-cname' : 'is-wname' }, name), h('span.shelf-count', String(items.length)), h('span.shelf-arrow', icon('down', 16)));
       var box = h('section.shelf-box.feed-box', { style: '--c:' + (colour || (uncategorised ? '#8a8b93' : labelColour(name))), 'class': uncategorised ? 'is-uncategorised' : '' }, head, cites, list);
       function cite(x) {
         var r = x.ref || {}, a = r.authors || [];
@@ -7579,7 +7582,9 @@
       // new papers of this update first (whatever their date), then the rest by date; low priority at the bottom
       list.sort(function (a, b) { return (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0) || whenOf(b.at) - whenOf(a.at); });
       if (!list.length) {
-        body.appendChild(h('p.case-status.search-note', feedQuery ? 'Nothing here matches \u201c' + feedQuery + '\u201d' + (waiting ? ' yet' : '') + '.' : 'No papers for these choices and times.'));
+        var inTime = within && !plain ? SPANS[spanAt(within)][2] : '';
+        body.appendChild(h('p.case-status.search-note', (feedQuery ? 'Nothing here matches \u201c' + feedQuery + '\u201d' + (waiting ? ' yet' : '') : inTime && !picked.length && !netPick ? 'No papers' : 'No papers for these choices') + (inTime ? ' in the ' + inTime : '') + '.'));
+        if (inTime) body.appendChild(h('button.btn.btn-quiet.btn-block.feed-any-time', { type: 'button', onclick: guard(function () { within = 0; feedSpan.paint(SPAN_ALL); draw(lastItems, lastWaiting); }) }, 'Show older papers'));
         return;
       }
       // notices (corrections, withdrawals, expressions of concern ...): after everything else, in a box of their own
@@ -7710,7 +7715,7 @@
     view.refresh = function (done) { refreshing = !done ? refreshing : false; render(); };
     // S is another library now (the tour's examples, or yours again): nothing chosen, nothing marked, drawn from it
     view.reload = function () {
-      picked = []; activeAt = -1; headMemo = null; feedPage = -1; within = 0; feedSpan.paint(SPAN_ALL); netPick = null;
+      picked = []; activeAt = -1; headMemo = null; feedPage = -1; within = startSpan(); feedSpan.paint(spanAt(within)); netPick = null;
       filterOpen = false; boxView = S.getMeta('public_boxes', '') === '1';
       low = lowMap(); lowNow = {}; lowOpen = false; copiedNow = {}; openBoxes = {};
       shown = PAGE; noMore = false; loadingMore = false; refreshing = false;
@@ -7769,6 +7774,12 @@
   // ---- label colours: each label keeps the colour it was first given, the next unused one in turn
   var LABEL_COLOURS = ['#3fb2a8', '#e0a63e', '#d56a86', '#9d83e6', '#56a3de', '#76b86f', '#e3804f', '#b8c64e', '#c96cc4', '#8fa1b6', '#e06b6b', '#5cc2d6'];
   var labelMap = null, labelSave = null;
+
+  /** Is this name one of your Concepts (written in yellow; keywords in white)? */
+  function isConceptName(name) {
+    var k = U.fold(name);
+    return S.concepts().some(function (c) { return U.fold(c.name) === k; });
+  }
 
   var labelUsed = null;
   function labelColour(tag) {
@@ -8488,7 +8499,7 @@
         h('span.pcard-title', r.title || 'Untitled'),
         meta || r.journal ? h('span.pcard-meta', meta, r.journal ? h('i', (meta ? ' ' : '') + r.journal) : null) : null,
         h('span.pcard-tags',
-          (r.tags || []).map(function (t) { return h('span.ltag', { style: '--c:' + labelColour(t) }, t); }),
+          (r.tags || []).map(function (t) { return h('span.ltag', { 'class': isConceptName(t) ? 'is-cname' : '', style: '--c:' + labelColour(t) }, t); }),
         // the PDF (placeCorner puts it between the pen and the link). A saved note shows by itself when the paper opens.
         h('span.pcard-corner', { 'class': r.pdf || pdfJobs[r.id] ? '' : 'is-quiet' },
           pdfTag(r)),
@@ -8630,8 +8641,9 @@
 
   /**
    * The split bar between the chips and the papers: folded up (papers only), anywhere in between, or all the way
-   * down (chips only). Its middle button: a tap opens or folds. A thick knob at its right end is dragged with the
-   * thumb to put the split anywhere (no snapping): let go near the top it folds, near the bottom the chips alone.
+   * down (chips only). A grip at each end is dragged with the thumb to put the split anywhere: let go near the top it
+   * folds, near the bottom the chips alone. A tap on a grip puts the split just under the last chip (no empty space);
+   * tapped again there, it goes to the bottom of the screen; and again, back under the chips.
    * The knob goes faint a few seconds after it was last touched. names: the topics (Keywords, Journals, Authors), on
    * a slider above the time slider. sizes(panel, view, key, setSplit): the chips' box it sizes, its screen, the
    * setting that keeps the height, and how to open, fold or go all the way down.
@@ -8664,6 +8676,28 @@
       sz.view.classList.toggle('split-free', on);
       if (on) sz.view.style.setProperty('--split-px', Math.round(px) + 'px'); else sz.view.style.removeProperty('--split-px');
     }
+    /** The height that just holds the chips of the page shown (papers keep some room when there are many); null: none. */
+    function fit() {
+      var p = sz.panel.getBoundingClientRect(), low = 0;
+      Array.prototype.forEach.call(sz.panel.querySelectorAll('.label-chip, .kw-hint, .kw-all, .feed-net-graph'), function (c) {
+        var r = c.getBoundingClientRect();
+        if (!r.width || !r.height || r.left >= p.right - 2 || r.right <= p.left + 2) return;   // (another page's, beside this one)
+        var y = r.bottom - p.top;
+        for (var n = c.parentElement; n && n !== sz.panel.parentNode; n = n.parentElement) y += n.scrollTop || 0;
+        if (y > low) low = y;
+      });
+      return low ? Math.max(40, Math.min(Math.ceil(low) + 8, room() - 150)) : null;
+    }
+    /** A tap on a grip: the split right under the chips; there already, down to the bottom of the screen. */
+    function tapped() {
+      wake();
+      var there = place === 1 ? cur : null;
+      if (place !== 1) guard(sz.setSplit)(true, false);
+      var px = fit();
+      if (px === null || (there !== null && Math.abs(there - px) < 4)) { guard(sz.setSplit)(true, true); return; }
+      S.setMeta(sz.key, String(px));
+      show(px);
+    }
     function down(e) {
       if (e.button || !sz) return;
       wake();
@@ -8690,7 +8724,7 @@
       var d = drag; drag = null;
       sz.view.classList.remove('is-split-drag'); d.el.classList.remove('is-dragging');
       wake();
-      if (!d.moved) return;   // a tap on a grip: nothing (it is only dragged)
+      if (!d.moved) { if (e && e.type === 'pointerup') tapped(); return; }
       var px = cur || 0;
       if (px < 40) { guard(sz.setSplit)(false, false); return; }                 // near the top: folded
       if (px > d.max - 48) { guard(sz.setSplit)(true, true); return; }          // near the bottom: the chips alone
@@ -8702,7 +8736,7 @@
       k.addEventListener('pointermove', move);
       k.addEventListener('pointerup', end);
       k.addEventListener('pointercancel', end);
-      k.addEventListener('click', function (e) { e.preventDefault(); });
+      k.addEventListener('click', function (e) { e.preventDefault(); if (!e.detail && sz) tapped(); });   // (Enter or Space; a finger's tap is in end)
     });
     // the topic (Keywords, Journals, Authors): a slider like the time slider, above it
     var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic') : null;
@@ -8721,7 +8755,7 @@
         knobs.forEach(function (k) {
           k.classList.toggle('is-edge', place !== 1);
           k.setAttribute('aria-expanded', open ? 'true' : 'false');
-          k.setAttribute('aria-label', (open ? 'Fold the filters away' : 'Show the filters') + '; drag to move the split');
+          k.setAttribute('aria-label', 'Split: tap to fit the chips, tap again for the bottom, or drag');
         });
         if (!drag) show(stored()); else show(cur);
         if (was !== place) wake();
@@ -9661,7 +9695,7 @@
       var open = !!openShelves[key];
       var head = h('button.shelf-head', { type: 'button', 'aria-expanded': open ? 'true' : 'false',
         onclick: guard(function () { open = !open; openShelves[key] = open; paint(); }) },
-        h('span.shelf-name', name), h('span.shelf-count', String(ids.length)), h('span.shelf-arrow', icon('down', 16)));
+        h('span.shelf-name', { 'class': uncategorised ? '' : isConceptName(name) ? 'is-cname' : 'is-wname' }, name), h('span.shelf-count', String(ids.length)), h('span.shelf-arrow', icon('down', 16)));
       if (!uncategorised && onPage(key, '')) head.__shelf = { dropTag: name };   // papers dropped on a keyword shelf get that keyword
       // folded, each paper as a row under the name: first author et al. (year); tap one to open it
       var CITES = 8, allCites = false;   // folded: the first rows, and the rest on request (the box stays folded)
@@ -11808,7 +11842,7 @@
       S.tagCounts().forEach(function (t) { counts[U.fold(t.tag)] = t.count; });
       function tool(label, ic, enabled, fn, cls) {
         return h('button.org-tool', { type: 'button', 'class': (cls || '') + (enabled ? '' : ' is-frozen'), disabled: enabled ? null : 'disabled', 'aria-label': label, onclick: guard(fn) },
-          icon(ic, 21), h('span.org-tool-label', label));
+          icon(ic, 15), h('span.org-tool-label', label));
       }
       // British or American spelling for the chosen keywords: each becomes a rename (or a merge, if the other spelling exists)
       bar.appendChild(tool('UK / US', 'globe', choosing && sel.length >= 1, function () {
