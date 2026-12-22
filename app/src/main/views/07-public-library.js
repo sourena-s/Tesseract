@@ -1269,7 +1269,13 @@
       if (sig !== shownSig || markedThisVisit) { shownSig = sig; markedThisVisit = false; render(); }
       if (S.follows().length) checkFeed(false);
     });
-    view.foldFilters = function () { if (filterOpen) { filterOpen = false; if (netPick) { netPick = null; draw(lastItems, lastWaiting); } else drawLabels(lastItems); } };
+    view.foldFilters = function () {
+      if (!filterOpen) return null;
+      var was = splitFull;
+      filterOpen = false;
+      if (netPick) { netPick = null; draw(lastItems, lastWaiting); } else drawLabels(lastItems);
+      return function () { filterOpen = true; splitFull = was; drawLabels(lastItems); };
+    };
     view.onHide = function () {
       removeDoomed();   // saved papers swiped left leave your Personal library now
       S.setFeedState(null, 1, 0);

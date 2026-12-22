@@ -153,6 +153,14 @@
   // an iPhone asking for the desktop site says Macintosh, like an iPad: its small screen tells them apart
   var IPHONE = /iPhone|iPod/.test(nav.userAgent || '') || (IOS && Math.min(root.screen.width, root.screen.height) < 600);
   if (IPHONE) doc.documentElement.classList.add('is-iphone');
+  // Safari slides the whole page up for its keyboard, and may leave it there: back to its place once the typing ends
+  if (IPHONE) doc.addEventListener('focusout', function () {
+    root.setTimeout(function () {
+      var x = doc.activeElement;
+      if (x && /^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName)) return;
+      if (root.pageYOffset) root.scrollTo(0, 0);
+    }, 250);
+  });
   if (STANDALONE) doc.documentElement.classList.add('is-standalone');
   // Android: a phone (its browsers say Mobile) has the Android app; a tablet adds the web version to its Home screen.
   // Chrome on a big tablet asks for the desktop site and says Linux instead: a touch screen without a mouse gives it away

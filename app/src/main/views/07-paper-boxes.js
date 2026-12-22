@@ -568,13 +568,28 @@
     note.addEventListener('input', function () { if (timer) root.clearTimeout(timer); timer = root.setTimeout(guard(saveNote), 500); });
     note.addEventListener('blur', function () { if (timer) { root.clearTimeout(timer); guard(saveNote)(); } });
     function currentNote() { return note.value.replace(/\s+/g, ' ').trim(); }
-    // writing: the chips on top fold away, and the paper moves up so the box stays above the keyboard
-    function keepInView() { try { note.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { note.scrollIntoView(); } }
+    // writing: the screen stays; only when the keyboard leaves hardly any room under the chips do they fold away (the
+    // note at the same height), and they come back when the writing ends
+    var unfold = null;
+    function inPlace(sc, fn) { var y = note.getBoundingClientRect().top; fn(); if (sc) sc.scrollTop += note.getBoundingClientRect().top - y; }
     note.addEventListener('focus', function () {
       var v = card.closest('.view'), r0 = v ? Object.keys(roots).map(function (k) { return roots[k]; }).filter(function (rv) { return rv && rv.el === v; })[0] : null;
-      if (r0 && r0.foldFilters) r0.foldFilters();
-      root.setTimeout(keepInView, 350);   // after the keyboard has come up
-      if (root.visualViewport) { var once = function () { root.visualViewport.removeEventListener('resize', once); root.setTimeout(keepInView, 60); }; root.visualViewport.addEventListener('resize', once); }
+      if (!r0 || !r0.foldFilters) return;
+      root.setTimeout(guard(function () {   // after the keyboard has come up
+        var sc = card.closest('.view-body'), vv = root.visualViewport;
+        if (!sc || unfold || doc.activeElement !== note) return;
+        var b = sc.getBoundingClientRect(), end = Math.min(b.bottom, vv ? vv.offsetTop + vv.height : root.innerHeight);
+        if (end - b.top >= 180) return;
+        inPlace(sc, function () { unfold = r0.foldFilters(); });
+        keepAboveKeyboard(note);
+      }), 360);
+    });
+    note.addEventListener('blur', function () {
+      root.setTimeout(guard(function () {
+        if (!unfold || doc.activeElement === note) return;
+        var back = unfold; unfold = null;
+        if (inPage(note)) inPlace(card.closest('.view-body'), back); else back();
+      }), 300);
     });
     // the pen: the paper's form (in the Public library, its copy in your Personal library, saved by the swipe)
     var pen = h('button.panel-edit', { type: 'button', 'aria-label': 'Edit this paper', title: 'Edit', onclick: guard(function (e) {
