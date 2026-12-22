@@ -52,7 +52,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       all: Array.from(document.querySelectorAll('.view-library .tree-toolbox .tree-tool')).map((b) => b.querySelector('.tree-tool-name').textContent).join('|') };
   }, T);
   ok(geo.lefts.slice(1).every((x, i) => x - geo.lefts[i] === 22) && geo.bottoms.slice(1).every((x, i) => x - geo.bottoms[i] === 16), 'the level names: 22px apart, a stair');
-  ok(geo.concept === 'rgb(255, 255, 255) 700' && geo.kws.every((x) => x === geo.kwHead), 'Concepts white and bold, keywords the blue of their level name');
+  ok(geo.concept === 'rgb(255, 216, 74) 700' && geo.kwHead === 'rgb(255, 255, 255)' && geo.kws.every((x) => x === geo.kwHead), 'Concepts yellow and bold, keywords white, as their level names');
   ok(geo.sticky && geo.edit && !geo.bin && geo.acts === 0, 'a sticky toolbox; its edit tools hidden; no bin beside the search box, no icons on the lines');
   ok(geo.tools === 'Edit' && geo.all === 'Edit|Rename|Merge|Delete', 'the toolbox: Edit, then (in edit mode) Rename, Merge, Delete, each named under its icon; no Move, levels or help: ' + geo.all);
   // ---- folding: the arrow before a branch; remembered when the subtab is left and opened again

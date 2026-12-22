@@ -70,7 +70,10 @@
     var cloud = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read and follow' });
     var timeRow = h('div.label-cloud.year-row', { role: 'group', 'aria-label': 'How recent' });
     // the filters slide open under the search, pushing the papers down, and slide shut again
-    var feedSpan = spanSlider(SPAN_ALL, function (i) { if (SPANS[i][0] === within) return; within = SPANS[i][0]; draw(lastItems, lastWaiting); body.scrollTop = 0; });
+    // the time slider starts at the last month each time the app opens (the tour's examples: any time), and keeps what is
+    // chosen until it closes (tests that need old papers ask for any time)
+    function startSpan() { return demo || root.__feedAnyTime ? 0 : 31; }
+    var feedSpan = spanSlider(spanAt(startSpan()), function (i) { if (SPANS[i][0] === within) return; within = SPANS[i][0]; draw(lastItems, lastWaiting); body.scrollTop = 0; });
     // the chips on top, then how recent, just above the papers
     var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
     fold.below(feedSpan.node);
@@ -88,7 +91,7 @@
       return p;
     });
     var feedPage = -1;     // the filter page shown: 0 Concepts and keywords, 1 Journals, 2 Authors (-1: not chosen yet)
-    var within = 0;        // days, 0 = any time
+    var within = startSpan();   // days, 0 = any time
     var following = [];    // names of the people you follow on the network (loaded when shown)
     var lastItems = [], lastWaiting = false;
     var refreshing = false;
@@ -824,7 +827,7 @@
       var open = !!openBoxes[key], CITES = 8, allCites = false, page = feedPage < 0 ? 0 : feedPage;
       var list = h('div.shelf-papers'), cites = h('div.shelf-cites', { role: 'list' });
       var head = h('button.shelf-head', { type: 'button', onclick: guard(function () { open = !open; openBoxes[key] = open; paint(); }) },
-        h('span.shelf-name', name), h('span.shelf-count', String(items.length)), h('span.shelf-arrow', icon('down', 16)));
+        h('span.shelf-name', { 'class': colour || uncategorised ? '' : isConceptName(name) ? 'is-cname' : 'is-wname' }, name), h('span.shelf-count', String(items.length)), h('span.shelf-arrow', icon('down', 16)));
       var box = h('section.shelf-box.feed-box', { style: '--c:' + (colour || (uncategorised ? '#8a8b93' : labelColour(name))), 'class': uncategorised ? 'is-uncategorised' : '' }, head, cites, list);
       function cite(x) {
         var r = x.ref || {}, a = r.authors || [];
@@ -1146,7 +1149,9 @@
       // new papers of this update first (whatever their date), then the rest by date; low priority at the bottom
       list.sort(function (a, b) { return (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0) || whenOf(b.at) - whenOf(a.at); });
       if (!list.length) {
-        body.appendChild(h('p.case-status.search-note', feedQuery ? 'Nothing here matches \u201c' + feedQuery + '\u201d' + (waiting ? ' yet' : '') + '.' : 'No papers for these choices and times.'));
+        var inTime = within && !plain ? SPANS[spanAt(within)][2] : '';
+        body.appendChild(h('p.case-status.search-note', (feedQuery ? 'Nothing here matches \u201c' + feedQuery + '\u201d' + (waiting ? ' yet' : '') : inTime && !picked.length && !netPick ? 'No papers' : 'No papers for these choices') + (inTime ? ' in the ' + inTime : '') + '.'));
+        if (inTime) body.appendChild(h('button.btn.btn-quiet.btn-block.feed-any-time', { type: 'button', onclick: guard(function () { within = 0; feedSpan.paint(SPAN_ALL); draw(lastItems, lastWaiting); }) }, 'Show older papers'));
         return;
       }
       // notices (corrections, withdrawals, expressions of concern ...): after everything else, in a box of their own
@@ -1277,7 +1282,7 @@
     view.refresh = function (done) { refreshing = !done ? refreshing : false; render(); };
     // S is another library now (the tour's examples, or yours again): nothing chosen, nothing marked, drawn from it
     view.reload = function () {
-      picked = []; activeAt = -1; headMemo = null; feedPage = -1; within = 0; feedSpan.paint(SPAN_ALL); netPick = null;
+      picked = []; activeAt = -1; headMemo = null; feedPage = -1; within = startSpan(); feedSpan.paint(spanAt(within)); netPick = null;
       filterOpen = false; boxView = S.getMeta('public_boxes', '') === '1';
       low = lowMap(); lowNow = {}; lowOpen = false; copiedNow = {}; openBoxes = {};
       shown = PAGE; noMore = false; loadingMore = false; refreshing = false;

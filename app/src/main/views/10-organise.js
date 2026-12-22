@@ -1915,7 +1915,7 @@
       S.tagCounts().forEach(function (t) { counts[U.fold(t.tag)] = t.count; });
       function tool(label, ic, enabled, fn, cls) {
         return h('button.org-tool', { type: 'button', 'class': (cls || '') + (enabled ? '' : ' is-frozen'), disabled: enabled ? null : 'disabled', 'aria-label': label, onclick: guard(fn) },
-          icon(ic, 21), h('span.org-tool-label', label));
+          icon(ic, 15), h('span.org-tool-label', label));
       }
       // British or American spelling for the chosen keywords: each becomes a rename (or a merge, if the other spelling exists)
       bar.appendChild(tool('UK / US', 'globe', choosing && sel.length >= 1, function () {

@@ -28,6 +28,12 @@
   var LABEL_COLOURS = ['#3fb2a8', '#e0a63e', '#d56a86', '#9d83e6', '#56a3de', '#76b86f', '#e3804f', '#b8c64e', '#c96cc4', '#8fa1b6', '#e06b6b', '#5cc2d6'];
   var labelMap = null, labelSave = null;
 
+  /** Is this name one of your Concepts (written in yellow; keywords in white)? */
+  function isConceptName(name) {
+    var k = U.fold(name);
+    return S.concepts().some(function (c) { return U.fold(c.name) === k; });
+  }
+
   var labelUsed = null;
   function labelColour(tag) {
     var k = U.fold(tag);
@@ -746,7 +752,7 @@
         h('span.pcard-title', r.title || 'Untitled'),
         meta || r.journal ? h('span.pcard-meta', meta, r.journal ? h('i', (meta ? ' ' : '') + r.journal) : null) : null,
         h('span.pcard-tags',
-          (r.tags || []).map(function (t) { return h('span.ltag', { style: '--c:' + labelColour(t) }, t); }),
+          (r.tags || []).map(function (t) { return h('span.ltag', { 'class': isConceptName(t) ? 'is-cname' : '', style: '--c:' + labelColour(t) }, t); }),
         // the PDF (placeCorner puts it between the pen and the link). A saved note shows by itself when the paper opens.
         h('span.pcard-corner', { 'class': r.pdf || pdfJobs[r.id] ? '' : 'is-quiet' },
           pdfTag(r)),

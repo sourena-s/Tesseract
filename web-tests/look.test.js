@@ -98,6 +98,27 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const tabs = await page.$$eval('.view-library .search-tabs button', (n) => n.map((b) => b.textContent + ':' + (b.scrollWidth > b.clientWidth)));
   ok(tabs.length === 5 && tabs.every((t) => /:false$/.test(t)), 'the five subtabs fit a small phone: ' + tabs.join(' '));
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing wider than the screen');
+  const four = await page.$$eval('.view-library .org-bar-tools .org-tool', (n) => n.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), b.scrollWidth > b.clientWidth + 1]; }));
+  ok(four.length === 4 && four.every((t) => t[0] === four[0][0] && t[1] <= 34 && !t[2]), 'the four tools in one narrow row: ' + JSON.stringify(four));
+  // keywords white, Concepts yellow
+  const ink = (sel, t) => page.locator(sel, { hasText: t }).first().evaluate((c) => getComputedStyle(c).color);
+  ok(await ink('.view-library .org-cloud .label-chip', /^GWAS$/) === 'rgb(255, 255, 255)' && await ink('.view-library .concept-chip', /Genomics$/) === 'rgb(255, 216, 74)', 'a keyword white, a Concept yellow');
+  await page.click('.tab[data-root=folders]'); await page.waitForTimeout(500);
+  await page.click('.view-folders .feed-boxes'); await page.waitForTimeout(500);
+  ok(await ink('.view-folders .pcard-tags .ltag', /^Amyloid$/) === 'rgb(255, 255, 255)' && await ink('.view-folders .pcard-tags .ltag', /^Sleep$/) === 'rgb(255, 216, 74)', 'the same on the papers');
+  // a tap on a grip: right under the last chip; again: the bottom of the screen; again: back under the chips
+  const split = () => page.evaluate(() => { const v = document.querySelector('.view-folders'), p = v.querySelector('.labels-top').getBoundingClientRect(); const b = Math.max.apply(null, [...v.querySelectorAll('.kw-page1 .label-chip')].map((c) => c.getBoundingClientRect().bottom)); return { gap: Math.round(p.bottom - b), full: v.classList.contains('split-full') }; });
+  const grip = page.locator('.view-folders .split-knob.is-right');
+  await grip.click(); await page.waitForTimeout(400); let sp = await split();
+  ok(!sp.full && sp.gap >= 0 && sp.gap <= 14, 'a tap on a grip: no empty space under the chips: ' + JSON.stringify(sp));
+  await grip.click(); await page.waitForTimeout(400); ok((await split()).full, 'again: the bottom of the screen');
+  await grip.click(); await page.waitForTimeout(400); sp = await split(); ok(!sp.full && sp.gap <= 14, 'again: back under the chips');
+  // the Public library: the last month first, then what was chosen
+  const at = () => page.$eval('.view-feed .time-span .lib-span-knob-word', (k) => k.textContent);
+  await page.click('.tab[data-root=feed]'); await page.waitForTimeout(400); ok(await at() === '1 mo', 'the Public library starts at the last month');
+  await page.locator('.view-feed .time-span .lib-span-input').evaluate((i) => { i.value = '3'; i.dispatchEvent(new Event('input')); });
+  await page.click('.tab[data-root=folders]'); await page.waitForTimeout(300); await page.click('.tab[data-root=feed]'); await page.waitForTimeout(300);
+  ok(await at() === '1 y', 'and keeps what was chosen');
   await context.close();
 
   // ---- a tablet: the head as wide as what is under it

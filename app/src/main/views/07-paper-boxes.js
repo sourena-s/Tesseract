@@ -109,7 +109,7 @@
       if (role === 'published' && !words.length) return;
       var who = role === 'published' ? null : [tags(list), h('span', ROLE[role])];
       function wordTag(w, faint) {
-        var t = w.charAt(0) === '@' ? conceptTag(w.slice(1), 'span.ltag', null, true) : h('span.ltag', { style: '--c:' + labelColour(w) }, w);
+        var t = w.charAt(0) === '@' ? conceptTag(w.slice(1), 'span.ltag', null, true) : h('span.ltag', { 'class': isConceptName(w) ? 'is-cname' : '', style: '--c:' + labelColour(w) }, w);
         if (faint) t.classList.add('is-unmet');
         return t;
       }
