@@ -25,9 +25,10 @@ async function openApp(options) {
     window.__noTourOffer = !opts.tour;   // the first-start tour offer only where a test asks for it
     window.__noModeAsk = !opts.firstRun;   // Simple or Advanced, asked on the first start: only where a test asks for it
     window.__feedAnyTime = opts.feedAnyTime;   // the Public library starts at the last month; most tests' papers are older
+    window.__noPreprintScan = !opts.preprints; window.__preprintPace = 60;   // the background search for preprints: only where a test asks for it
     window.TESS_ALL_MESSAGES = opts.allMessages;   // tests read the messages the app keeps hidden for now
     window.__tessBridgePromise = initSqlJs().then(SQL => { window.Android = createMockBridge(SQL, opts); });
-  }, { night: options.night !== false, http: options.http || {}, cloud: options.cloud || null, tour: !!options.tour, feedAnyTime: options.feedAnyTime !== false, firstRun: !!options.firstRun, allMessages: options.allMessages !== false });
+  }, { night: options.night !== false, http: options.http || {}, cloud: options.cloud || null, tour: !!options.tour, preprints: !!options.preprints, feedAnyTime: options.feedAnyTime !== false, firstRun: !!options.firstRun, allMessages: options.allMessages !== false });
   if (options.cloudScript) await page.addInitScript({ content: options.cloudScript });
   await page.goto(INDEX);
   await page.waitForSelector('.view-folders', { timeout: 15000 });   // the app opens on the Personal library

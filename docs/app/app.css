@@ -3406,3 +3406,26 @@ html[data-theme="day"] .ai-final { color: #8A5A00; border-color: #8A5A00; }
 .ai-choose-row .ai-model-select { height: 36px; min-height: 36px; padding-top: 0; padding-bottom: 0; }
 .ai-choose-name { font-size: var(--fs-body); font-weight: 500; }
 .ai-choose-name input { width: 18px; height: 18px; }
+
+/* ================================================================ one calm look for the chips
+   Every chip's edge in one grey; switched on, amber. Names in soft white, Concepts in soft gold. A name of any length
+   stays inside the screen: it goes on to a second line, even one long word. */
+:root { --kw-ink: #e4e4e9; --concept-ink: #e8c66a; --chip-line: #5b5c66; --chip-on: var(--amber); }
+html[data-theme="day"] { --kw-ink: #24262e; --concept-ink: #7a5600; --chip-line: #b3b7c4; --chip-on: #a86c00; }
+.label-chip[style*="--c:"], .kw-chip[style*="--c:"], .ltag[style*="--c:"] { --c: var(--chip-line) !important; }
+.label-chip.is-on[style*="--c:"], .kw-chip.is-on[style*="--c:"], .ltag.is-picked[style*="--c:"], .concept-window[style*="--c:"] { --c: var(--chip-on) !important; }
+.label-chip[style*="--c:"]:not(.is-on):not(.is-ai):not(.label-clear) { border-color: var(--chip-line) !important; background: transparent !important; }
+body.cw-open .lib-top .label-chip:not(.is-linked):not(#_), body.cw-open .feed-filters .label-chip:not(.is-linked):not(#_) { border-color: transparent !important; }
+.kw-chip[style*="--c:"]:not(.is-missing) { border-color: var(--chip-line); background: transparent; }
+.label-chip, .kw-chip { max-width: 100%; min-width: 0; }
+.label-chip:not(.tree-add):not(.tree-move-here), .kw-chip { overflow-wrap: anywhere !important; white-space: normal; }
+.kw-chip { height: auto; min-height: 20px; text-align: left; }
+.label-cloud, .words-body, .filter-body, .kw-page { min-width: 0; }
+.chip-tree-box, .chip-tree { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.chip-tree-line { min-width: 0; }
+.chip-tree-line > .label-chip { max-width: calc(100% - 18px); }
+/* a paper's keywords: whole, on more lines when long, never past the paper's edge */
+.pcard .ltag[style*="--c:"], .pcard-tags .ltag[style*="--c:"], .pcard-src .ltag[style*="--c:"] { max-width: 100%; height: auto !important; min-height: 13px; white-space: normal; overflow-wrap: anywhere; overflow: visible; box-sizing: border-box; }
+/* the preprint's mark: in the title's top right corner, as far from the top edge as from the right one */
+.pcard.has-preprint .pcard-title { display: block !important; overflow: visible; }
+.pcard-title > .badge-preprint { float: right; margin: 0 2px 2px 8px; padding: 0 6px; box-sizing: border-box; height: 18px; font: 500 11px/16px var(--sans); vertical-align: 0; }

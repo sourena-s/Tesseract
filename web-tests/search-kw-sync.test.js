@@ -203,12 +203,18 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   ok(await st() === 'up*', 'dragged to the top: folded');
   await splitTap(page, '.view-folders'); await wait(500);
   ok(await st() === 'middle', 'a tap: open again');
-  const ib = await page.locator('.view-folders .labels-inner').boundingBox();
-  await page.mouse.click(ib.x + ib.width - 4, ib.y + ib.height - 4); await wait(500);
-  ok(await st() === 'down*', 'a tap on an empty place: all the way down');
-  const ib2 = await page.locator('.view-folders .labels-inner').boundingBox();
-  await page.mouse.click(ib2.x + ib2.width - 4, ib2.y + ib2.height - 4); await wait(500);
-  ok(await st() === 'up*', 'again: all the way up');
+  const emptyTap = async () => { const ib = await page.locator('.view-folders .labels-inner').boundingBox(); await page.mouse.click(ib.x + ib.width - 4, ib.y + ib.height - 4); await wait(500); };
+  // two places only, one tap each: under the chips, the bottom (never folded up by a tap)
+  const grip = async () => { await page.click('.view-folders .split-knob.is-right'); await wait(450); };
+  await emptyTap(); ok(await st() === 'middle', 'dragged before: a tap on an empty place puts it under the chips');
+  await emptyTap(); ok(await st() === 'down*', 'again: all the way down');
+  await emptyTap(); ok(await st() === 'middle', 'again: back under the chips');
+  const went = [];
+  for (let i = 0; i < 6; i++) { await grip(); went.push(await st()); }
+  ok(went.join() === 'down*,middle,down*,middle,down*,middle', 'the grip tapped six times: down and under the chips in turn: ' + went);
+  await page.evaluate(() => { const k = document.querySelector('.view-folders .split-knob.is-right'); k.click(); k.click(); }); await wait(450);
+  ok(await st() === 'down*', 'two clicks for one touch count once');
+  await grip();
   // the topic: a slider above the timeline (no button beside the search box)
   ok(!(await page.$('.view-folders .topic-btn')) && !!(await page.$('.view-folders .fold-handle .lib-span-tick:text-is("Journals")')), 'the topic slider above the timeline, no topic button');
 

@@ -235,8 +235,7 @@
     if (retractedRef(r) || (rk && rk.retracted)) markRetracted(card, true);
     // a journal paper with a preprint beside it: the purple mark (a preprint itself shows its server as its journal)
     if (r._pair && !(TESS.records && TESS.records.isPreprint(r))) {
-      var mline = card.querySelector('.pcard-meta');
-      if (mline) mline.appendChild(h('span.badge-preprint', 'Preprint version'));
+      preprintBadge(card, M.bestUrl(r._pair));
     }
     // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
     var repos = repoChips(r, 'span'), head = card.querySelector('.pcard-head'), tags = card.querySelector('.pcard-tags');
@@ -974,7 +973,10 @@
         } else none.textContent = 'No abstract came with this paper, and none was found online.';
       }
       var al = box.querySelector('.pv-authors');
-      if (al && rec.orcids && rec.orcids.length) al.parentNode.replaceChild(authorLine(r.authors, true, rec, r), al);
+      if (al && rec.orcids && rec.orcids.length) {
+        var old = al.closest('.pv-authors-block') || al;   // the names with the institutions under them, so these are not there twice
+        old.parentNode.replaceChild(authorLine(r.authors, true, rec, r), old);
+      }
       if (rec.retracted) { r.retracted = true; markRetracted(card, true); }
       var shown = box.querySelector('.pv-notices');
       if (!shown) {
@@ -999,6 +1001,54 @@
     }
     var have = R.known(r);
     if (have) apply(have); else R.full(r, guard(apply));
+  }
+
+  /** The purple mark of a paper with a preprint: in its title's top right corner, opening the preprint. */
+  function preprintBadge(card, url) {
+    var title = card.querySelector('.pcard-title');
+    if (!title || title.querySelector('.badge-preprint')) return;
+    card.classList.add('has-preprint');
+    title.insertBefore(url ? h('button.badge-preprint.is-link', { type: 'button', 'aria-label': 'Open the preprint version', title: url,
+      onclick: guard(function (e) { e.stopPropagation(); e.preventDefault(); bridge.openUrl(url); }) }, 'Preprint') : h('span.badge-preprint', 'Preprint'), title.firstChild);
+  }
+
+  /**
+   * Preprints of the papers in your own library, looked for in the background: each paper without one, a few seconds
+   * apart, the newest first; one with none found is asked again after a month. Found: its link is kept with the paper
+   * (its purple mark appears). Not while the app is hidden, offline or in the tour.
+   */
+  var preprintBusy = false, preprintGen = null;
+  function scanPreprints() {
+    if (preprintBusy || demo || doc.hidden || root.__noPreprintScan || !TESS.records || !TESS.records.findPreprint) return;
+    if (root.navigator && root.navigator.onLine === false) return;
+    var gen = OWN.generation ? OWN.generation() : 0;
+    if (preprintGen === gen) return;   // the library as it was when all of it was done
+    var checks = {}, today = Math.floor(Date.now() / 86400000);
+    try { checks = JSON.parse(OWN.getMeta('preprint_checks', '') || '{}') || {}; } catch (e) { checks = {}; }
+    var ids = OWN.withoutPreprint().filter(function (id) { return !(today - checks[id] < 30); });
+    if (!ids.length) { preprintGen = gen; return; }
+    preprintBusy = true;
+    var failed = 0;
+    (function next() {
+      if (!ids.length || failed >= 3 || demo || doc.hidden) { preprintBusy = false; return; }   // (carried on at the next look, a minute later)
+      var id = ids.shift(), ref = OWN.get(id);
+      if (!ref || ref.preprint || TESS.records.isPreprint(ref)) { root.setTimeout(next, 0); return; }
+      TESS.records.findPreprint(ref, guard(function (found, asked) {
+        if (!asked) failed++;   // no service answered: not counted as looked for
+        else {
+          failed = 0;
+          checks[id] = today;
+          var now = OWN.get(id);
+          if (found && now && !now.preprint && U.fold(now.title || '') === U.fold(ref.title || '')) {
+            OWN.setPreprint(id, found);
+            var url = /^10\./.test(found) ? 'https://doi.org/' + found : found;
+            if (S === OWN) Array.prototype.forEach.call(doc.querySelectorAll('.view-folders .pcard[data-ref="' + id + '"]'), function (c) { preprintBadge(c, url); });
+          }
+          OWN.setMeta('preprint_checks', JSON.stringify(checks));
+        }
+        root.setTimeout(next, root.__preprintPace || 2500);
+      }));
+    })();
   }
 
   /** A preprint and its journal version, as one: a badge, both PDFs and the publisher's page. */

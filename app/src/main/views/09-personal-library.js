@@ -129,8 +129,8 @@
   /**
    * The split bar between the chips and the papers: folded up (papers only), anywhere in between, or all the way
    * down (chips only). A grip at each end is dragged with the thumb to put the split anywhere: let go near the top it
-   * folds, near the bottom the chips alone. A tap on a grip puts the split just under the last chip (no empty space);
-   * tapped again there, it goes to the bottom of the screen; and again, back under the chips.
+   * folds, near the bottom the chips alone. A tap on a grip (or on an empty place among the chips) has two places only:
+   * just under the last chip (no empty space), and the bottom of the screen; each tap goes to the other one.
    * The knob goes faint a few seconds after it was last touched. names: the topics (Keywords, Journals, Authors), on
    * a slider above the time slider. sizes(panel, view, key, setSplit): the chips' box it sizes, its screen, the
    * setting that keeps the height, and how to open, fold or go all the way down.
@@ -175,13 +175,26 @@
       });
       return low ? Math.max(40, Math.min(Math.ceil(low) + 8, room() - 150)) : null;
     }
-    /** A tap on a grip: the split right under the chips; there already, down to the bottom of the screen. */
+    /**
+     * A tap: right under the chips, or, when a tap put it there, the bottom of the screen. Which one it is at is
+     * remembered (not measured: the chips change with the search and the time), until it is dragged elsewhere. Two taps
+     * within a third of a second count as one: some phones send a second one for the same touch.
+     */
+    var lastTap = 0;
+    function fitted(set) {
+      if (set === undefined) return S.getMeta(sz.key + '_fit', '') === '1';
+      if (fitted() !== set) S.setMeta(sz.key + '_fit', set ? '1' : '');
+      return set;
+    }
     function tapped() {
+      if (!sz || Date.now() - lastTap < 350) return;
+      lastTap = Date.now();
       wake();
-      var there = place === 1 ? cur : null;
+      if (place === 1 && fitted()) { guard(sz.setSplit)(true, true); return; }
       if (place !== 1) guard(sz.setSplit)(true, false);
+      fitted(true);
       var px = fit();
-      if (px === null || (there !== null && Math.abs(there - px) < 4)) { guard(sz.setSplit)(true, true); return; }
+      if (px === null) return;   // no chips on this page: in between
       S.setMeta(sz.key, String(px));
       show(px);
     }
@@ -197,7 +210,7 @@
       if (!drag || e.pointerId !== drag.id) return;
       var dy = e.clientY - drag.y;
       if (!drag.moved) {
-        if (Math.abs(dy) < 4) return;
+        if (Math.abs(dy) < 9) return;   // a thumb's tap is never quite still
         drag.moved = true;
         sz.view.classList.add('is-split-drag'); drag.el.classList.add('is-dragging');
         if (place !== 1) { guard(sz.setSplit)(true, false); }   // open in between, then follow the finger
@@ -213,6 +226,8 @@
       wake();
       if (!d.moved) { if (e && e.type === 'pointerup') tapped(); return; }
       var px = cur || 0;
+      lastTap = Date.now();
+      fitted(false);
       if (px < 40) { guard(sz.setSplit)(false, false); return; }                 // near the top: folded
       if (px > d.max - 48) { guard(sz.setSplit)(true, true); return; }          // near the bottom: the chips alone
       S.setMeta(sz.key, String(Math.round(px)));
@@ -230,7 +245,7 @@
     // (no middle button: the knob is tapped to open or fold, and dragged to put the split anywhere)
     var node = names ? h('div.fold-handle.has-topics', slider.node, knobL, knob) : h('div.fold-handle', h('span.fold-line'), knobL, knob);
     wake();
-    return { node: node, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } },
+    return { node: node, toggle: tapped, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } },
       below: function (el) { node.insertBefore(el, knobL); },   // the time slider
       sizes: function (panel, view, key, setSplit) { sz = { panel: panel, view: view, key: key, setSplit: setSplit }; show(stored()); },
       paint: function (open, active, full) {
@@ -654,7 +669,7 @@
       h('div.labels-inner', pager, h('div.feed-filters', h('div.filter-secs', kwPages))));
     fold.below(slider.node);
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
-    emptyTapSplits(labelsBox, function () { if (chipsAway) return; if (splitFull) setSplit(false, false); else setSplit(true, true); });
+    emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
     var body = h('div.view-body.paper-list', { role: 'list' });
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
     // (papers are added from the three-stripe menu: Add papers)
@@ -1250,9 +1265,7 @@
       var card = paperCard(r);
       // a journal paper with a preprint: the purple mark opens it (a preprint itself shows its server as its journal)
       var pre = TESS.records && TESS.records.isPreprint(r) ? '' : preprintUrl(r);
-      var meta = card.querySelector('.pcard-meta');
-      if (pre && meta) meta.appendChild(h('button.badge-preprint.is-link', { type: 'button', 'aria-label': 'Open the preprint version',
-        onclick: guard(function (e) { e.stopPropagation(); bridge.openUrl(pre); }) }, 'Preprint version'));
+      if (pre) preprintBadge(card, pre);
       // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
       var repos = repoChips(r), head = card.querySelector('.pcard-head');
       if (repos && head) head.insertBefore(repos, card.querySelector('.pcard-tags'));
