@@ -78,7 +78,7 @@
     var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
     fold.below(feedSpan.node);
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
-    emptyTapSplits(labelsBox, function () { if (chipsAway) return; if (splitFull) setSplit(false, false); else setSplit(true, true); });
+    emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
     var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
     fold.sizes(labelsBox, el, 'public_split_px', setSplit);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)

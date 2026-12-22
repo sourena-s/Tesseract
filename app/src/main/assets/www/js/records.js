@@ -281,5 +281,70 @@
     return t.slice(0, 140) + '|' + surname((r.authors || [])[0] || '');
   }
 
-  TESS.records = { full: full, known: known, orcidOf: orcidOf, mergeByDoi: mergeByDoi, joinRepos: joinRepos, isPreprint: isPreprint, versionKey: versionKey, keyOf: keyOf, jatsText: jatsText };
+  // words too common in titles to tell two papers apart
+  var COMMON = /^(the|and|for|with|from|into|that|this|are|its|their|between|during|using|via|of|in|on|to|by|a|an|is|as|at|or)$/;
+  function titleWords(t) {
+    return U.uniq(U.fold(t || '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(function (w) { return w && !COMMON.test(w); }));
+  }
+  /** Is pre the preprint of ref? The first author among its authors, titles (often reworded in review) mostly the same words, not later. */
+  function isPreprintOf(pre, ref) {
+    var a = titleWords(ref.title), b = titleWords(pre.title);
+    if (a.length < 3 || b.length < 3) return false;
+    var both = a.filter(function (w) { return b.indexOf(w) >= 0; }).length, all = a.length + b.length - both;
+    var first = surname((ref.authors || [])[0]);
+    if (!first || !(pre.authors || []).some(function (n) { return surname(n) === first; })) return false;
+    if (pre.year && ref.year && Number(pre.year) > Number(ref.year) + 1) return false;
+    return both / all >= (surname((pre.authors || [])[0]) === first ? 0.7 : 0.85);
+  }
+  /**
+   * The preprint of a journal paper: among its own places at OpenAlex, then Europe PMC (bioRxiv, medRxiv, Research
+   * Square and others), then arXiv. cb(DOI or page, asked): '' when there is none; asked false when no service answered.
+   */
+  function findPreprint(ref, cb) {
+    var O = TESS.online, doi = U.cleanDoi(ref.doi || ''), first = surname((ref.authors || [])[0]), words = titleWords(ref.title), answered = 0;
+    var have = known(ref);
+    if (have && have.preprint && have.preprint.doi) { cb(have.preprint.doi, true); return; }
+    function best(list) {
+      var p = (list || []).filter(function (x) { return isPreprint(x) && isPreprintOf(x, ref); })[0];
+      return p ? p.doi || p.url || '' : '';
+    }
+    var steps = [];
+    if (doi) steps.push(function (next) {
+      getJson(oa('works/doi:' + doiPath(doi) + '?select=doi,locations'), function (w, status) {
+        if (w || status === 404) answered++;
+        var hit = '';
+        ((w && w.locations) || []).forEach(function (l) {
+          if (hit) return;
+          var page = String(l.landing_page_url || ''), d = U.cleanDoi(page), ax = /arxiv\.org\/abs\/([^\s?#]+?)(v\d+)?$/i.exec(page);
+          if (ax) hit = '10.48550/arXiv.' + ax[1];
+          else if (d && d.toLowerCase() !== doi.toLowerCase() && PREPRINT_DOI.test(d)) hit = d;
+        });
+        next(hit);
+      });
+    });
+    if (first && words.length >= 3) {
+      var longest = words.slice().sort(function (a, b) { return b.length - a.length; }).slice(0, 6);
+      steps.push(function (next) {
+        O.searchEpmc('SRC:PPR AND AUTH:"' + first + '" AND TITLE:(' + longest.join(' OR ') + ')', function (list) {
+          if (list) answered++;
+          next(best(list));
+        });
+      });
+      steps.push(function (next) {
+        L.get('https://export.arxiv.org/api/query?max_results=10&search_query=' + encodeURIComponent('au:' + first + ' AND ' + longest.slice(0, 3).map(function (w) { return 'ti:' + w; }).join(' AND ')), 'application/atom+xml', function (ev) {
+          var list = null;
+          if (ev.status === 200) { try { list = O.arxivEntries(ev.body); answered++; } catch (e) { list = null; } }
+          next(best(list));
+        });
+      });
+    }
+    if (!steps.length) { cb('', true); return; }
+    var i = 0;
+    (function run(hit) {
+      if (hit || i >= steps.length) { cb(hit || '', !!hit || answered > 0); return; }
+      steps[i++](run);
+    })('');
+  }
+
+  TESS.records = { findPreprint: findPreprint, isPreprintOf: isPreprintOf, full: full, known: known, orcidOf: orcidOf, mergeByDoi: mergeByDoi, joinRepos: joinRepos, isPreprint: isPreprint, versionKey: versionKey, keyOf: keyOf, jatsText: jatsText };
 })(typeof window !== 'undefined' ? window : global);

@@ -1052,6 +1052,13 @@
     else exec('UPDATE refs SET notices = ?, checked = ? WHERE id = ?', args);
   }
 
+  /** Papers with no preprint noted (and not preprints themselves), the newest first. */
+  function withoutPreprint() {
+    return query("SELECT id FROM refs WHERE preprint = '' AND type NOT IN ('preprint', 'book', 'web', 'software', 'dataset') AND title <> '' ORDER BY id DESC").map(function (r) { return Number(r.id); });
+  }
+  /** The preprint found for a paper (a DOI, or its page). */
+  function setPreprint(id, link) { exec("UPDATE refs SET preprint = ? WHERE id = ? AND preprint = ''", [String(link), Number(id)]); }
+
   /** References with a DOI or arXiv link whose notices were last looked at before `before`, oldest first. */
   function dueForCheck(before, limit) {
     return query("SELECT id FROM refs WHERE (doi <> '' OR pmid <> '') AND checked < ? ORDER BY checked, id LIMIT " + Math.max(1, limit | 0), [before])
@@ -1571,7 +1578,7 @@
   var BACKUP_META = ['usage_off', 'label_colours', 'spare_tags', 'sort', 'unpaywall_email', 'journal_groups', 'author_groups', 'gemini_auto', 'ai_base_custom', 'msgs_deleted', 'threads_cleared', 'concepts', 'deleted_keys', 'keyword_changes', 'library_picks', 'keyword_aliases', 'simple_keywords', 'simple_off', 'simple_parked'];
 
   // the library's own state besides papers and what you read (a library of another account starts without them)
-  var LIBRARY_STATE = ['public_shares', 'public_hidden', 'public_low', 'public_low_refs', 'feed_updates', 'shares_seen', 'people_seen', 'records', 'preprint_names',
+  var LIBRARY_STATE = ['public_shares', 'public_hidden', 'public_low', 'public_low_refs', 'feed_updates', 'shares_seen', 'people_seen', 'records', 'preprint_names', 'preprint_checks',
     'account_backup_at', 'account_backup_server_at', 'reading_net_state', 'public_network'];
   /** Empties the library: papers, what you read, its Public library and its settings (the device's own stay). */
   function wipeLibrary() {
@@ -1937,7 +1944,7 @@
     aliasList: aliasList, aliasMap: aliasMap, mainOf: mainOf, aliasesOf: aliasesOf, setAliasList: setAliasList, addAliases: addAliases, removeAlias: removeAlias, mergePlurals: mergePlurals,
     init: init, insert: insert, update: update, get: get, remove: remove, setStar: setStar, setPriority: setPriority, joinVersions: joinVersions, followOptions: followOptions, setFollowOption: setFollowOption, concepts: concepts, setConcepts: setConcepts, priorityOf: priorityOf, setPdf: setPdf,
     list: list, all: all, stats: stats, wipeLibrary: wipeLibrary, parseQuery: parseQuery, tagCounts: tagCounts, paperCount: paperCount, addTag: addTag, retag: retag, browse: browse, UNTAGGED: UNTAGGED,
-    setNotices: setNotices, dueForCheck: dueForCheck, withPdfs: withPdfs,
+    setNotices: setNotices, withoutPreprint: withoutPreprint, setPreprint: setPreprint, dueForCheck: dueForCheck, withPdfs: withPdfs,
     shelf: shelf, follows: follows, isSimple: isSimple, simpleOn: simpleOn, setSimpleOn: setSimpleOn, simpleParked: simpleParked, simpleKeywords: simpleKeywords, setSimpleKeywords: setSimpleKeywords, addSimpleFollow: addSimpleFollow, findFollow: findFollow, addFollow: addFollow, removeFollow: removeFollow, setFollowKeywords: setFollowKeywords, forgetIndex: forgetIndex, generation: generation, fullBackup: fullBackup, profileExport: profileExport, restoreFull: restoreFull, lastChange: lastChange, journalGroups: journalGroups, setJournalGroups: setJournalGroups, authorGroups: authorGroups, setAuthorGroups: setAuthorGroups, readsAll: readsAll, setReadsAll: setReadsAll, setFollow: setFollow,
     feedSig: feedSig, feedItems: feedItems, feedUnseen: feedUnseen, setFeedState: setFeedState,
     checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, dropOldMeta: dropOldMeta, isPreprint: isPre, backupStats: function () { return backupStats; },

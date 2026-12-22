@@ -898,5 +898,5 @@
 
   TESS.online = { oaUrl: oaUrl, OA_FIELDS: OA_FIELDS, parseOnline: parseOnline, oneId: oneId, forget: forget, trouble: trouble, hasKey: hasKey,
     citations: citations, oaToRef: oaToRef, authorFollow: authorFollow, coauthorWorks: coauthorWorks, authorByOrcid: authorByOrcid, searchFollow: searchFollow, journalFollow: journalFollow, findJournals: findJournals, researchFields: researchFields, fieldJournals: fieldJournals, feedRef: feedRef, search: search,
-    resolveAuthor: resolveAuthor, sameKey: sameKey, authorWorks: authorWorks, findAuthors: findAuthors, keywordQuery: keywordQuery, sameAuthor: sameAuthor, authorKey: authorKey, findPdf: findPdf, kindOf: kindOf, epmcToRef: epmcToRef, arxivEntries: arxivEntries };
+    resolveAuthor: resolveAuthor, sameKey: sameKey, authorWorks: authorWorks, findAuthors: findAuthors, keywordQuery: keywordQuery, sameAuthor: sameAuthor, authorKey: authorKey, findPdf: findPdf, kindOf: kindOf, searchEpmc: searchEpmc, epmcToRef: epmcToRef, arxivEntries: arxivEntries };
 })(typeof window !== 'undefined' ? window : global);

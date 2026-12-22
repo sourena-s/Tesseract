@@ -479,7 +479,7 @@
       watch: function () { return String(roots.folders.peek().span); },
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .fold-handle', title: 'Screen split',
-      text: 'Slide or tap to change the topic. Tap a grip at either end of the time slider to fit the split to the chips, and again to send it to the bottom. Drag it anywhere else.',
+      text: 'Slide or tap to change the topic. Tap a grip at either end of the time slider to fit the split to the chips, and again for the bottom of the screen. Drag it anywhere else.',
       tryIt: 'Try it now.',
       watch: function () { return String(roots.folders.peek().open); },
       prep: function () { tourLib({ clear: true, open: true }); } },
@@ -5600,8 +5600,7 @@
     if (retractedRef(r) || (rk && rk.retracted)) markRetracted(card, true);
     // a journal paper with a preprint beside it: the purple mark (a preprint itself shows its server as its journal)
     if (r._pair && !(TESS.records && TESS.records.isPreprint(r))) {
-      var mline = card.querySelector('.pcard-meta');
-      if (mline) mline.appendChild(h('span.badge-preprint', 'Preprint version'));
+      preprintBadge(card, M.bestUrl(r._pair));
     }
     // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
     var repos = repoChips(r, 'span'), head = card.querySelector('.pcard-head'), tags = card.querySelector('.pcard-tags');
@@ -6339,7 +6338,10 @@
         } else none.textContent = 'No abstract came with this paper, and none was found online.';
       }
       var al = box.querySelector('.pv-authors');
-      if (al && rec.orcids && rec.orcids.length) al.parentNode.replaceChild(authorLine(r.authors, true, rec, r), al);
+      if (al && rec.orcids && rec.orcids.length) {
+        var old = al.closest('.pv-authors-block') || al;   // the names with the institutions under them, so these are not there twice
+        old.parentNode.replaceChild(authorLine(r.authors, true, rec, r), old);
+      }
       if (rec.retracted) { r.retracted = true; markRetracted(card, true); }
       var shown = box.querySelector('.pv-notices');
       if (!shown) {
@@ -6364,6 +6366,54 @@
     }
     var have = R.known(r);
     if (have) apply(have); else R.full(r, guard(apply));
+  }
+
+  /** The purple mark of a paper with a preprint: in its title's top right corner, opening the preprint. */
+  function preprintBadge(card, url) {
+    var title = card.querySelector('.pcard-title');
+    if (!title || title.querySelector('.badge-preprint')) return;
+    card.classList.add('has-preprint');
+    title.insertBefore(url ? h('button.badge-preprint.is-link', { type: 'button', 'aria-label': 'Open the preprint version', title: url,
+      onclick: guard(function (e) { e.stopPropagation(); e.preventDefault(); bridge.openUrl(url); }) }, 'Preprint') : h('span.badge-preprint', 'Preprint'), title.firstChild);
+  }
+
+  /**
+   * Preprints of the papers in your own library, looked for in the background: each paper without one, a few seconds
+   * apart, the newest first; one with none found is asked again after a month. Found: its link is kept with the paper
+   * (its purple mark appears). Not while the app is hidden, offline or in the tour.
+   */
+  var preprintBusy = false, preprintGen = null;
+  function scanPreprints() {
+    if (preprintBusy || demo || doc.hidden || root.__noPreprintScan || !TESS.records || !TESS.records.findPreprint) return;
+    if (root.navigator && root.navigator.onLine === false) return;
+    var gen = OWN.generation ? OWN.generation() : 0;
+    if (preprintGen === gen) return;   // the library as it was when all of it was done
+    var checks = {}, today = Math.floor(Date.now() / 86400000);
+    try { checks = JSON.parse(OWN.getMeta('preprint_checks', '') || '{}') || {}; } catch (e) { checks = {}; }
+    var ids = OWN.withoutPreprint().filter(function (id) { return !(today - checks[id] < 30); });
+    if (!ids.length) { preprintGen = gen; return; }
+    preprintBusy = true;
+    var failed = 0;
+    (function next() {
+      if (!ids.length || failed >= 3 || demo || doc.hidden) { preprintBusy = false; return; }   // (carried on at the next look, a minute later)
+      var id = ids.shift(), ref = OWN.get(id);
+      if (!ref || ref.preprint || TESS.records.isPreprint(ref)) { root.setTimeout(next, 0); return; }
+      TESS.records.findPreprint(ref, guard(function (found, asked) {
+        if (!asked) failed++;   // no service answered: not counted as looked for
+        else {
+          failed = 0;
+          checks[id] = today;
+          var now = OWN.get(id);
+          if (found && now && !now.preprint && U.fold(now.title || '') === U.fold(ref.title || '')) {
+            OWN.setPreprint(id, found);
+            var url = /^10\./.test(found) ? 'https://doi.org/' + found : found;
+            if (S === OWN) Array.prototype.forEach.call(doc.querySelectorAll('.view-folders .pcard[data-ref="' + id + '"]'), function (c) { preprintBadge(c, url); });
+          }
+          OWN.setMeta('preprint_checks', JSON.stringify(checks));
+        }
+        root.setTimeout(next, root.__preprintPace || 2500);
+      }));
+    })();
   }
 
   /** A preprint and its journal version, as one: a badge, both PDFs and the publisher's page. */
@@ -6516,7 +6566,7 @@
     var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
     fold.below(feedSpan.node);
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
-    emptyTapSplits(labelsBox, function () { if (chipsAway) return; if (splitFull) setSplit(false, false); else setSplit(true, true); });
+    emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
     var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
     fold.sizes(labelsBox, el, 'public_split_px', setSplit);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)
@@ -8647,8 +8697,8 @@
   /**
    * The split bar between the chips and the papers: folded up (papers only), anywhere in between, or all the way
    * down (chips only). A grip at each end is dragged with the thumb to put the split anywhere: let go near the top it
-   * folds, near the bottom the chips alone. A tap on a grip puts the split just under the last chip (no empty space);
-   * tapped again there, it goes to the bottom of the screen; and again, back under the chips.
+   * folds, near the bottom the chips alone. A tap on a grip (or on an empty place among the chips) has two places only:
+   * just under the last chip (no empty space), and the bottom of the screen; each tap goes to the other one.
    * The knob goes faint a few seconds after it was last touched. names: the topics (Keywords, Journals, Authors), on
    * a slider above the time slider. sizes(panel, view, key, setSplit): the chips' box it sizes, its screen, the
    * setting that keeps the height, and how to open, fold or go all the way down.
@@ -8693,13 +8743,26 @@
       });
       return low ? Math.max(40, Math.min(Math.ceil(low) + 8, room() - 150)) : null;
     }
-    /** A tap on a grip: the split right under the chips; there already, down to the bottom of the screen. */
+    /**
+     * A tap: right under the chips, or, when a tap put it there, the bottom of the screen. Which one it is at is
+     * remembered (not measured: the chips change with the search and the time), until it is dragged elsewhere. Two taps
+     * within a third of a second count as one: some phones send a second one for the same touch.
+     */
+    var lastTap = 0;
+    function fitted(set) {
+      if (set === undefined) return S.getMeta(sz.key + '_fit', '') === '1';
+      if (fitted() !== set) S.setMeta(sz.key + '_fit', set ? '1' : '');
+      return set;
+    }
     function tapped() {
+      if (!sz || Date.now() - lastTap < 350) return;
+      lastTap = Date.now();
       wake();
-      var there = place === 1 ? cur : null;
+      if (place === 1 && fitted()) { guard(sz.setSplit)(true, true); return; }
       if (place !== 1) guard(sz.setSplit)(true, false);
+      fitted(true);
       var px = fit();
-      if (px === null || (there !== null && Math.abs(there - px) < 4)) { guard(sz.setSplit)(true, true); return; }
+      if (px === null) return;   // no chips on this page: in between
       S.setMeta(sz.key, String(px));
       show(px);
     }
@@ -8715,7 +8778,7 @@
       if (!drag || e.pointerId !== drag.id) return;
       var dy = e.clientY - drag.y;
       if (!drag.moved) {
-        if (Math.abs(dy) < 4) return;
+        if (Math.abs(dy) < 9) return;   // a thumb's tap is never quite still
         drag.moved = true;
         sz.view.classList.add('is-split-drag'); drag.el.classList.add('is-dragging');
         if (place !== 1) { guard(sz.setSplit)(true, false); }   // open in between, then follow the finger
@@ -8731,6 +8794,8 @@
       wake();
       if (!d.moved) { if (e && e.type === 'pointerup') tapped(); return; }
       var px = cur || 0;
+      lastTap = Date.now();
+      fitted(false);
       if (px < 40) { guard(sz.setSplit)(false, false); return; }                 // near the top: folded
       if (px > d.max - 48) { guard(sz.setSplit)(true, true); return; }          // near the bottom: the chips alone
       S.setMeta(sz.key, String(Math.round(px)));
@@ -8748,7 +8813,7 @@
     // (no middle button: the knob is tapped to open or fold, and dragged to put the split anywhere)
     var node = names ? h('div.fold-handle.has-topics', slider.node, knobL, knob) : h('div.fold-handle', h('span.fold-line'), knobL, knob);
     wake();
-    return { node: node, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } },
+    return { node: node, toggle: tapped, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } },
       below: function (el) { node.insertBefore(el, knobL); },   // the time slider
       sizes: function (panel, view, key, setSplit) { sz = { panel: panel, view: view, key: key, setSplit: setSplit }; show(stored()); },
       paint: function (open, active, full) {
@@ -9172,7 +9237,7 @@
       h('div.labels-inner', pager, h('div.feed-filters', h('div.filter-secs', kwPages))));
     fold.below(slider.node);
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
-    emptyTapSplits(labelsBox, function () { if (chipsAway) return; if (splitFull) setSplit(false, false); else setSplit(true, true); });
+    emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
     var body = h('div.view-body.paper-list', { role: 'list' });
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
     // (papers are added from the three-stripe menu: Add papers)
@@ -9768,9 +9833,7 @@
       var card = paperCard(r);
       // a journal paper with a preprint: the purple mark opens it (a preprint itself shows its server as its journal)
       var pre = TESS.records && TESS.records.isPreprint(r) ? '' : preprintUrl(r);
-      var meta = card.querySelector('.pcard-meta');
-      if (pre && meta) meta.appendChild(h('button.badge-preprint.is-link', { type: 'button', 'aria-label': 'Open the preprint version',
-        onclick: guard(function (e) { e.stopPropagation(); bridge.openUrl(pre); }) }, 'Preprint version'));
+      if (pre) preprintBadge(card, pre);
       // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
       var repos = repoChips(r), head = card.querySelector('.pcard-head');
       if (repos && head) head.insertBefore(repos, card.querySelector('.pcard-tags'));
@@ -12575,6 +12638,8 @@
       var joinedN = S.joinVersionPairs ? S.joinVersionPairs() : 0;
       if (joinedN) root.setTimeout(function () { D.toast(joinedN === 1 ? 'A preprint joined its journal version' : joinedN + ' preprints joined their journal versions'); }, 1600);
     } catch (e) { /* the library as it is */ }
+    root.setTimeout(guard(scanPreprints), root.__preprintPace || 8000);
+    root.setInterval(guard(scanPreprints), 60000);   // papers added since, or the rest after a pause
     loadMode();   // Simple or Advanced, as kept: before anything is drawn
     roots.library = buildLibrary();
     roots.folders = buildFolders();
@@ -13202,7 +13267,7 @@
   }
 
   root.__openDetailForTest = function (id) { openDetail(id); };
-  TESS.views = { openSuggestions: openSuggestions, init: init, back: back, handleEvents: handleEvents, applyTheme: applyTheme, reportError: reportError, keepNow: function (f, flush) { keepNow(!!f, !!flush); }, editJournalGroups: editJournalGroups,
+  TESS.views = { openSuggestions: openSuggestions, scanPreprints: scanPreprints, init: init, back: back, handleEvents: handleEvents, applyTheme: applyTheme, reportError: reportError, keepNow: function (f, flush) { keepNow(!!f, !!flush); }, editJournalGroups: editJournalGroups,
     // Simple or Advanced: which it is, switching it, and the first start's question
     mode: function () { return simple() ? 'simple' : 'advanced'; }, setMode: function (m) { setMode(m, true); }, askMode: askMode };
 })(window);
