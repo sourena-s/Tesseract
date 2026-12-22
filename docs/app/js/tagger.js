@@ -76,14 +76,24 @@
       base: baseOf(p), keyUrl: p.keyUrl, pdf: !!p.pdf, def: p };
   }
 
-  /** Services ready to use (a key, and an address), in the order they are tried. */
-  function chain() {
+  /** Services with a key (and an address), switched on or off. */
+  function keyed() {
     return PROVIDERS.map(function (p) { return provider(p.id); }).filter(function (p) { return p.key && (p.id === 'gemini' || p.base); });
   }
+  /** Switched off in AI services (meta ai_off, ",groq,"): its key is kept, but it is never asked, not even as a fallback. */
+  function isOff(id) { return S.getMeta('ai_off', '').indexOf(',' + id + ',') >= 0; }
+  function setOff(id, off) {
+    var list = S.getMeta('ai_off', '').split(',').filter(function (x) { return x && x !== id; });
+    if (off) list.push(id);
+    S.setMeta('ai_off', list.length ? ',' + list.join(',') + ',' : '');
+  }
+  /** Services ready to use (a key, and switched on), in the order they are tried. */
+  function chain() { return keyed().filter(function (p) { return !isOff(p.id); }); }
 
   /**
    * The services asked together (meta ai_pick, ",gemini,groq,"; every ready one when not set) and the one that
-   * revises their answers into the final one (meta ai_reviser; the first picked when not set).
+   * writes the final answer from theirs: Claude whenever it is among them, else the one chosen (meta ai_reviser), else
+   * the first (Gemini, then the others in their order).
    */
   function picked() {
     var ready = chain(), set = S.getMeta('ai_pick', '');
@@ -93,8 +103,13 @@
   }
   function setPicked(ids) { S.setMeta('ai_pick', ids.length ? ',' + ids.join(',') + ',' : ''); }
   function reviser() {
-    var list = picked(), id = S.getMeta('ai_reviser', '');
-    return list.filter(function (p) { return p.id === id; })[0] || list[0] || null;
+    return finalOrder(picked())[0] || null;
+  }
+  /** Who writes the final answer, each next one if the one before fails: Claude, the one chosen, then the others. */
+  function finalOrder(list) {
+    var id = S.getMeta('ai_reviser', '');
+    function rank(p) { return p.id === 'claude' ? 0 : p.id === id ? 1 : 2; }
+    return [0, 1, 2].reduce(function (out, n) { return out.concat(list.filter(function (p) { return rank(p) === n; })); }, []);
   }
   function setReviser(id) { S.setMeta('ai_reviser', id || ''); }
 
@@ -385,7 +400,7 @@
 
   /**
    * job: { prompt (plain text, may be ''), pdfFile, pdfPrompt, everyone, onProgress }. With one service picked, that
-   * one is asked and the other ready ones take over if it fails. With several (or everyone: every ready one), all are
+   * one is asked and the others switched on take over if it fails. With several (or everyone: every ready one), all are
    * asked at once; one then combines their answers into the final one (when only one answered, that answer stands). cb(err, text, info) with
    * info = { name, fromPdf, asked: [names], answered: n }.
    */
@@ -422,9 +437,9 @@
         var names = list.map(function (q) { return q.name; });
         if (!answers.length) { cb(errors[0] || { message: 'No AI service could do this.' }); return; }
         if (answers.length === 1) { cb(null, answers[0].text, { name: answers[0].p.name, fromPdf: answers[0].fromPdf, asked: names, answered: 1 }); return; }
-        // one service combines the answers: everyone's: in order of priority (Gemini, Claude, Groq, OpenRouter,
-        // Mistral, Cerebras, GitHub Models, another), each next one if the one before fails; else the reviser chosen
-        var order = job.everyone ? ready.slice() : [reviser() || answers[0].p].concat(ready);
+        // one service combines the answers: Claude when it was asked, else the one chosen, else Gemini and the others in
+        // their order; each next one if the one before fails
+        var order = finalOrder(list).concat(finalOrder(ready));
         var seen = {}, k = 0, prompt = revisePrompt(job, answers.map(function (a) { return a.text; }));
         order = order.filter(function (q) { if (seen[q.id]) return false; seen[q.id] = true; return true; });
         (function combine() {
@@ -533,7 +548,7 @@
   TESS.tagger = { ask: function (p, prompt, done) { runOne(p, { prompt: prompt }, done); }, CLAUDE_MODELS: CLAUDE_MODELS, claudeText: claudeText, summarize: summarize, generate: generate, PROVIDERS: PROVIDERS, provider: provider, chain: chain, listModels: listModels, choose: choose,
     init: init, onHttpEvent: onHttpEvent, settings: settings, configured: configured, save: save, suggest: suggest, matchLabels: matchLabels,
     buildPrompt: buildPrompt, parseTags: parseTags, extractText: extractText, explain: explain, DEFAULT_MODEL: DEFAULT_MODEL,
-    picked: picked, setPicked: setPicked, reviser: reviser, setReviser: setReviser, revisePrompt: revisePrompt,
+    keyed: keyed, isOff: isOff, setOff: setOff, finalOrder: finalOrder, picked: picked, setPicked: setPicked, reviser: reviser, setReviser: setReviser, revisePrompt: revisePrompt,
     keywordPrompt: keywordPrompt, setKeywordPrompt: setKeywordPrompt, KEYWORD_PROMPT: KEYWORD_PROMPT, PER_PAPER: PER_PAPER
   };
 })(typeof window !== 'undefined' ? window : global);
