@@ -3357,3 +3357,52 @@ body.cw-open .lib-top .label-chip.is-concept:not(.is-linked):not(#_), body.cw-op
 .org-form .org-tool { flex-direction: row; gap: 4px; height: 32px; padding: 0 2px; border: 1px solid var(--line); border-radius: 7px; min-width: 0; box-sizing: border-box; }
 .org-form .org-tool .icon, .org-form .org-tool.is-ai .icon { width: 15px; height: 15px; flex: none; }
 .org-form .org-tool-label { white-space: nowrap; }
+
+/* ================================================================ AI services: one line for each service
+   (tick, name, model, arrow to its key), then how they work together, two options, and the rest folded */
+.ai-menu { padding-top: 10px; }
+.ai-list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.ai-menu .ai-card { margin: 0; border: 0; border-radius: 0; }
+.ai-menu .ai-card + .ai-card, .ai-options > * + * { border-top: 1px solid var(--line); }
+.ai-row { display: flex; align-items: center; }
+.ai-tick { flex: none; display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; cursor: pointer; }
+.ai-tick input, .ai-option input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--amber); }
+.ai-menu .ai-head { flex: 1 1 auto; min-width: 0; min-height: 42px; padding: 0 12px 0 0; gap: 8px; background: none; text-align: left; }
+.ai-menu .ai-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); color: var(--text-2); }
+.ai-menu .ai-card.is-on .ai-name { color: var(--text); }
+.ai-menu .ai-state { flex: 1 1 60px; min-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: var(--fs-xs); }
+.ai-menu .ai-head .icon { flex: none; color: var(--text-3); transition: transform .15s; }
+.ai-menu .ai-head[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.ai-final { flex: none; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--amber) 60%, transparent); border-radius: 4px; color: var(--amber); font-size: var(--fs-xs); line-height: 16px; white-space: nowrap; }
+.ai-final[hidden] { display: none; }
+html[data-theme="day"] .ai-final { color: #8A5A00; border-color: #8A5A00; }
+.ai-menu .ai-fields { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 10px 42px; }
+.ai-menu .ai-fields[hidden] { display: none; }
+.ai-line { display: flex; align-items: center; gap: 6px; }
+.ai-line .input { flex: 1 1 auto; min-width: 0; }
+.ai-menu .ai-fields .input, .ai-final-pick { height: 36px; min-height: 36px; padding-top: 0; padding-bottom: 0; }
+.ai-line .btn { flex: none; width: 84px; padding: 0; justify-content: center; text-align: center; }
+.ai-how { margin: 8px 2px 12px; }
+.ai-final-line { margin-bottom: 6px; font-size: var(--fs-s); color: var(--text-2); }
+.ai-final-line > span { flex: none; }
+.ai-note, .ai-final-note { margin: 0; font-size: var(--fs-s); line-height: 1.4; color: var(--text-3); }
+.ai-final-note { margin: 10px 0 0; }
+.ai-menu .ai-test:not(:empty) { margin: 0 0 12px; }
+.ai-option { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 6px 12px; }
+.ai-option-title { display: block; font-size: var(--fs-body); }
+.ai-option-sub { display: block; font-size: var(--fs-xs); color: var(--text-3); }
+.ai-more { padding: 0 12px; }
+.ai-more > summary { min-height: 42px; display: flex; align-items: center; justify-content: space-between; list-style: none; font-size: var(--fs-body); cursor: pointer; }
+.ai-more > summary::-webkit-details-marker { display: none; }
+.ai-more > summary::after { content: ''; width: 7px; height: 7px; margin: -4px 3px 0 0; border: solid var(--text-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.ai-more[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.ai-more[open] { padding-bottom: 10px; }
+.ai-more .ai-prompt { min-height: 160px; margin-bottom: 6px; }
+.ai-foot { display: flex; gap: 8px; width: 100%; }
+.ai-foot .btn-outline { flex: 0 0 96px; margin: 0; }
+.ai-foot .btn-primary { flex: 1 1 auto; margin: 0; }
+/* the sheet before an AI job: the same lines */
+.ai-choose-row { padding: 6px 10px; margin-bottom: 6px; border-radius: 8px; }
+.ai-choose-row .ai-model-select { height: 36px; min-height: 36px; padding-top: 0; padding-bottom: 0; }
+.ai-choose-name { font-size: var(--fs-body); font-weight: 500; }
+.ai-choose-name input { width: 18px; height: 18px; }

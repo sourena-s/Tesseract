@@ -48,7 +48,7 @@
       if (everyone) {
         box.appendChild(h('div.field', h('span.field-label', ready.length > 1 ? 'Asked together' : 'Asked'),
           h('p.note-line.flush', ready.map(function (p) { return p.name; }).join(', ') + '.' +
-            (ready.length > 1 ? ' Combined by ' + ready.map(function (p) { return p.name; }).join(', else ') + '.' : ''))));
+            (ready.length > 1 ? ' Combined by ' + T.finalOrder(ready).map(function (p) { return p.name; }).join(', else ') + '.' : ''))));
       }
       if (!everyone) ready.forEach(function (p) {
         var tick = h('input', { type: 'checkbox', 'aria-label': 'Ask ' + p.name });
@@ -71,12 +71,16 @@
       var chosen = ids();
       if (chosen.length > 1 && !everyone) {
         T.setPicked(chosen.length === ready.length ? [] : chosen);
-        var rev = T.reviser(), seg = h('div.segment.segment-inline.ai-reviser');
-        T.picked().forEach(function (p) {
-          seg.appendChild(h('button', { type: 'button', 'class': rev && rev.id === p.id ? 'is-on' : '', 'aria-pressed': rev && rev.id === p.id ? 'true' : 'false',
-            onclick: function () { T.setReviser(p.id); draw(); } }, p.name));
-        });
-        box.appendChild(h('div.field', h('span.field-label', 'Asked together; this one writes the final answer'), seg));
+        var rev = T.reviser();
+        if (rev.id === 'claude') box.appendChild(h('p.ai-final-note', 'Asked together; Claude writes the final answer'));
+        else {
+          var seg = h('div.segment.segment-inline.ai-reviser');
+          T.picked().forEach(function (p) {
+            seg.appendChild(h('button', { type: 'button', 'class': rev.id === p.id ? 'is-on' : '', 'aria-pressed': rev.id === p.id ? 'true' : 'false',
+              onclick: function () { T.setReviser(p.id); draw(); } }, p.name));
+          });
+          box.appendChild(h('div.field', h('span.field-label', 'Asked together; this one writes the final answer'), seg));
+        }
       }
       box.appendChild(h('div.dialog-buttons',
         h('button.btn.btn-quiet', { type: 'button', onclick: function () { entry.close(); } }, 'Cancel'),
@@ -216,82 +220,89 @@
 
   /** Free AI services, tried top to bottom: when one fails or runs out of quota, the next one with a key takes over. */
   function openTagSetup() {
-    var auto = T.settings().auto;
-    var form = h('div.form');
-    var seg = h('div.segment.segment-inline');
-    function drawSeg() {
-      D.clear(seg);
-      [[true, 'Suggest keywords'], [false, 'Do nothing']].forEach(function (o) {
-        seg.appendChild(h('button', { type: 'button', 'class': auto === o[0] ? 'is-on' : '', 'aria-pressed': auto === o[0] ? 'true' : 'false',
-          onclick: function () { auto = o[0]; drawSeg(); } }, o[1]));
-      });
+    var form = h('div.form.ai-menu');
+    var fields = {}, rows = {};
+    // short names, so the line holds the model too on a small phone
+    function brief(p) { return p.id === 'gemini' ? 'Gemini' : p.id === 'claude' ? 'Claude' : p.id === 'openrouter' ? 'OpenRouter' : p.id === 'custom' ? 'Other service' : p.name; }
+    function plainInput(type, placeholder, label, value) {
+      var i = h('input.input', { type: type, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: placeholder, 'aria-label': label });
+      i.value = value || '';
+      return i;
     }
-    var fields = {};
-    function card(def) {
+    /** One service, one line: its tick (on or off), its name, its model or what is missing, and an arrow to its key. */
+    function serviceRow(def) {
       var p = T.provider(def.id);
-      var key = h('input.input', { type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'API key', 'aria-label': def.name + ' API key' });
-      key.value = p.key;
-      var model = h('input.input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'Chosen automatically', 'aria-label': def.name + ' model' });
-      model.value = S.getMeta(def.id === 'gemini' ? 'gemini_model' : 'ai_model_' + def.id, '');
-      var base = def.id === 'custom' ? h('input.input', { type: 'url', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'https://\u2026/v1/', 'aria-label': 'Service address' }) : null;
-      if (base) base.value = S.getMeta('ai_base_custom', '');
+      var key = plainInput('password', 'API key', def.name + ' API key', p.key);
+      var model = plainInput('text', 'Model: automatic', def.name + ' model', S.getMeta(def.id === 'gemini' ? 'gemini_model' : 'ai_model_' + def.id, ''));
+      var base = def.id === 'custom' ? plainInput('url', 'Address, ending in /v1/', 'Service address', S.getMeta('ai_base_custom', '')) : null;
       fields[def.id] = { key: key, model: model, base: base };
-      key.addEventListener('change', function () { T.save({ provider: def.id, key: key.value }); drawPick(); });
-      var open = !!p.key;
-      var inner = h('div.ai-fields', { hidden: !open },
-        base ? h('label.field', h('span.field-label', 'Address (ending in /v1/ or similar)'), base) : null,
-        h('label.field', h('span.field-label', 'API key'), key),
-        h('label.field', h('span.field-label', 'Model'), model,
-          h('button.btn.btn-quiet.model-pick', { type: 'button', onclick: guard(function () { pickModel(def.id); }) }, 'Choose from the list')),
-        def.keyUrl ? h('button.btn.btn-quiet', { type: 'button', onclick: guard(function () { bridge.openUrl(def.keyUrl); }) }, icon('open', 16), 'Get a free key') : null);
-      var head = h('button.ai-head', { type: 'button', onclick: function () { inner.hidden = !inner.hidden; } },
-        h('span.ai-name', def.name), h('span.ai-state', p.key ? (def.pdf ? 'Ready; reads PDFs' : 'Ready') : 'Not set up'));
-      return h('div.ai-card', head, inner);
-    }
-    // ---- which services are asked, and which one revises their answers into the final one
-    var pickBox = h('div.ai-pick');
-    function drawPick() {
-      D.clear(pickBox);
-      var ready = T.chain();
-      if (!ready.length) { pickBox.appendChild(h('p.help-note.local-note', 'Add a key for at least one service above; then choose here which ones are asked.')); return; }
-      var on = T.picked().map(function (p) { return p.id; }), rev = T.reviser();
-      pickBox.appendChild(h('p.help-note.local-note', 'Every service ticked here gets the same request at the same time. With more than one, the reviser then compares their answers and writes the final one.'));
-      var chips = h('div.label-cloud.ai-pick-chips');
-      ready.forEach(function (p) {
-        var isOn = on.indexOf(p.id) >= 0;
-        chips.appendChild(h('button.label-chip', { type: 'button', 'class': isOn ? 'is-on' : '', 'aria-pressed': isOn ? 'true' : 'false', style: '--c:' + labelColour(p.name),
-          onclick: function () {
-            var next = isOn ? on.filter(function (x) { return x !== p.id; }) : on.concat([p.id]);
-            if (!next.length) { D.toast('Keep at least one'); return; }
-            T.setPicked(next.length === ready.length ? [] : next);
-            drawPick();
-          } }, p.name));
+      var inner = h('div.ai-fields', { hidden: true },
+        base,
+        h('div.ai-line', key, def.keyUrl ? h('button.btn.btn-quiet.btn-small', { type: 'button', 'aria-label': 'Get a key for ' + def.name, onclick: guard(function () { bridge.openUrl(def.keyUrl); }) }, 'Get a key') : null),
+        h('div.ai-line', model, h('button.btn.btn-quiet.btn-small.model-pick', { type: 'button', 'aria-label': 'Choose a model of ' + def.name, onclick: guard(function () { pickModel(def.id); }) }, 'Choose')));
+      function open(on) { inner.hidden = !on; head.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+      var tick = h('input', { type: 'checkbox', 'aria-label': 'Use ' + def.name });
+      tick.addEventListener('change', guard(function () {
+        if (!isReady(def.id)) { tick.checked = false; open(true); (base && !base.value ? base : key).focus(); D.toast('Add its key first'); return; }
+        T.setOff(def.id, !tick.checked);
+        T.setPicked([]);   // (the last job's choice of services starts over: every one ticked here)
+        paintRows();
+      }));
+      var badge = h('span.ai-final', 'Final answer'), state = h('span.ai-state');
+      var head = h('button.ai-head', { type: 'button', 'aria-expanded': 'false', onclick: function () { open(inner.hidden); } },
+        h('span.ai-name', brief(def)), badge, state, icon('down', 14));
+      [key, model, base].forEach(function (f) {
+        if (!f) return;
+        f.addEventListener('change', guard(function () {
+          var had = isReady(def.id);
+          saveField(def.id);
+          if (!had && isReady(def.id)) { T.setOff(def.id, false); T.setPicked([]); }   // a key just added: switched on
+          paintRows();
+        }));
       });
-      pickBox.appendChild(chips);
-      if (on.length > 1) {
-        var seg3 = h('div.segment.segment-inline.ai-reviser');
-        T.picked().forEach(function (p) {
-          seg3.appendChild(h('button', { type: 'button', 'class': rev && rev.id === p.id ? 'is-on' : '', 'aria-pressed': rev && rev.id === p.id ? 'true' : 'false',
-            onclick: function () { T.setReviser(p.id); drawPick(); } }, p.name));
-        });
-        pickBox.appendChild(h('div.field', h('span.field-label', 'Reviser (writes the final answer)'), seg3));
+      rows[def.id] = { node: h('div.ai-card', h('div.ai-row', h('label.ai-tick', tick), head), inner), tick: tick, state: state, badge: badge };
+      return rows[def.id].node;
+    }
+    function isReady(id) { return T.keyed().some(function (p) { return p.id === id; }); }
+    function saveField(id) {
+      var f = fields[id];
+      T.save({ provider: id, key: f.key.value, model: f.model.value, base: f.base ? f.base.value : undefined });
+    }
+    // ---- how the ones ticked work together: who writes the final answer, who takes over
+    var how = h('div.ai-how');
+    function paintRows() {
+      var on = T.chain(), order = T.finalOrder(on), last = on.length > 1 ? order[0].id : '';
+      T.PROVIDERS.forEach(function (def) {
+        var r = rows[def.id], ready = isReady(def.id), active = on.some(function (p) { return p.id === def.id; });
+        r.tick.checked = active;
+        r.node.classList.toggle('is-on', active);
+        r.badge.hidden = def.id !== last;
+        r.state.textContent = ready ? T.provider(def.id).model || 'Automatic' : 'Add key';
+      });
+      D.clear(how);
+      if (!on.length) { how.appendChild(h('p.ai-note', T.keyed().length ? 'Nothing is ticked: AI is off.' : 'Add a key to one service to switch AI on.')); return; }
+      if (on.length === 1) { how.appendChild(h('p.ai-note', 'Only ' + brief(on[0]) + ' is asked. Tick another as a fallback.')); return; }
+      if (last !== 'claude') {
+        var sel = h('select.input.ai-final-pick', { 'aria-label': 'Who writes the final answer' });
+        on.forEach(function (p) { var o = h('option', { value: p.id }, brief(p)); if (p.id === last) o.selected = true; sel.appendChild(o); });
+        sel.addEventListener('change', guard(function () { T.setReviser(sel.value); paintRows(); }));
+        how.appendChild(h('label.ai-line.ai-final-line', h('span', 'Final answer by'), sel));
       }
+      how.appendChild(h('p.ai-note', 'All ticked are asked together and ' + brief(order[0]) + ' writes the final answer. If it fails, ' + brief(order[1]) + ' takes over.'));
+    }
+    function option(title, sub, on, change) {
+      var box = h('input', { type: 'checkbox', 'aria-label': title });
+      box.checked = on;
+      box.addEventListener('change', guard(function () { change(box.checked); }));
+      return h('label.ai-option', box, h('span', h('span.ai-option-title', title), sub ? h('span.ai-option-sub', sub) : null));
     }
     // ---- the request for keywords, editable (the paper and your keyword list are always added after it)
-    var promptBox = h('textarea.input.ai-prompt', { rows: 12, spellcheck: 'false', 'aria-label': 'The request for keywords' });
+    var promptBox = h('textarea.input.ai-prompt', { rows: 10, spellcheck: 'false', 'aria-label': 'The request for keywords' });
     promptBox.value = T.keywordPrompt();
-    var promptField = h('div.field',
-      h('span.field-label', 'The request for keywords'), promptBox,
-      h('span.local-pct', 'The paper (title, journal, year, keywords, abstract) and the keywords you already use are added after it.'),
-      h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: function () { promptBox.value = T.KEYWORD_PROMPT; } }, 'Back to the original'));
 
     function persist() {
       T.setKeywordPrompt(promptBox.value);
-      T.PROVIDERS.forEach(function (def) {
-        var f = fields[def.id];
-        T.save({ provider: def.id, key: f.key.value, model: f.model.value, base: f.base ? f.base.value : undefined });
-      });
-      T.save({ auto: auto });
+      T.PROVIDERS.forEach(function (def) { saveField(def.id); });
     }
     function pickModel(id) {
       persist();
@@ -303,16 +314,16 @@
         if (!models.length) { D.dialog({ title: 'No models listed', body: p.name + ' did not list any models for this key. Check the key.', cancel: 'Close' }); return; }
         var best = T.choose(p, models);
         D.actionSheet('Models at ' + p.name, models.slice(0, 60).map(function (m) {
-          return { label: m, hint: m === best ? 'Suggested' : '', action: function () { fields[id].model.value = m; } };
+          return { label: m, hint: m === best ? 'Suggested' : '', action: function () { fields[id].model.value = m; saveField(id); paintRows(); } };
         }));
       }));
     }
-    // Test: every service with a key asked at once who it is; each answer shows as it comes
+    // Test: every service ticked asked at once who it is; each answer shows as it comes
     var testBox = h('div.ai-test');
     function test() {
       persist();
       var ready = T.chain();
-      if (!ready.length) { D.toast('Add at least one key first.'); return; }
+      if (!ready.length) { D.toast(T.keyed().length ? 'Tick at least one service first.' : 'Add at least one key first.'); return; }
       D.clear(testBox);
       ready.forEach(function (p) {
         var t0 = Date.now(), state = h('span.ai-test-state', 'Asking\u2026'), said = h('p.ai-test-answer.selectable');
@@ -328,33 +339,27 @@
         }));
       });
     }
-    form.appendChild(h('p.form-lead', 'AI proposes keywords for your references, tidies your keywords and writes summaries on request, through online services with a free allowance and your own key. Ask one, or several at once: a reviser then merges their answers. When a service fails or runs out for the day, the others carry on.'));
-    form.appendChild(h('h2.form-section', 'Services'));
-    T.PROVIDERS.forEach(function (def) { form.appendChild(card(def)); });
-    form.appendChild(h('h2.form-section', 'Ask'));
-    form.appendChild(pickBox);
-    form.appendChild(h('h2.form-section', 'Request'));
-    form.appendChild(promptField);
-    drawSeg();
-    drawPick();
-    form.appendChild(h('div.field', h('span.field-label', 'When a reference is added'), seg));
-    form.appendChild(h('h2.form-section', 'What is sent'));
-    form.appendChild(h('p.form-lead', 'For the one reference: title, journal, year, keywords and abstract, plus your list of keywords; for a summary, Gemini gets the PDF itself and the others the text of its first pages (summaries never use the abstract). Never your notes, and nothing else from the library. Keys are never in exports or backups.'));
-    form.appendChild(h('div.stack-inline', h('button.btn.btn-outline', { type: 'button', onclick: guard(test) }, 'Test')));
+    form.appendChild(h('div.ai-list', T.PROVIDERS.map(serviceRow)));
+    form.appendChild(how);
     form.appendChild(testBox);
-    // your keys kept on your Tesseract account (encrypted), so a reinstall does not ask for them again
-    var keep = h('input', { type: 'checkbox', 'aria-label': 'Keep keys on my account' });
-    keep.checked = keysKeptOn();
-    keep.addEventListener('change', guard(function () { setKeysKept(keep.checked); }));
-    form.appendChild(h('label.ai-fulltext.keep-keys', keep, h('span', h('span.ai-fulltext-title', 'Keep keys on my account'),
-      h('span.ai-fulltext-sub', 'Encrypted; a reinstall does not ask again'))));
+    form.appendChild(h('div.ai-list.ai-options',
+      option('Suggest keywords for new papers', '', T.settings().auto, function (on) { T.save({ auto: on }); }),
+      // your keys kept on your Tesseract account (encrypted), so a reinstall does not ask for them again
+      option('Keep keys on my account', 'Encrypted; a reinstall does not ask again', keysKeptOn(), function (on) { setKeysKept(on); }),
+      h('details.ai-more', h('summary', 'Request for keywords'), promptBox,
+        h('p.ai-note', 'The paper and the keywords you already use are added after it.'),
+        h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: function () { promptBox.value = T.KEYWORD_PROMPT; } }, 'Back to the original')),
+      h('details.ai-more', h('summary', 'What is sent'),
+        h('p.ai-note', 'For the one reference: title, journal, year, keywords and abstract, plus your list of keywords; for a summary, Gemini gets the PDF itself and the others the text of its first pages (summaries never use the abstract). Never your notes, and nothing else from the library. Keys are never in exports or backups.'))));
+    paintRows();
     var view = frame('AI services', null, form,
-      h('button.btn.btn-primary.btn-block', { type: 'button', onclick: guard(function () {
-        persist();
-        pop();
-        var pk = T.picked();
-        D.toast(!T.configured() ? 'AI is off' : pk.length > 1 ? 'AI is on: ' + pk.map(function (p) { return p.name; }).join(', ') + ', revised by ' + T.reviser().name : 'AI is on: ' + pk[0].name);
-      }) }, 'Save'));
+      h('div.ai-foot', h('button.btn.btn-outline', { type: 'button', onclick: guard(test) }, 'Test'),
+        h('button.btn.btn-primary', { type: 'button', onclick: guard(function () {
+          persist();
+          pop();
+          var pk = T.chain();
+          D.toast(!pk.length ? 'AI is off' : 'AI is on: ' + pk.map(brief).join(', ') + (pk.length > 1 ? '; final answer by ' + brief(T.finalOrder(pk)[0]) : ''));
+        }) }, 'Save')));
     push(view);
   }
 

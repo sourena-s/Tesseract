@@ -41,6 +41,7 @@ eq([rp.indexOf('TASK') === 0, /Draft 2:/.test(rp), /\b(AI|model|assistant)s?\b/i
 
 // several services asked at once, then the reviser: a stand-in bridge answers as each service would
 var meta = { ai_pick: ',groq,mistral,', ai_reviser: 'mistral' }, sent = [];
+function ids(l) { return l.map(function (p) { return p.id; }); }
 global.TESS.store.getMeta = function (k, d) { return meta[k] !== undefined ? meta[k] : d; };
 global.TESS.store.setMeta = function (k, v) { meta[k] = v; };
 T.init({
@@ -61,6 +62,15 @@ T.init({
   aiGet: function (id) { setTimeout(function () { T.onHttpEvent({ id: id, status: 200, body: JSON.stringify({ data: [{ id: 'm' }] }) }); }, 1); }
 });
 eq(T.picked().map(function (p) { return p.id; }), ['groq', 'mistral'], 'the services ticked');
+meta.ai_pick = '';
+eq([T.reviser().id, ids(T.finalOrder(T.chain()))], ['claude', ['claude', 'mistral', 'groq', 'cerebras']], 'Claude on with others: it writes the final answer, whoever was chosen');
+T.setOff('claude', true); T.setOff('cerebras', true);
+eq([ids(T.chain()), T.reviser().id, ids(T.keyed()).length], [['groq', 'mistral'], 'mistral', 4], 'switched off: not asked, not a fallback, its key kept; the one chosen writes the final answer');
+meta.ai_reviser = '';
+eq(ids(T.finalOrder([{ id: 'gemini' }, { id: 'groq' }])), ['gemini', 'groq'], 'no Claude, none chosen: Gemini');
+meta.ai_reviser = 'mistral'; T.setOff('claude', false); T.setOff('cerebras', false);
+eq(meta.ai_off, '', 'all on again');
+meta.ai_pick = ',groq,mistral,';
 T.generate({ prompt: 'TASK' }, function (err, text, info) {
   eq([err, text, info.asked, info.answered, info.reviser], [null, 'FINAL', ['Groq', 'Mistral'], 2, 'Mistral'], 'both asked, the reviser writes the final answer');
   eq(sent.sort(), ['groq', 'mistral', 'mistral:revise'], 'two requests, then one revision');

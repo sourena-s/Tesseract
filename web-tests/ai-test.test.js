@@ -31,6 +31,18 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   const rows = await page.$$eval('.ai-test-row', (n) => n.map((r) => r.textContent));
   ok(/Google Gemini.*Answered in .* sI am Gemini\./.test(rows[0]), 'Gemini\u2019s answer in its row: ' + rows[0]);
   ok(/Mistral.*Failed in/.test(rows[1]) && await page.$('.ai-test-row.is-failed'), 'Mistral\u2019s failure in its own row: ' + rows[1]);
+  // a tick for each service; Claude on: the final answer is its; off: Gemini's again, and it is not asked
+  const tick = (n) => page.locator('.ai-card', { hasText: n }).locator('.ai-tick input');
+  const final = () => page.$$eval('.ai-card', (n) => n.filter((c) => !c.querySelector('.ai-final').hidden).map((c) => c.querySelector('.ai-name').textContent).join());
+  ok(await tick('Gemini').isChecked() && !(await tick('Claude').isChecked()) && await final() === 'Gemini', 'on with a key, off without; Gemini writes the final answer');
+  await tick('Claude').click(); await page.waitForTimeout(150);
+  ok(!(await tick('Claude').isChecked()) && await page.isVisible('[aria-label="Anthropic Claude API key"]'), 'no key yet: its key box opens');
+  await page.fill('[aria-label="Anthropic Claude API key"]', 'C'); await page.locator('[aria-label="Anthropic Claude API key"]').blur(); await page.waitForTimeout(150);
+  ok(await tick('Claude').isChecked() && await final() === 'Claude' && !(await page.$('.ai-final-pick')), 'a key added: on, and Claude takes over the final answer');
+  await tick('Claude').click(); await tick('Mistral').click(); await page.waitForTimeout(150);
+  ok(await page.evaluate(() => TESS.tagger.chain().map((p) => p.id).join() + '|' + TESS.tagger.keyed().length) === 'gemini|3' && await final() === '', 'unticked: not asked, the key kept');
+  const high = await page.$$eval('.ai-row', (n) => Math.max.apply(null, n.map((r) => r.offsetHeight)));
+  ok(high <= 44, 'one short line for each service: ' + high);
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('ai-test: ' + passed + ' passed, ' + failed + ' failed');
