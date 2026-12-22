@@ -1329,16 +1329,20 @@
 
 
   /**
-   * A box being typed in stays in sight above the phone's keyboard: scrolled to the middle of what is left of the
-   * screen once the keyboard is up (the page shrinks for it: adjustResize), and at once. Only while it is there to
-   * see: a box put away since, or one the person has left for another, no longer moves the screen.
+   * The screen moves only as far as needed for el to be seen above the phone's keyboard, and not at all when it is:
+   * at once, and again when the keyboard has come up (the page shrinks for it). ok(): still wanted?
    */
-  function keepAboveKeyboard(el) {
-    endHold(scrollerOf(el));   // the screen follows this box now, not the place it was kept at
+  function nudgeInSight(el, ok) {
     function show() {
-      if (!inPage(el)) return;
-      if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && doc.activeElement !== el) return;
-      try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+      if (!inPage(el) || !ok()) return;
+      var sc = scrollerOf(el), page = sc === doc.scrollingElement, box = page ? null : sc.getBoundingClientRect(), vv = root.visualViewport;
+      var end = vv ? vv.offsetTop + vv.height : root.innerHeight;
+      var top = page ? 0 : Math.max(0, box.top), bottom = page ? end : Math.min(end, box.bottom), b = el.getBoundingClientRect(), by = 0;
+      if (b.height + 20 > bottom - top) by = b.top - 8 - top;        // taller than the room: its top
+      else if (b.bottom + 12 > bottom) by = b.bottom + 12 - bottom;
+      else if (b.top - 8 < top) by = b.top - 8 - top;
+      if (Math.abs(by) < 1) return;
+      try { sc.scrollBy({ top: by, behavior: 'smooth' }); } catch (e) { sc.scrollTop += by; }
     }
     root.setTimeout(show, 60);
     root.setTimeout(show, 380);   // after the keyboard has come up
@@ -1347,6 +1351,14 @@
       root.visualViewport.addEventListener('resize', once);
       root.setTimeout(function () { root.visualViewport.removeEventListener('resize', once); }, 1500);
     }
+  }
+  /**
+   * A box being typed in, or a list just opened, stays in sight above the keyboard. Only while it is there to see: a box
+   * put away since, or one the person has left for another, no longer moves the screen.
+   */
+  function keepAboveKeyboard(el) {
+    endHold(scrollerOf(el));   // the screen follows this box now, not the place it was kept at
+    nudgeInSight(el, function () { return !isTextBox(el) || doc.activeElement === el; });
   }
   function inPage(el) { return !!el && (el.isConnected === undefined ? doc.documentElement.contains(el) : el.isConnected); }
   /** The box that scrolls up and down around an element (the view's body); the page itself when there is none. */
@@ -1409,10 +1421,17 @@
     keep();
     if (root.requestAnimationFrame) root.requestAnimationFrame(keep);
     [120, 350, 700, 1100].forEach(function (ms) { root.setTimeout(keep, ms); });
-    function resized() { hold.until = Math.max(hold.until, Date.now() + 400); keep(); root.setTimeout(keep, 80); }
+    function resized() { hold.sized = Date.now(); hold.until = Math.max(hold.until, Date.now() + 400); keep(); root.setTimeout(keep, 80); }
     function letGo() { endHold(sc); }
     if (root.visualViewport) { root.visualViewport.addEventListener('resize', resized); hold.offs.push(function () { root.visualViewport.removeEventListener('resize', resized); }); }
     root.addEventListener('resize', resized); hold.offs.push(function () { root.removeEventListener('resize', resized); });
+    // moved by anything but this (a flick still rolling, the scroll bar, a key): the person's, so it is let go. (Not when
+    // the page became too short for the place, or the window has just changed its size: the keyboard)
+    function moved() {
+      if (sc.tessHold !== hold || Date.now() - (hold.sized || 0) < 350) return;
+      if (Math.abs(sc.scrollTop - hold.want) > 2 && sc.scrollHeight - sc.clientHeight >= hold.want) letGo();
+    }
+    sc.addEventListener('scroll', moved, { passive: true }); hold.offs.push(function () { sc.removeEventListener('scroll', moved); });
     ['wheel', 'touchmove'].forEach(function (ev) { sc.addEventListener(ev, letGo, { passive: true }); hold.offs.push(function () { sc.removeEventListener(ev, letGo); }); });
     root.setTimeout(function () { if (sc.tessHold === hold) endHold(sc); }, 2400);
   }
@@ -1423,22 +1442,7 @@
    */
   var editAt = null;   // { sc, top, moved }
   /** A text box hidden by the keyboard (or under the edge of its scrolling box): brought into sight; one in sight stays put. */
-  function keepInSight(el) {
-    function show() {
-      if (!inPage(el) || doc.activeElement !== el) return;
-      var sc = scrollerOf(el), b = el.getBoundingClientRect(), vh = root.visualViewport ? root.visualViewport.height : root.innerHeight;
-      var top = sc === doc.scrollingElement ? 0 : Math.max(0, sc.getBoundingClientRect().top), bottom = Math.min(vh, sc === doc.scrollingElement ? vh : sc.getBoundingClientRect().bottom);
-      if (b.top >= top + 6 && b.bottom <= bottom - 6) return;
-      try { el.scrollIntoView({ block: b.height > (bottom - top) * 0.7 ? 'start' : 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
-    }
-    root.setTimeout(show, 60);
-    root.setTimeout(show, 380);   // after the keyboard has come up
-    if (root.visualViewport) {
-      var once = function () { root.visualViewport.removeEventListener('resize', once); root.setTimeout(show, 60); };
-      root.visualViewport.addEventListener('resize', once);
-      root.setTimeout(function () { root.visualViewport.removeEventListener('resize', once); }, 1500);
-    }
-  }
+  function keepInSight(el) { nudgeInSight(el, function () { return doc.activeElement === el; }); }
   function isTextBox(a) { return !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|file|color|hidden)$/.test(a.type))); }
   doc.addEventListener('focusin', function (e) {
     var el = e.target;
@@ -5933,13 +5937,28 @@
     note.addEventListener('input', function () { if (timer) root.clearTimeout(timer); timer = root.setTimeout(guard(saveNote), 500); });
     note.addEventListener('blur', function () { if (timer) { root.clearTimeout(timer); guard(saveNote)(); } });
     function currentNote() { return note.value.replace(/\s+/g, ' ').trim(); }
-    // writing: the chips on top fold away, and the paper moves up so the box stays above the keyboard
-    function keepInView() { try { note.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { note.scrollIntoView(); } }
+    // writing: the screen stays; only when the keyboard leaves hardly any room under the chips do they fold away (the
+    // note at the same height), and they come back when the writing ends
+    var unfold = null;
+    function inPlace(sc, fn) { var y = note.getBoundingClientRect().top; fn(); if (sc) sc.scrollTop += note.getBoundingClientRect().top - y; }
     note.addEventListener('focus', function () {
       var v = card.closest('.view'), r0 = v ? Object.keys(roots).map(function (k) { return roots[k]; }).filter(function (rv) { return rv && rv.el === v; })[0] : null;
-      if (r0 && r0.foldFilters) r0.foldFilters();
-      root.setTimeout(keepInView, 350);   // after the keyboard has come up
-      if (root.visualViewport) { var once = function () { root.visualViewport.removeEventListener('resize', once); root.setTimeout(keepInView, 60); }; root.visualViewport.addEventListener('resize', once); }
+      if (!r0 || !r0.foldFilters) return;
+      root.setTimeout(guard(function () {   // after the keyboard has come up
+        var sc = card.closest('.view-body'), vv = root.visualViewport;
+        if (!sc || unfold || doc.activeElement !== note) return;
+        var b = sc.getBoundingClientRect(), end = Math.min(b.bottom, vv ? vv.offsetTop + vv.height : root.innerHeight);
+        if (end - b.top >= 180) return;
+        inPlace(sc, function () { unfold = r0.foldFilters(); });
+        keepAboveKeyboard(note);
+      }), 360);
+    });
+    note.addEventListener('blur', function () {
+      root.setTimeout(guard(function () {
+        if (!unfold || doc.activeElement === note) return;
+        var back = unfold; unfold = null;
+        if (inPage(note)) inPlace(card.closest('.view-body'), back); else back();
+      }), 300);
     });
     // the pen: the paper's form (in the Public library, its copy in your Personal library, saved by the swipe)
     var pen = h('button.panel-edit', { type: 'button', 'aria-label': 'Edit this paper', title: 'Edit', onclick: guard(function (e) {
@@ -7757,7 +7776,13 @@
       if (sig !== shownSig || markedThisVisit) { shownSig = sig; markedThisVisit = false; render(); }
       if (S.follows().length) checkFeed(false);
     });
-    view.foldFilters = function () { if (filterOpen) { filterOpen = false; if (netPick) { netPick = null; draw(lastItems, lastWaiting); } else drawLabels(lastItems); } };
+    view.foldFilters = function () {
+      if (!filterOpen) return null;
+      var was = splitFull;
+      filterOpen = false;
+      if (netPick) { netPick = null; draw(lastItems, lastWaiting); } else drawLabels(lastItems);
+      return function () { filterOpen = true; splitFull = was; drawLabels(lastItems); };
+    };
     view.onHide = function () {
       removeDoomed();   // saved papers swiped left leave your Personal library now
       S.setFeedState(null, 1, 0);
@@ -8896,6 +8921,7 @@
     openWin = null;
     root.clearTimeout(w.timer);
     root.document.removeEventListener('pointerdown', w.outside, true);
+    root.removeEventListener('resize', w.sized);
     if (w.node.parentNode) w.node.parentNode.removeChild(w.node);
     if (w.editing) {
       // edited: the Keywords tab's Back as it was, and the library drawn again with the changes
@@ -9008,9 +9034,12 @@
         bendSvg.setAttribute('width', String(node.clientWidth)); bendSvg.setAttribute('height', String(TOP));
         bendPath.setAttribute('d', 'M' + STEM + ' ' + TOP + ' V' + MID + ' H' + X + ' V0');
       }
+      // (too low on the screen for its buttons, or the keyboard is up: as much higher as they need)
+      var need = w.editing ? 194 : 92;
+      if (vh - top - 8 < need) top = Math.max(8, vh - 8 - need);
       node.style.left = left + 'px';
       node.style.top = top + 'px';
-      node.style.maxHeight = Math.max(120, vh - top - 8) + 'px';
+      node.style.maxHeight = (vh - top - 8) + 'px';
     }
     // the chip it hangs from stays as it is; every other chip shows its text only while the window shows (the chip
     // found again when the chips are drawn anew)
@@ -9030,6 +9059,8 @@
       place(); mark();
     };
     // a tap outside closes it, except while editing (then only its close button or the edit button does)
+    w.sized = function () { if (openWin === w) place(); };
+    root.addEventListener('resize', w.sized);
     w.outside = function (e) { if (!node.contains(e.target) && !w.editing && !(e.target.closest && e.target.closest('.dialog, .sheet, .toast'))) closeConceptWindow(); };
     doc.body.appendChild(node);
     openWin = w;
@@ -9254,7 +9285,8 @@
     // held papers are chosen to be deleted together (not dragged onto a label); leaving, papers swiped left are removed
     var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed) };
     // a note being written: the chips fold away (for now; the setting stays)
-    view.foldFilters = function () { if (filterOpen) { filterOpen = false; paintFilter(); } };
+    // (folds the chips away; gives back what brings them back as they were, or null)
+    view.foldFilters = function () { if (!filterOpen) return null; var was = splitFull; filterOpen = false; paintFilter(); return function () { filterOpen = true; splitFull = was; paintFilter(); }; };
     // for the tour: what is chosen now, and the screen arranged for a step. reload: S is another library (the tour's
     // examples, or yours again), so everything starts as that library's settings say; clear: nothing chosen or searched
     view.peek = function () { return { path: path.join('|'), page: libPage, span: span, open: filterOpen, boxes: boxView, added: byAddedView, q: folderQuery }; };
@@ -11161,8 +11193,8 @@
         if (!made) return false;
         S.setConcepts([{ name: made, words: [made] }].concat(S.concepts()));   // (first: where it was added, nothing jumps)
       })]));
-      // and beside it + keyword: a keyword in no Concept
-      if (editing && !only) out.appendChild(line(0, false, [adder('loose0', 'keyword', 'Keyword', addLoose)]));
+      // and a branch of it + keyword: a keyword (in no Concept until it is moved to one)
+      if (editing && !only) out.appendChild(line(1, true, [adder('loose0', 'keyword', 'Keyword', addLoose)]));
       // (moving: up to a Concept of its own, by In no Concept at the bottom: a dashed + New Concept)
       // what the find box keeps
       function kwShown(w) { return !words.length || hit(words, withAliases([w])); }
@@ -11318,7 +11350,7 @@
      * Typing in a box: where the screen is now is remembered (to come back to when the box goes, unless the person
      * scrolls meanwhile); the screen then moves only as far as the keyboard needs, not to put the box in the middle.
      */
-    var watched = null;
+    var watched = null, drawnEditing = false;
     function remember() {
       var sc = scrollerOf(rowsBox);
       returnTo = sc.scrollTop;
@@ -11355,6 +11387,13 @@
       var to = back ? returnTo : null;
       if (back) returnTo = null;
       [addNode, renameNode, dropMade && dropMade.el].forEach(function (x) { if (x && typing && x.contains(typing)) livePart = x; });
+      // edit mode on or off, scrolled down: lines come or go at the top of the tree; what is on the screen stays there
+      if (!anchor && !only && editing !== drawnEditing && inPage(rowsBox) && scrollerOf(rowsBox).scrollTop > 0) {
+        var edge = scrollerOf(rowsBox) === doc.scrollingElement ? 0 : scrollerOf(rowsBox).getBoundingClientRect().top;
+        anchor = Array.prototype.filter.call(rowsBox.querySelectorAll('.tree-name'), function (x) { return x.getBoundingClientRect().top >= edge && x.getAttribute('data-key') !== 'none'; })[0] || null;
+        anchorKey = anchor ? anchor.getAttribute('data-key') : '';
+      }
+      drawnEditing = editing;
       var y0 = anchor && inPage(anchor) ? anchor.getBoundingClientRect().top : null;
       holdPlace(rowsBox, drawRows, typeof to === 'number' ? { want: to } : null);
       // a name held: it stays under the finger, though lines came above it (+ Concept); a page too short to scroll

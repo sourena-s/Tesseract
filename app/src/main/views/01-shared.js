@@ -1026,16 +1026,20 @@
 
 
   /**
-   * A box being typed in stays in sight above the phone's keyboard: scrolled to the middle of what is left of the
-   * screen once the keyboard is up (the page shrinks for it: adjustResize), and at once. Only while it is there to
-   * see: a box put away since, or one the person has left for another, no longer moves the screen.
+   * The screen moves only as far as needed for el to be seen above the phone's keyboard, and not at all when it is:
+   * at once, and again when the keyboard has come up (the page shrinks for it). ok(): still wanted?
    */
-  function keepAboveKeyboard(el) {
-    endHold(scrollerOf(el));   // the screen follows this box now, not the place it was kept at
+  function nudgeInSight(el, ok) {
     function show() {
-      if (!inPage(el)) return;
-      if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && doc.activeElement !== el) return;
-      try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+      if (!inPage(el) || !ok()) return;
+      var sc = scrollerOf(el), page = sc === doc.scrollingElement, box = page ? null : sc.getBoundingClientRect(), vv = root.visualViewport;
+      var end = vv ? vv.offsetTop + vv.height : root.innerHeight;
+      var top = page ? 0 : Math.max(0, box.top), bottom = page ? end : Math.min(end, box.bottom), b = el.getBoundingClientRect(), by = 0;
+      if (b.height + 20 > bottom - top) by = b.top - 8 - top;        // taller than the room: its top
+      else if (b.bottom + 12 > bottom) by = b.bottom + 12 - bottom;
+      else if (b.top - 8 < top) by = b.top - 8 - top;
+      if (Math.abs(by) < 1) return;
+      try { sc.scrollBy({ top: by, behavior: 'smooth' }); } catch (e) { sc.scrollTop += by; }
     }
     root.setTimeout(show, 60);
     root.setTimeout(show, 380);   // after the keyboard has come up
@@ -1044,6 +1048,14 @@
       root.visualViewport.addEventListener('resize', once);
       root.setTimeout(function () { root.visualViewport.removeEventListener('resize', once); }, 1500);
     }
+  }
+  /**
+   * A box being typed in, or a list just opened, stays in sight above the keyboard. Only while it is there to see: a box
+   * put away since, or one the person has left for another, no longer moves the screen.
+   */
+  function keepAboveKeyboard(el) {
+    endHold(scrollerOf(el));   // the screen follows this box now, not the place it was kept at
+    nudgeInSight(el, function () { return !isTextBox(el) || doc.activeElement === el; });
   }
   function inPage(el) { return !!el && (el.isConnected === undefined ? doc.documentElement.contains(el) : el.isConnected); }
   /** The box that scrolls up and down around an element (the view's body); the page itself when there is none. */
@@ -1106,10 +1118,17 @@
     keep();
     if (root.requestAnimationFrame) root.requestAnimationFrame(keep);
     [120, 350, 700, 1100].forEach(function (ms) { root.setTimeout(keep, ms); });
-    function resized() { hold.until = Math.max(hold.until, Date.now() + 400); keep(); root.setTimeout(keep, 80); }
+    function resized() { hold.sized = Date.now(); hold.until = Math.max(hold.until, Date.now() + 400); keep(); root.setTimeout(keep, 80); }
     function letGo() { endHold(sc); }
     if (root.visualViewport) { root.visualViewport.addEventListener('resize', resized); hold.offs.push(function () { root.visualViewport.removeEventListener('resize', resized); }); }
     root.addEventListener('resize', resized); hold.offs.push(function () { root.removeEventListener('resize', resized); });
+    // moved by anything but this (a flick still rolling, the scroll bar, a key): the person's, so it is let go. (Not when
+    // the page became too short for the place, or the window has just changed its size: the keyboard)
+    function moved() {
+      if (sc.tessHold !== hold || Date.now() - (hold.sized || 0) < 350) return;
+      if (Math.abs(sc.scrollTop - hold.want) > 2 && sc.scrollHeight - sc.clientHeight >= hold.want) letGo();
+    }
+    sc.addEventListener('scroll', moved, { passive: true }); hold.offs.push(function () { sc.removeEventListener('scroll', moved); });
     ['wheel', 'touchmove'].forEach(function (ev) { sc.addEventListener(ev, letGo, { passive: true }); hold.offs.push(function () { sc.removeEventListener(ev, letGo); }); });
     root.setTimeout(function () { if (sc.tessHold === hold) endHold(sc); }, 2400);
   }
@@ -1120,22 +1139,7 @@
    */
   var editAt = null;   // { sc, top, moved }
   /** A text box hidden by the keyboard (or under the edge of its scrolling box): brought into sight; one in sight stays put. */
-  function keepInSight(el) {
-    function show() {
-      if (!inPage(el) || doc.activeElement !== el) return;
-      var sc = scrollerOf(el), b = el.getBoundingClientRect(), vh = root.visualViewport ? root.visualViewport.height : root.innerHeight;
-      var top = sc === doc.scrollingElement ? 0 : Math.max(0, sc.getBoundingClientRect().top), bottom = Math.min(vh, sc === doc.scrollingElement ? vh : sc.getBoundingClientRect().bottom);
-      if (b.top >= top + 6 && b.bottom <= bottom - 6) return;
-      try { el.scrollIntoView({ block: b.height > (bottom - top) * 0.7 ? 'start' : 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
-    }
-    root.setTimeout(show, 60);
-    root.setTimeout(show, 380);   // after the keyboard has come up
-    if (root.visualViewport) {
-      var once = function () { root.visualViewport.removeEventListener('resize', once); root.setTimeout(show, 60); };
-      root.visualViewport.addEventListener('resize', once);
-      root.setTimeout(function () { root.visualViewport.removeEventListener('resize', once); }, 1500);
-    }
-  }
+  function keepInSight(el) { nudgeInSight(el, function () { return doc.activeElement === el; }); }
   function isTextBox(a) { return !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|file|color|hidden)$/.test(a.type))); }
   doc.addEventListener('focusin', function (e) {
     var el = e.target;

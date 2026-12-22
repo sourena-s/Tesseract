@@ -1166,8 +1166,8 @@
         if (!made) return false;
         S.setConcepts([{ name: made, words: [made] }].concat(S.concepts()));   // (first: where it was added, nothing jumps)
       })]));
-      // and beside it + keyword: a keyword in no Concept
-      if (editing && !only) out.appendChild(line(0, false, [adder('loose0', 'keyword', 'Keyword', addLoose)]));
+      // and a branch of it + keyword: a keyword (in no Concept until it is moved to one)
+      if (editing && !only) out.appendChild(line(1, true, [adder('loose0', 'keyword', 'Keyword', addLoose)]));
       // (moving: up to a Concept of its own, by In no Concept at the bottom: a dashed + New Concept)
       // what the find box keeps
       function kwShown(w) { return !words.length || hit(words, withAliases([w])); }
@@ -1323,7 +1323,7 @@
      * Typing in a box: where the screen is now is remembered (to come back to when the box goes, unless the person
      * scrolls meanwhile); the screen then moves only as far as the keyboard needs, not to put the box in the middle.
      */
-    var watched = null;
+    var watched = null, drawnEditing = false;
     function remember() {
       var sc = scrollerOf(rowsBox);
       returnTo = sc.scrollTop;
@@ -1360,6 +1360,13 @@
       var to = back ? returnTo : null;
       if (back) returnTo = null;
       [addNode, renameNode, dropMade && dropMade.el].forEach(function (x) { if (x && typing && x.contains(typing)) livePart = x; });
+      // edit mode on or off, scrolled down: lines come or go at the top of the tree; what is on the screen stays there
+      if (!anchor && !only && editing !== drawnEditing && inPage(rowsBox) && scrollerOf(rowsBox).scrollTop > 0) {
+        var edge = scrollerOf(rowsBox) === doc.scrollingElement ? 0 : scrollerOf(rowsBox).getBoundingClientRect().top;
+        anchor = Array.prototype.filter.call(rowsBox.querySelectorAll('.tree-name'), function (x) { return x.getBoundingClientRect().top >= edge && x.getAttribute('data-key') !== 'none'; })[0] || null;
+        anchorKey = anchor ? anchor.getAttribute('data-key') : '';
+      }
+      drawnEditing = editing;
       var y0 = anchor && inPage(anchor) ? anchor.getBoundingClientRect().top : null;
       holdPlace(rowsBox, drawRows, typeof to === 'number' ? { want: to } : null);
       // a name held: it stays under the finger, though lines came above it (+ Concept); a page too short to scroll

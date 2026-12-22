@@ -3429,3 +3429,21 @@ body.cw-open .lib-top .label-chip:not(.is-linked):not(#_), body.cw-open .feed-fi
 /* the preprint's mark: in the title's top right corner, as far from the top edge as from the right one */
 .pcard.has-preprint .pcard-title { display: block !important; overflow: visible; }
 .pcard-title > .badge-preprint { float: right; margin: 0 2px 2px 8px; padding: 0 6px; box-sizing: border-box; height: 18px; font: 500 11px/16px var(--sans); vertical-align: 0; }
+
+/* ================================================================ names in white and grey only: Concepts white, keywords
+   light grey (chips, papers, the Tree, the boxes' names). Amber stays for what is switched on: the chip's edge. */
+:root { --concept-ink: #ffffff; --kw-ink: #c6c7cf; }
+html[data-theme="day"] { --concept-ink: #111217; --kw-ink: #4a4d59; }
+
+/* the split at the bottom of the screen: only the topic slider, a grip at each side of it. The time slider, the stars
+   and the line under them come back with the papers. (The network shown has no topics: its time slider stays.) */
+.view.split-full:not(.is-net) > .fold-handle.has-topics > .lib-span:not(:first-child),
+.view.split-full:not(.is-net) > .fold-handle.has-topics > .star-pick { display: none !important; }
+.view.split-full:not(.is-net) > .fold-handle.has-topics { border-bottom: 0 !important; margin-bottom: 0 !important; padding: 6px 12px 10px !important; }
+.view.split-full:not(.is-net) > .fold-handle.has-topics > .lib-span:first-child { margin-left: 30px !important; margin-right: 30px !important; }
+.view.split-full:not(.is-net) > .fold-handle .split-knob { bottom: 5px; }
+
+/* a Concept's window: its names scroll, its buttons stay */
+.concept-window { display: flex; flex-direction: column; overflow: hidden !important; }
+.concept-window .cw-body { display: block !important; flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.concept-window.is-editing { min-height: 192px !important; }

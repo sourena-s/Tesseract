@@ -328,6 +328,7 @@
     openWin = null;
     root.clearTimeout(w.timer);
     root.document.removeEventListener('pointerdown', w.outside, true);
+    root.removeEventListener('resize', w.sized);
     if (w.node.parentNode) w.node.parentNode.removeChild(w.node);
     if (w.editing) {
       // edited: the Keywords tab's Back as it was, and the library drawn again with the changes
@@ -440,9 +441,12 @@
         bendSvg.setAttribute('width', String(node.clientWidth)); bendSvg.setAttribute('height', String(TOP));
         bendPath.setAttribute('d', 'M' + STEM + ' ' + TOP + ' V' + MID + ' H' + X + ' V0');
       }
+      // (too low on the screen for its buttons, or the keyboard is up: as much higher as they need)
+      var need = w.editing ? 194 : 92;
+      if (vh - top - 8 < need) top = Math.max(8, vh - 8 - need);
       node.style.left = left + 'px';
       node.style.top = top + 'px';
-      node.style.maxHeight = Math.max(120, vh - top - 8) + 'px';
+      node.style.maxHeight = (vh - top - 8) + 'px';
     }
     // the chip it hangs from stays as it is; every other chip shows its text only while the window shows (the chip
     // found again when the chips are drawn anew)
@@ -462,6 +466,8 @@
       place(); mark();
     };
     // a tap outside closes it, except while editing (then only its close button or the edit button does)
+    w.sized = function () { if (openWin === w) place(); };
+    root.addEventListener('resize', w.sized);
     w.outside = function (e) { if (!node.contains(e.target) && !w.editing && !(e.target.closest && e.target.closest('.dialog, .sheet, .toast'))) closeConceptWindow(); };
     doc.body.appendChild(node);
     openWin = w;
@@ -686,7 +692,8 @@
     // held papers are chosen to be deleted together (not dragged onto a label); leaving, papers swiped left are removed
     var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed) };
     // a note being written: the chips fold away (for now; the setting stays)
-    view.foldFilters = function () { if (filterOpen) { filterOpen = false; paintFilter(); } };
+    // (folds the chips away; gives back what brings them back as they were, or null)
+    view.foldFilters = function () { if (!filterOpen) return null; var was = splitFull; filterOpen = false; paintFilter(); return function () { filterOpen = true; splitFull = was; paintFilter(); }; };
     // for the tour: what is chosen now, and the screen arranged for a step. reload: S is another library (the tour's
     // examples, or yours again), so everything starts as that library's settings say; clear: nothing chosen or searched
     view.peek = function () { return { path: path.join('|'), page: libPage, span: span, open: filterOpen, boxes: boxView, added: byAddedView, q: folderQuery }; };
