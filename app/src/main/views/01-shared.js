@@ -38,9 +38,9 @@
     if (!hd || !inner || !hd.offsetParent) return;
     var btn = hd.querySelector('.filter-all') || hd;
     if (hd.home === undefined) hd.home = hd.offsetTop;
-    var box = inner.getBoundingClientRect(), b = btn.getBoundingClientRect(), hb = hd.getBoundingClientRect();
+    var box = page.getBoundingClientRect(), b = btn.getBoundingClientRect(), hb = hd.getBoundingClientRect();
     var w = b.width, hgt = b.height, left = b.left, right = b.right;
-    var chips = Array.prototype.map.call(inner.querySelectorAll('.label-chip'), function (c) { return c.getBoundingClientRect(); })
+    var chips = Array.prototype.map.call(inner.querySelectorAll('.label-chip, .kw-hint'), function (c) { return c.getBoundingClientRect(); })
       .filter(function (r) { return r.bottom > box.top && r.top < box.bottom && r.right > left - 8 && r.left < right + 8; });
     var parentTop = hb.top - hd.offsetTop;   // the head's offset parent, on screen
     var homeY = parentTop + hd.home + (b.top - hb.top);
@@ -166,17 +166,17 @@
       watch: function () { var p = roots.folders.peek(); return String(p.boxes) + String(p.added); },
       prep: function () { tourLib({ clear: true }); } },
     { tab: 'folders', sel: '.view-folders .kw-pages', title: 'Topics',
-      text: 'Create keywords to sort and find papers faster. "Concepts" are meta-keywords that group several keywords; for example, the Concept "Neurodegeneration" can include Alzheimer\u2019s, Parkinson\u2019s and ALS. Tap a keyword to toggle. Use the topic slider below the chips to filter by other topics, including journals and authors.',
+      text: 'Create keywords to sort and find papers faster. "Concepts" are meta-keywords that group several keywords; for example, the Concept "Neurodegeneration" can include Alzheimer\u2019s, Parkinson\u2019s and ALS. Tap a keyword to toggle. Use the slider at the right of the chips for other topics, including journals and authors. The brighter a chip, the more papers have it.',
       tryIt: 'Try it: tap Neurodegeneration, then swipe sideways here to see the keywords.',
       watch: function () { var p = roots.folders.peek(); return p.path + '/' + p.page; },
       prep: function () { tourLib({ clear: true, open: true, page: 0 }); } },
     { tab: 'folders', sel: '.view-folders .time-span', title: 'Timeline slider',
-      text: 'Filters papers by how recently they were published.',
+      text: 'At the left of the chips. Filters papers by how recently they were published.',
       tryIt: 'Try it: slide to 1 mo, then back to All.',
       watch: function () { return String(roots.folders.peek().span); },
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .fold-handle', title: 'Screen split',
-      text: 'Slide or tap to change the topic. Tap a grip at either end of the time slider to fit the split to the chips, and again for the bottom of the screen. Drag it anywhere else.',
+      text: 'Tap the dots at either end of the line to fit the split to the chips, and again for the bottom of the screen. Drag them to put it anywhere else, or up to fold the chips away.',
       tryIt: 'Try it now.',
       watch: function () { return String(roots.folders.peek().open); },
       prep: function () { tourLib({ clear: true, open: true }); } },

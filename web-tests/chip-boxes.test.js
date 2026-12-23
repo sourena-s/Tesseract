@@ -73,12 +73,12 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   for (const k of ['Dementia', 'Eyes']) { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
   b = await names('.view-feed');
   ok(JSON.stringify(b) === '["Dementia","Eyes"]', 'Public, Concepts Dementia and Eyes: their two boxes, no Uncategorized (' + b + ')');
-  const at = (v) => page.textContent(v + ' .fold-handle .lib-span-knob');
+  const at = (v) => page.textContent(v + ' .lib-span.is-right .lib-span-knob');
   async function tapTopic(v, name) {
-    const t = await page.locator(v + ' .fold-handle .lib-span-tick', { hasText: name }).boundingBox();
+    const t = await page.locator(v + ' .lib-span-tick', { hasText: name }).boundingBox();
     await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2);
   }  // the topic is a button beside the search box: tapped through Keywords, Journals, Authors; Journals: chips and boxes by journal
-  ok(!(await page.$('.view-feed .topic-btn')) && !!(await page.$('.view-feed .fold-handle .lib-span-tick:text-is("Journals")')), 'the topic: a slider above the timeline, no button beside the search');
+  ok(!(await page.$('.view-feed .topic-btn')) && !!(await page.$('.view-feed .lib-span.is-right .lib-span-tick:text-is("Journals")')), 'the topic: a slider at the right of the chips, no button beside the search');
   if (!(await page.$('.view-feed .fold-handle.is-open'))) { await dragFold(page, '.view-feed', 1); await wait(600); }
   await tapTopic('.view-feed', 'Journals'); await wait(900);
   ok(await at('.view-feed') === 'Journals' && (await names('.view-feed')).join() === 'Brain', 'the topic slider: Journals, and the boxes by journal');

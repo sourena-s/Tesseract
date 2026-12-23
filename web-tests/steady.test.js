@@ -1,7 +1,7 @@
 /*
  * The screen stays put: a toggle or an edit does not move what is on it; a box typed in moves it only as far as the
- * keyboard needs, and back; the person's own scrolling is never undone. The split at the bottom keeps only the topic
- * slider with a grip at each side; a Concept's window scrolls its names, not its buttons; the Tree's + keyword hangs
+ * keyboard needs, and back; the person's own scrolling is never undone. The two sliders beside the chips, the split's
+ * line and its least height, the chips' colours by how many papers they have; a Concept's window scrolls its names, not its buttons; the Tree's + keyword hangs
  * under its + Concept; names in white and grey only.
  * Run: node web-tests/steady.test.js
  */
@@ -33,10 +33,32 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await page.click('.tab[data-root=feed]'); await page.click('.tab[data-root=folders]'); await wait(500);
   const F = '.view-folders ', grip = async () => { await page.click(F + '.split-knob.is-right'); await wait(450); };
   for (let i = 0; i < 3 && !(await page.$('.view-folders.split-full')); i++) await grip();
-  const bottom = await page.evaluate(() => { const v = document.querySelector('.view-folders'), b = (e) => e.getBoundingClientRect(), s = [...v.querySelectorAll('.fold-handle .lib-span')], k = b(v.querySelector('.split-knob.is-right')); return { spans: s.map((x) => x.offsetHeight > 0).join(), star: v.querySelector('.star-pick').offsetHeight, off: Math.abs((b(s[0]).top + b(s[0]).bottom) / 2 - (k.top + k.bottom) / 2), beside: k.left >= b(s[0]).right - 1 }; });
-  ok(bottom.spans === 'true,false' && bottom.star === 0 && bottom.off <= 2 && bottom.beside, 'at the bottom: the topic slider with the grips beside it, no time slider, no stars: ' + JSON.stringify(bottom));
+  const seen = () => page.evaluate(() => { const v = document.querySelector('.view-folders'), g = (q) => { const e = v.querySelector(q); return e.offsetHeight > 0 ? 1 : 0; }; return [g('.lib-span.is-left'), g('.lib-span.is-right'), g('.star-pick'), g('.split-knob')].join(''); });
+  ok(await seen() === '1101', 'at the bottom: the chips with both sliders and the grips, no stars: ' + await seen());
   await grip();
-  ok(await page.evaluate(() => [...document.querySelectorAll('.view-folders .fold-handle .lib-span, .view-folders .star-pick')].every((x) => x.offsetHeight > 0)), 'up again: they are back');
+  ok(await seen() === '1111', 'up again: the stars are back');
+
+  // ---- the sliders beside the chips; the grips at the ends of the line; never so low that the sliders' words touch
+  const place = await page.evaluate(() => { const v = document.querySelector('.view-folders'), b = (q) => v.querySelector(q).getBoundingClientRect(), c = b('.kw-page1 .label-chip'), l = b('.lib-span.is-left'), r = b('.lib-span.is-right'), h = b('.fold-handle'), k = b('.split-knob.is-left'), m = b('.split-knob.is-right');
+    return l.right <= c.left && r.left >= c.right && l.left < 20 && r.right > innerWidth - 20 && k.left < 5 && m.right > innerWidth - 5 && Math.abs((k.top + k.bottom) / 2 - (h.top + h.bottom) / 2) < 2; });
+  ok(place, 'how recent at the left, the topic at the right, a grip at each end of the line');
+  const drag = async (y) => { const k = await page.locator(F + '.split-knob.is-right').boundingBox(); await page.mouse.move(k.x + 16, k.y + 18); await page.mouse.down(); await page.mouse.move(k.x + 16, (k.y + y) / 2, { steps: 5 }); await page.mouse.move(k.x + 16, y, { steps: 5 }); await page.mouse.up(); await wait(400); };
+  const gaps = () => page.evaluate(() => [...document.querySelectorAll('.view-folders .lib-span')].map((s) => { const b = [...s.querySelectorAll('.lib-span-tick:not(.is-on), .lib-span-knob')].map((x) => x.getBoundingClientRect()).sort((x, y) => x.top - y.top); return Math.min.apply(null, b.slice(1).map((r, i) => r.top - b[i].bottom)); }));
+  await drag(400); await drag(190);
+  const g = await gaps(), low = await page.$eval(F + '.labels-top', (x) => x.offsetHeight);
+  ok(low > 150 && g.every((x) => x >= 0), 'pushed up: it stops where the sliders still fit: ' + low + ', ' + g.map(Math.round));
+  await drag(50); ok(await seen() === '0011', 'further up: chips and sliders gone, the line stays: ' + await seen());
+  await drag(420); ok(await seen() === '1111', 'pulled down: all back');
+  // slid with a finger; the arrow keys go the way the words stand
+  const at = () => page.textContent(F + '.lib-span.is-left .lib-span-knob-word'), sl = await page.locator(F + '.lib-span.is-left').boundingBox();
+  await page.mouse.move(sl.x + 20, sl.y + sl.height - 8); await page.mouse.down(); await page.mouse.move(sl.x + 20, sl.y + 8, { steps: 8 }); await page.mouse.up(); await wait(300);
+  ok(await at() === '1 week', 'the timeline slid to its top: ' + await at());
+  await page.focus(F + '.lib-span.is-left .lib-span-input'); await page.keyboard.press('ArrowDown'); await wait(200); ok(await at() === '1 mo', 'arrow down: the next one below: ' + await at());
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown'); await wait(300); ok(await at() === 'All', 'and on to All');
+
+  // ---- the chips' colours: the more papers, the brighter (night); alike for as many
+  const heat = await page.evaluate(() => { const lum = (t) => { const e = [...document.querySelectorAll('.view-folders .label-chip')].filter((x) => x.textContent === t)[0]; const m = getComputedStyle(e).backgroundColor.match(/\d+/g).map(Number); return Math.round(m[0] * .3 + m[1] * .59 + m[2] * .11); }; return [lum('Sleep'), lum('Theme 3'), lum('Theme 4')]; });
+  ok(heat[0] > heat[1] + 25 && heat[1] === heat[2], 'Sleep (20 papers) brighter than Theme 3 and Theme 4 (1 each): ' + heat);
 
   // ---- names in white and grey
   const inks = await page.$$eval(F + '.label-chip', (n) => [...new Set(n.map((c) => getComputedStyle(c).color))]);

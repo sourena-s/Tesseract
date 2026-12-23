@@ -341,9 +341,9 @@
     if (!hd || !inner || !hd.offsetParent) return;
     var btn = hd.querySelector('.filter-all') || hd;
     if (hd.home === undefined) hd.home = hd.offsetTop;
-    var box = inner.getBoundingClientRect(), b = btn.getBoundingClientRect(), hb = hd.getBoundingClientRect();
+    var box = page.getBoundingClientRect(), b = btn.getBoundingClientRect(), hb = hd.getBoundingClientRect();
     var w = b.width, hgt = b.height, left = b.left, right = b.right;
-    var chips = Array.prototype.map.call(inner.querySelectorAll('.label-chip'), function (c) { return c.getBoundingClientRect(); })
+    var chips = Array.prototype.map.call(inner.querySelectorAll('.label-chip, .kw-hint'), function (c) { return c.getBoundingClientRect(); })
       .filter(function (r) { return r.bottom > box.top && r.top < box.bottom && r.right > left - 8 && r.left < right + 8; });
     var parentTop = hb.top - hd.offsetTop;   // the head's offset parent, on screen
     var homeY = parentTop + hd.home + (b.top - hb.top);
@@ -469,17 +469,17 @@
       watch: function () { var p = roots.folders.peek(); return String(p.boxes) + String(p.added); },
       prep: function () { tourLib({ clear: true }); } },
     { tab: 'folders', sel: '.view-folders .kw-pages', title: 'Topics',
-      text: 'Create keywords to sort and find papers faster. "Concepts" are meta-keywords that group several keywords; for example, the Concept "Neurodegeneration" can include Alzheimer\u2019s, Parkinson\u2019s and ALS. Tap a keyword to toggle. Use the topic slider below the chips to filter by other topics, including journals and authors.',
+      text: 'Create keywords to sort and find papers faster. "Concepts" are meta-keywords that group several keywords; for example, the Concept "Neurodegeneration" can include Alzheimer\u2019s, Parkinson\u2019s and ALS. Tap a keyword to toggle. Use the slider at the right of the chips for other topics, including journals and authors. The brighter a chip, the more papers have it.',
       tryIt: 'Try it: tap Neurodegeneration, then swipe sideways here to see the keywords.',
       watch: function () { var p = roots.folders.peek(); return p.path + '/' + p.page; },
       prep: function () { tourLib({ clear: true, open: true, page: 0 }); } },
     { tab: 'folders', sel: '.view-folders .time-span', title: 'Timeline slider',
-      text: 'Filters papers by how recently they were published.',
+      text: 'At the left of the chips. Filters papers by how recently they were published.',
       tryIt: 'Try it: slide to 1 mo, then back to All.',
       watch: function () { return String(roots.folders.peek().span); },
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .fold-handle', title: 'Screen split',
-      text: 'Slide or tap to change the topic. Tap a grip at either end of the time slider to fit the split to the chips, and again for the bottom of the screen. Drag it anywhere else.',
+      text: 'Tap the dots at either end of the line to fit the split to the chips, and again for the bottom of the screen. Drag them to put it anywhere else, or up to fold the chips away.',
       tryIt: 'Try it now.',
       watch: function () { return String(roots.folders.peek().open); },
       prep: function () { tourLib({ clear: true, open: true }); } },
@@ -6582,8 +6582,7 @@
     function startSpan() { return demo || root.__feedAnyTime ? 0 : 31; }
     var feedSpan = spanSlider(spanAt(startSpan()), function (i) { if (SPANS[i][0] === within) return; within = SPANS[i][0]; draw(lastItems, lastWaiting); body.scrollTop = 0; });
     // the chips on top, then how recent, just above the papers
-    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
-    fold.below(feedSpan.node);
+    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow), feedSpan.node, fold.topics);
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
     emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
     var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
@@ -7167,6 +7166,10 @@
         if (picked.length || within || (boxView && !feedQuery)) draw(lastItems, lastWaiting, true, true);
       }));
       feedPagesNow = pages;
+      // each chip's colour: how many of these papers have it (No concept stays grey)
+      var used = {};
+      items.forEach(function (x) { for (var i = 0; i < 3; i++) filedUnder(x, i, true).forEach(function (f) { used[f.key] = (used[f.key] || 0) + 1; }); });
+      Array.prototype.forEach.call(pages.children, function (pg) { heatChips([pg], function (k) { return used[k]; }, function (k) { return k === NONE_P; }); });
       // the page dots above the chips, so the swipe is seen before the chips
       cloud.appendChild(pager);
       cloud.appendChild(h('div.feed-filters', h('div.filter-secs', pages)));
@@ -7854,6 +7857,36 @@
   // ---- label colours: each label keeps the colour it was first given, the next unused one in turn
   var LABEL_COLOURS = ['#3fb2a8', '#e0a63e', '#d56a86', '#9d83e6', '#56a3de', '#76b86f', '#e3804f', '#b8c64e', '#c96cc4', '#8fa1b6', '#e06b6b', '#5cc2d6'];
   var labelMap = null, labelSave = null;
+
+  // a chip's colour by how many papers have it: few, dark and quiet; many, bright (night), or pale to full (day). Lightness
+  // goes one way only, so the order reads without a legend, also for the colour blind
+  var HEAT_N = [[33, 33, 48], [42, 48, 88], [38, 76, 122], [26, 104, 128], [20, 124, 114]];
+  var HEAT_D = [[240, 241, 247], [217, 225, 242], [184, 209, 233], [147, 197, 214], [124, 199, 186]];
+  function heatAt(stops, f) {
+    var x = Math.max(0, Math.min(1, f)) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), t = x - i;
+    return stops[i].map(function (v, j) { return Math.round(v + (stops[i + 1][j] - v) * t); });
+  }
+  function rgb(c) { return 'rgb(' + c.join(',') + ')'; }
+  /** The chips in these boxes coloured by countOf(key), each against the most used among them (skip: keys left grey). */
+  function heatChips(boxes, countOf, skip) {
+    var chips = [], most = 1;
+    boxes.forEach(function (b) {
+      Array.prototype.forEach.call(b.querySelectorAll('.label-chip[data-key]'), function (c) {
+        var k = c.getAttribute('data-key');
+        if (skip && skip(k)) return;
+        var n = countOf(k) || 0;
+        chips.push([c, n]); if (n > most) most = n;
+      });
+    });
+    chips.forEach(function (x) {
+      // (by the logarithm: one keyword on most papers does not leave all the others alike)
+      var f = Math.log(1 + x[1]) / Math.log(1 + most), n = heatAt(HEAT_N, f), d = heatAt(HEAT_D, f);
+      x[0].style.setProperty('--heat-n', rgb(n));
+      x[0].style.setProperty('--edge-n', rgb(n.map(function (v) { return Math.round(v + (255 - v) * 0.24); })));
+      x[0].style.setProperty('--heat-d', rgb(d));
+      x[0].style.setProperty('--edge-d', rgb(d.map(function (v) { return Math.round(v * 0.82); })));
+    });
+  }
 
   /** Is this name one of your Concepts (written in yellow; keywords in white)? */
   function isConceptName(name) {
@@ -8596,7 +8629,7 @@
   // =====================================================================
 
   // publication-date windows of the slider: days, tick, and how it reads in a sentence (0: any time)
-  /** The time slider of both libraries: all on the left, ever more recent to the right, its ticks under it. onSet(i) */
+  /** The time slider of both libraries, at the left of the chips. onSet(i) */
   /**
    * The topic pages (Concepts, Keywords, Journals, Authors) as high as the page shown, so a page with few chips leaves
    * no empty band above the papers. While they are swiped, the height goes between those of the two pages in view, so
@@ -8725,7 +8758,7 @@
    * folds, near the bottom the chips alone. A tap on a grip (or on an empty place among the chips) has two places only:
    * just under the last chip (no empty space), and the bottom of the screen; each tap goes to the other one.
    * The knob goes faint a few seconds after it was last touched. names: the topics (Keywords, Journals, Authors), on
-   * a slider above the time slider. sizes(panel, view, key, setSplit): the chips' box it sizes, its screen, the
+   * a slider at the right of the chips. sizes(panel, view, key, setSplit): the chips' box it sizes, its screen, the
    * setting that keeps the height, and how to open, fold or go all the way down.
    */
   function foldHandle(onTap, names, onPick) {
@@ -8749,6 +8782,18 @@
       var v = sz.view.getBoundingClientRect(), p = sz.panel.getBoundingClientRect(), f = node.getBoundingClientRect();
       return Math.max(0, v.bottom - p.top - f.height - 18);
     }
+    /** The least height the two sliders need for all their words side by side (larger letters: more); below it: folded. */
+    function least() {
+      var need = 0;
+      Array.prototype.forEach.call(sz.panel.querySelectorAll('.lib-span'), function (sp) {
+        var sum = sp.classList.contains('is-right') ? 58 : 36;   // (the turned pill needs room round its word)
+        Array.prototype.forEach.call(sp.querySelectorAll('.lib-span-tick'), function (t) { sum += t.offsetHeight + 3; });
+        if (sp.offsetHeight) need = Math.max(need, sum);
+      });
+      if (need) sz.view.style.setProperty('--rails', need + 'px');
+      return need || parseInt(sz.view.style.getPropertyValue('--rails'), 10) || 206;
+    }
+    function placeAlls() { if (sz) Array.prototype.forEach.call(sz.panel.querySelectorAll('.kw-page'), placeAll); }
     function show(px) {
       cur = px;
       if (!sz) return;
@@ -8766,7 +8811,7 @@
         for (var n = c.parentElement; n && n !== sz.panel.parentNode; n = n.parentElement) y += n.scrollTop || 0;
         if (y > low) low = y;
       });
-      return low ? Math.max(40, Math.min(Math.ceil(low) + 8, room() - 150)) : null;
+      return low ? Math.max(least(), Math.min(Math.ceil(low) + 8, room() - 150)) : null;
     }
     /**
      * A tap: right under the chips, or, when a tap put it there, the bottom of the screen. Which one it is at is
@@ -8790,6 +8835,7 @@
       if (px === null) return;   // no chips on this page: in between
       S.setMeta(sz.key, String(px));
       show(px);
+      placeAlls();
     }
     function down(e) {
       if (e.button || !sz) return;
@@ -8806,11 +8852,15 @@
         if (Math.abs(dy) < 9) return;   // a thumb's tap is never quite still
         drag.moved = true;
         sz.view.classList.add('is-split-drag'); drag.el.classList.add('is-dragging');
-        if (place !== 1) { guard(sz.setSplit)(true, false); }   // open in between, then follow the finger
+        if (place === 2) guard(sz.setSplit)(true, false);   // open in between, then follow the finger
         drag.max = room();
       }
       drag.max = Math.max(drag.max, room());
-      show(Math.max(0, Math.min(drag.max, drag.start + dy)));
+      // never lower than the sliders need; pulled up well past that, it folds away under the finger (let go: folded)
+      var y = Math.min(drag.max, drag.start + dy), min = least(), shut = y < min * 0.55;
+      drag.shut = shut;
+      if (shut !== (place === 0)) guard(sz.setSplit)(!shut, false);
+      if (!shut) show(Math.max(min, y));
     }
     function end(e) {
       if (!drag || (e && e.pointerId !== drag.id)) return;
@@ -8821,7 +8871,7 @@
       var px = cur || 0;
       lastTap = Date.now();
       fitted(false);
-      if (px < 40) { guard(sz.setSplit)(false, false); return; }                 // near the top: folded
+      if (d.shut) { guard(sz.setSplit)(false, false); return; }                 // near the top: folded
       if (px > d.max - 48) { guard(sz.setSplit)(true, true); return; }          // near the bottom: the chips alone
       S.setMeta(sz.key, String(Math.round(px)));
       guard(sz.setSplit)(true, false);
@@ -8833,13 +8883,13 @@
       k.addEventListener('pointercancel', end);
       k.addEventListener('click', function (e) { e.preventDefault(); if (!e.detail && sz) tapped(); });   // (Enter or Space; a finger's tap is in end)
     });
-    // the topic (Keywords, Journals, Authors): a slider like the time slider, above it
-    var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic') : null;
+    // the topic (Keywords, Journals, Authors): a slider like the time slider, on the chips' other side
+    var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic', 'right') : null;
     // (no middle button: the knob is tapped to open or fold, and dragged to put the split anywhere)
-    var node = names ? h('div.fold-handle.has-topics', slider.node, knobL, knob) : h('div.fold-handle', h('span.fold-line'), knobL, knob);
+    var node = names ? h('div.fold-handle.has-topics', knobL, knob) : h('div.fold-handle', h('span.fold-line'), knobL, knob);
     wake();
     return { node: node, toggle: tapped, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } },
-      below: function (el) { node.insertBefore(el, knobL); },   // the time slider
+      topics: slider ? slider.node : null,   // (stands at the right of the chips)
       sizes: function (panel, view, key, setSplit) { sz = { panel: panel, view: view, key: key, setSplit: setSplit }; show(stored()); },
       paint: function (open, active, full) {
         var was = place;
@@ -8853,6 +8903,9 @@
           k.setAttribute('aria-label', 'Split: tap to fit the chips, tap again for the bottom, or drag');
         });
         if (!drag) show(stored()); else show(cur);
+        // once laid out: the sliders' least height (larger letters: more), and All / None to a free place
+        if (sz && open) root.requestAnimationFrame(guard(function () { least(); placeAlls(); }));
+        if (sz && open && was !== place) root.setTimeout(guard(placeAlls), 340);   // (and once it has slid open)
         if (was !== place) wake();
       } };
   }
@@ -9096,42 +9149,66 @@
   }
 
   function spanSlider(at, onSet) {
-    return timeMark(stepSlider(SPANS.map(function (x) { return [x[1], x[0] ? 'Published in the ' + x[2] : 'Published any time', x[2]]; }), at, onSet, 'Published within'));
+    return timeMark(stepSlider(SPANS.map(function (x) { return [x[1], x[0] ? 'Published in the ' + x[2] : 'Published any time', x[2]]; }), at, onSet, 'Published within', 'left'));
   }
   function timeMark(sl) { sl.node.classList.add('time-span'); return sl; }
   /**
-   * A slider of steps: items [[word, its label, its value text]]. The ticks sit on a faint line (broken where their
-   * words are); the knob, a pill, slides over them and takes in the word it is on. onSet(i) when slid or tapped.
+   * A slider of steps, standing beside the chips: items [[word, its label, its value text]] from top to bottom, on a
+   * faint line; the knob, a pill, slides over them and takes in the word it is on. onSet(i) when slid or tapped.
+   * side: 'left' (words across) or 'right' (words turned, to be narrow).
    */
-  function stepSlider(items, at, onSet, ariaLabel) {
-    var last = Math.max(1, items.length - 1);
-    var input = h('input.lib-span-input', { type: 'range', min: '0', max: String(items.length - 1), step: '1', 'aria-label': ariaLabel });
-    input.value = String(at);
-    var PAD = 10;   // the knob's padding either side of its word (px)
-    function place(i) {
-      var f = i / last;
-      return 'left:calc(' + (f * 100) + '% + ' + (f * 2 * PAD - PAD) + 'px);transform:translateX(-' + (f * 100) + '%)';
-    }
+  function stepSlider(items, at, onSet, ariaLabel, side) {
+    var last = Math.max(1, items.length - 1), now = at;
+    // (for the keyboard and screen readers; the finger and the mouse are followed below)
+    var input = h('input.lib-span-input', { type: 'range', min: '0', max: String(items.length - 1), step: '1', 'aria-label': ariaLabel, 'aria-orientation': 'vertical' });
+    function place(i) { var f = i / last * 100; return 'top:' + f + '%;transform:translate(-50%,-' + f + '%)'; }
     var knobWord = h('span.lib-span-knob-word');
     var knob = h('span.lib-span-knob', { 'aria-hidden': 'true' }, knobWord);
-    var node = h('div.lib-span', h('div.lib-span-line', { 'aria-hidden': 'true' }), h('div.lib-span-ticks', items.map(function (x, i) {
-      var f = i / last * 100;
-      return h('button.lib-span-tick', { type: 'button', style: 'left:' + f + '%;transform:translateX(-' + f + '%)',
-        'aria-label': x[1] || x[0], onclick: function () { input.value = String(i); onSet(i); } }, x[0]);
-    }), knob), input);
+    var ticks = h('div.lib-span-ticks', items.map(function (x, i) {
+      return h('button.lib-span-tick', { type: 'button', tabindex: '-1', style: place(i), 'aria-label': x[1] || x[0], onclick: guard(function () { choose(i); }) }, x[0]);
+    }), knob);
+    var node = h('div.lib-span.is-' + side, h('div.lib-span-line', { 'aria-hidden': 'true' }), ticks, input);
+    function choose(i) { if (i !== now) onSet(i); }
     input.addEventListener('input', function () { onSet(Number(input.value)); });
+    // down the slider is on (a range by itself goes the other way)
+    input.addEventListener('keydown', guard(function (e) {
+      var d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault(); choose(Math.max(0, Math.min(items.length - 1, now + d)));
+    }));
+    var finger = null;
+    function follow(e) {
+      // the word nearest to the finger
+      var best = now, far = Infinity;
+      Array.prototype.forEach.call(ticks.querySelectorAll('.lib-span-tick'), function (t, i) {
+        var b = t.getBoundingClientRect(), d = Math.abs((b.top + b.bottom) / 2 - e.clientY);
+        if (d < far) { far = d; best = i; }
+      });
+      choose(best);
+    }
+    node.addEventListener('pointerdown', guard(function (e) {
+      if (e.button) return;
+      finger = e.pointerId;
+      try { node.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
+      follow(e);
+    }));
+    node.addEventListener('pointermove', guard(function (e) { if (finger === e.pointerId) follow(e); }));
+    ['pointerup', 'pointercancel'].forEach(function (ev) { node.addEventListener(ev, function () { finger = null; }); });
     function paint(i) {
+      now = i;
       input.value = String(i);
       input.setAttribute('aria-valuetext', items[i][2] || items[i][0]);
       knobWord.textContent = items[i][0];
-      knob.setAttribute('style', place(i));
-      Array.prototype.forEach.call(node.querySelectorAll('.lib-span-tick'), function (b, j) { b.classList.toggle('is-on', j === i); });
+      // (the turned pill is longer than its word: moved so its word lies exactly on the one under it)
+      var f = i / last;
+      knob.setAttribute('style', side === 'right' ? 'top:calc(' + f * 100 + '% + ' + (f * 14 - 7) + 'px);transform:translate(-50%,-' + f * 100 + '%)' : place(i));
+      Array.prototype.forEach.call(ticks.querySelectorAll('.lib-span-tick'), function (b, j) { b.classList.toggle('is-on', j === i); });
     }
     paint(at);
     return { node: node, paint: paint };
   }
 
-  // left to right: the last week, then ever further back, then all (on the right)
+  // top to bottom: the last week, then ever further back, then all
   var SPANS = [[7, '1 week', 'last week'], [31, '1 mo', 'last month'], [183, '6 mo', 'last 6 months'],
     [366, '1 y', 'last year'], [731, '2 y', 'last 2 years'], [0, 'All', 'any time']];
   var SPAN_ALL = SPANS.length - 1;
@@ -9265,8 +9342,7 @@
     // how recent on top, then the page dots and the chips
     var slider = spanSlider(span, function (i) { setSpan(i); });
     var labelsBox = h('div.labels-top.filter-panel.lib-top',
-      h('div.labels-inner', pager, h('div.feed-filters', h('div.filter-secs', kwPages))));
-    fold.below(slider.node);
+      h('div.labels-inner', pager, h('div.feed-filters', h('div.filter-secs', kwPages))), slider.node, fold.topics);
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
     emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
     var body = h('div.view-body.paper-list', { role: 'list' });
@@ -9750,6 +9826,9 @@
         pagedOnce = true;
         root.setTimeout(guard(function () { kwPages.scrollLeft = kwPages.children[libPage].offsetLeft - kwPages.children[0].offsetLeft; }), 0);
       }
+      // each chip's colour: how many of the papers have it (No concept stays grey)
+      function n(k) { return counts[k]; }
+      heatChips([cloudC, cloudK], n, function (k) { return k === NONE; }); heatChips([cloudJ], n); heatChips([cloudA], n);
       paintPager();
       paintFilter();
       labelsBox.hidden = !S.stats().count;

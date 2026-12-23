@@ -107,12 +107,12 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await page.click('.view-folders .feed-boxes'); await page.waitForTimeout(500);
   ok(await ink('.view-folders .pcard-tags .ltag', /^Amyloid$/) === 'rgb(198, 199, 207)' && await ink('.view-folders .pcard-tags .ltag', /^Sleep$/) === 'rgb(255, 255, 255)', 'the same on the papers');
   // a tap on a grip: right under the last chip; again: the bottom of the screen; again: back under the chips
-  const split = () => page.evaluate(() => { const v = document.querySelector('.view-folders'), p = v.querySelector('.labels-top').getBoundingClientRect(); const b = Math.max.apply(null, [...v.querySelectorAll('.kw-page1 .label-chip')].map((c) => c.getBoundingClientRect().bottom)); return { gap: Math.round(p.bottom - b), full: v.classList.contains('split-full') }; });
+  const split = () => page.evaluate(() => { const v = document.querySelector('.view-folders'), p = v.querySelector('.labels-top').getBoundingClientRect(); const b = Math.max.apply(null, [...v.querySelectorAll('.kw-page1 .label-chip')].map((c) => c.getBoundingClientRect().bottom)); const least = parseInt(v.style.getPropertyValue('--rails'), 10); return { over: p.height <= least + 1 ? Math.round(p.bottom - b) : 0, gap: Math.round(p.bottom - b), full: v.classList.contains('split-full') }; });
   const grip = page.locator('.view-folders .split-knob.is-right');
   await grip.click(); await page.waitForTimeout(400); let sp = await split();
-  ok(!sp.full && sp.gap >= 0 && sp.gap <= 14, 'a tap on a grip: no empty space under the chips: ' + JSON.stringify(sp));
+  ok(!sp.full && sp.gap >= 0 && sp.gap <= Math.max(14, sp.over), 'a tap on a grip: no more room under the chips than the sliders need: ' + JSON.stringify(sp));
   await grip.click(); await page.waitForTimeout(400); ok((await split()).full, 'again: the bottom of the screen');
-  await grip.click(); await page.waitForTimeout(400); sp = await split(); ok(!sp.full && sp.gap <= 14, 'again: back under the chips');
+  await grip.click(); await page.waitForTimeout(400); sp = await split(); ok(!sp.full && sp.gap <= Math.max(14, sp.over), 'again: back under the chips');
   // the Public library: the last month first, then what was chosen
   const at = () => page.$eval('.view-feed .time-span .lib-span-knob-word', (k) => k.textContent);
   await page.click('.tab[data-root=feed]'); await page.waitForTimeout(400); ok(await at() === '1 mo', 'the Public library starts at the last month');
