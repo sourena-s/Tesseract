@@ -199,7 +199,7 @@ One migration, then the three functions. Nothing else on the server changes; the
 
 ### To do on the server (backend)
 
-**Deployed by hand on 15 December 2026** (all migrations through `20261214100000`, functions `tesseract`, `nightowl` and `endorse`). The *Deploy the network* workflow has still never deployed: without the secrets
+**Deployed by hand on 23 December 2026** (all migrations through `20261214100000`; functions `tesseract` and `nightowl` on 23 December with the second default developer, `endorse` on 15 December). The *Deploy the network* workflow has still never deployed: without the secrets
 `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` and the variable `SUPABASE_PROJECT_REF` it skips every step but
 still shows success. Until they are added, each server change must be deployed by hand from a computer with the Supabase CLI,
 signed in (`supabase login`) and linked (`supabase link --project-ref <reference>`):
