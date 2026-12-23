@@ -41,6 +41,22 @@ const ppr = (title, last, doi) => ({ source: 'PPR', title, doi, pubYear: '2024',
   await page.evaluate(() => TESS.views.scanPreprints()); await wait(800);
   ok(await page.evaluate(() => window.Android.__calls.filter((c) => c[0] === 'httpGet' && /europepmc|export\.arxiv/.test(c[2])).length) === n0, 'nothing asked again');
 
+  // ---- its button: found none, said in the mark's place; one not looked for yet has Find preprint, which looks now
+  const mark = (t) => page.locator('.view-folders .pcard', { hasText: t }).first().locator('.badge-findpre');
+  ok(await mark('Tau spreads').getAttribute('data-word') === 'No preprint found', 'none found: said');
+  await page.evaluate(() => { const S = TESS.store, M = (t, d, a) => S.insert({ type: 'article', title: t, authors: [a], year: 2025, journal: 'Brain', doi: d, tags: ['Sleep'] });
+    M('Slow waves clear amyloid from the ageing cortex of mice', '10.5555/slow2', 'Smith, Ann'); M('Owls hear the quiet of the evening', '10.5555/owl', 'Owl, O'); S.insert({ type: 'preprint', title: 'A preprint itself here', authors: ['X, Y'], year: 2025, journal: 'bioRxiv', doi: '10.1101/2025.05.05.555555', tags: ['Sleep'] }); });
+  await page.click('.tab[data-root=feed]'); await page.click('.tab[data-root=folders]'); await wait(500);
+  ok(await mark('cortex of mice').getAttribute('data-word') === 'Find preprint' && await mark('A preprint itself').count() === 0, 'not looked for yet: Find preprint; none on a preprint');
+  const spot = await mark('cortex of mice').evaluate((m) => { const b = m.getBoundingClientRect(), r = m.closest('.pcard').getBoundingClientRect(); return Math.round(b.top - r.top) + ',' + Math.round(r.right - b.right); });
+  ok(spot === at[0], 'in the same corner: ' + spot + ' / ' + at[0]);
+  await mark('cortex of mice').click(); await mark('quiet of the evening').click(); await wait(2000);
+  ok(await page.locator('.view-folders .pcard', { hasText: 'cortex of mice' }).first().locator('.badge-preprint.is-link').count() === 1 && await mark('cortex of mice').count() === 0, 'found: the mark that opens it');
+  ok((await links())['10.5555/slow2'] === '10.1101/2024.01.01.111111', 'and kept with the paper');
+  ok(await mark('quiet of the evening').getAttribute('data-word') === 'No preprint found' && !(await page.$('.view-folders .pcard.is-open')), 'none: said, the papers stay shut');
+  await page.click('.tab[data-root=feed]'); await page.click('.tab[data-root=folders]'); await wait(500);
+  ok(await mark('quiet of the evening').getAttribute('data-word') === 'No preprint found', 'still said at the next look');
+
   // ---- the institution once, the first and last author both at it
   await page.evaluate(() => {
     const f = TESS.store.addFollow({ kind: 'author', label: 'Sattar Khoshkhoo', oa: 'filter=author.id:A1', keywords: [] });
@@ -56,6 +72,29 @@ const ppr = (title, last, doi) => ({ source: 'PPR', title, doi, pubYear: '2024',
   ok(await page.$$eval('.view-feed .orcid-mark', (n) => n.length) >= 1, 'its record came (the ORCID mark)');
   const aff = await page.$$eval('.view-feed .pv-affil', (n) => n.map((x) => x.textContent));
   ok(aff.length === 1 && aff[0] === '1 Broad Institute', 'the institution once: ' + aff.join(' | '));
+
+  // ---- the Public library: a button in the three-dot window, not on a preprint
+  await page.evaluate(() => {
+    const f = TESS.store.follows()[0].id, w = (n, t, a) => ({ id: 'https://openalex.org/W2' + n, doi: 'https://doi.org/10.7777/n' + n, display_name: t, type: 'article', publication_year: 2025, publication_date: '2025-12-01', authorships: [{ author: { display_name: a } }], primary_location: { source: { display_name: 'Neuron', type: 'journal' } } });
+    window.Android.__feedRows = window.Android.__feedRows.concat([w(1, 'Slow waves clear amyloid from the ageing cortex in old mice', 'Ann Smith'), w(2, 'Bats hear the quiet of the morning', 'Bo Bat')].map((x, i) => ({ follow: f, key: 'doi:10.7777/n' + (i + 1), kind: 'openalex', date: '2026-12-0' + (i + 2), raw: JSON.stringify(x) })));
+    window.Android.checkFeed(true);
+  });
+  await page.click('.tab[data-root=folders]'); await page.click('.tab[data-root=feed]'); await wait(1500);
+  const pub = (t) => page.locator('.view-feed .pcard', { hasText: t }).first();
+  await pub('Ras-MAPK').locator(':scope > .pcard-dots').click(); await wait(200);
+  ok(await pub('Ras-MAPK').locator('.pcard-toolwin .pcard-read, .pcard-toolwin .pcard-edit').count() > 0 && await pub('Ras-MAPK').locator('.pcard-pre').count() === 0, 'a preprint: no such button');
+  await page.mouse.click(200, 5); await wait(150);
+  for (const t of ['ageing cortex in old mice', 'Bats hear']) {
+    ok(!(await pub(t).locator('.badge-findpre').count()), 'nothing in the corner yet: ' + t);
+    await pub(t).locator(':scope > .pcard-dots').click(); await wait(200);
+    const sizes = await pub(t).evaluate((c) => [...c.querySelectorAll('.pcard-toolwin button')].filter((b) => b.offsetWidth).map((b) => b.offsetWidth + 'x' + b.offsetHeight));
+    ok(new Set(sizes).size === 1 && sizes.length >= 4, 'its box as the others: ' + sizes);
+    await pub(t).locator('.pcard-pre').click(); ok(await pub(t).locator('.badge-findpre.is-busy .pdf-bar').count() === 1 || await pub(t).locator('.badge-findpre, .badge-preprint').count() === 1, 'the search shows in the corner'); await wait(1500); await page.mouse.click(200, 5); await wait(150);
+  }
+  ok(await pub('ageing cortex in old mice').locator('.badge-preprint.is-link').count() === 1, 'found: the purple mark');
+  ok(await pub('Bats hear').locator('.badge-findpre').getAttribute('data-word') === 'No preprint found', 'none: said in its place');
+  await page.click('.tab[data-root=folders]'); await page.click('.tab[data-root=feed]'); await wait(800);
+  ok(await pub('ageing cortex in old mice').locator('.badge-preprint.is-link').count() === 1 && await pub('Bats hear').locator('.badge-findpre').count() === 1, 'both kept');
 
   // ---- names longer than the screen
   await page.evaluate(() => { const T = ['Genome-wide association study of late-onset neurodegenerative disease', 'Glymphaticclearanceandparavascularcerebrospinalfluidtransportofamyloid'];

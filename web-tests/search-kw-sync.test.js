@@ -185,10 +185,10 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   const h1 = await chipsH();
   await dragFold(page, '.view-folders', 1, 70); await wait(400);
   const h2 = await chipsH();
-  ok(await st() === 'middle' && Math.abs(h2 - h1 - 70) <= 6, 'the knob dragged 70px down: the chips 70px taller (' + h1 + ', ' + h2 + ')');
+  ok(await st() === 'middle' && Math.abs(h2 - h1 - 61) <= 6, 'the knob dragged 70px down: the chips as much taller, less the first 9px (a tap is never quite still) (' + h1 + ', ' + h2 + ')');
   await dragFold(page, '.view-folders', -1, 33); await wait(400);
   const h3 = await chipsH();
-  ok(Math.abs(h2 - h3 - 33) <= 6, 'and 33px up: 33px shorter (' + h3 + ')');
+  ok(Math.abs(h2 - h3 - 24) <= 6, 'and 33px up: as much shorter (' + h3 + ')');
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
   ok(Math.abs((await chipsH()) - h3) <= 2, 'the split kept, coming back');
   await wait(3300);

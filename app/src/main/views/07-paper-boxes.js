@@ -234,9 +234,10 @@
     var rk = TESS.records && TESS.records.known(r);
     if (retractedRef(r) || (rk && rk.retracted)) markRetracted(card, true);
     // a journal paper with a preprint beside it: the purple mark (a preprint itself shows its server as its journal)
-    if (r._pair && !(TESS.records && TESS.records.isPreprint(r))) {
-      preprintBadge(card, M.bestUrl(r._pair));
-    }
+    // (none beside it: its three dots have a button that looks for one)
+    var preTool = null;
+    if (r._pair && !(TESS.records && TESS.records.isPreprint(r))) preprintBadge(card, M.bestUrl(r._pair));
+    else preTool = preprintTool(card, r, x);
     // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
     var repos = repoChips(r, 'span'), head = card.querySelector('.pcard-head'), tags = card.querySelector('.pcard-tags');
     if (repos && head) head.insertBefore(repos, tags);
@@ -248,7 +249,7 @@
       var id = S.checkDuplicates([r])[0];
       if (id !== null && id !== undefined && S.get(Number(id))) openEdit(Number(id)); else openEdit(null, r);
     }) }, icon('edit', 16));
-    var acts = [pen, readPdfButton(r), publisherLink(r)].filter(Boolean);
+    var acts = [pen, readPdfButton(r), preTool, publisherLink(r)].filter(Boolean);
     if (tags) {
       tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts));
       // no line under the citation (nothing to say about what brought it): on a row of their own at the right
@@ -429,7 +430,8 @@
       if (e.button !== 0 || e.target.closest('.swipe-under')) return;
       if (isRed()) return;   // red: no swiping
       if (!e.target.closest('.pcard-head') && !e.target.closest('.pcard-panel') && !(card.classList.contains('is-open') && e.target.closest('.pcard-fold'))) return;
-      if (e.target.closest('button, a, input, textarea, select') || ctx.off && ctx.off()) return;
+      // (but on the preprint's mark in its corner it may: that is where a thumb starts a swipe to the left)
+      if (e.target.closest('button:not(.badge-findpre):not(.badge-preprint), a, input, textarea, select') || ctx.off && ctx.off()) return;
       if (panelCard) return;   // a panel open: no swiping (its tick, or a tap elsewhere, closes it)
       st = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, dx: 0, level: 0 };
     });
@@ -1036,12 +1038,126 @@
   }
 
   /** The purple mark of a paper with a preprint: in its title's top right corner, opening the preprint. */
+  function justSwiped(card) { return !!card.swipedAt && Date.now() - card.swipedAt < 400; }   // (the click that ends a swipe)
   function preprintBadge(card, url) {
     var title = card.querySelector('.pcard-title');
     if (!title || title.querySelector('.badge-preprint')) return;
+    var was = title.querySelector('.badge-findpre');
+    if (was) was.remove();
     card.classList.add('has-preprint');
     title.insertBefore(url ? h('button.badge-preprint.is-link', { type: 'button', 'aria-label': 'Open the preprint version', title: url,
-      onclick: guard(function (e) { e.stopPropagation(); e.preventDefault(); bridge.openUrl(url); }) }, 'Preprint') : h('span.badge-preprint', 'Preprint'), title.firstChild);
+      onclick: guard(function (e) { e.stopPropagation(); e.preventDefault(); if (!justSwiped(card)) bridge.openUrl(url); }) }, 'Preprint') : h('span.badge-preprint', 'Preprint'), title.firstChild);
+  }
+
+  /**
+   * Looking for one paper's preprint, by its button. In the Personal library the button is in the mark's place: Find
+   * preprint; while it looks a bar runs in it, as in Find PDF; then the mark itself, which opens the preprint, or No
+   * preprint found (kept, and shown from then on; tapped, it looks again). In the Public library the button is in the
+   * paper's three-dot window (which folds after a tap): the search and what came of it show in the mark's place.
+   * What came of it is kept with the paper in your library, else in the setting preprint_feed: { paper: its preprint, or
+   * the day none was found }.
+   */
+  var preprintAsks = {}, preMemo = {};
+  function keptChecks(name) {
+    var raw = OWN.getMeta(name, '') || '{}';
+    if (!preMemo[name] || preMemo[name].raw !== raw) { var o = {}; try { o = JSON.parse(raw) || {}; } catch (e) { o = {}; } preMemo[name] = { raw: raw, all: o }; }
+    return preMemo[name].all;
+  }
+  function keepCheck(name, key, value, most) {
+    var all = keptChecks(name), out = {}, keys = Object.keys(all).filter(function (k) { return k !== key; });
+    if (most) keys = keys.slice(-(most - 1));   // (the oldest go)
+    keys.forEach(function (k) { out[k] = all[k]; });
+    out[key] = value;
+    OWN.setMeta(name, JSON.stringify(out));
+  }
+  function preprintLink(p) { return /^10\./.test(p) ? 'https://doi.org/' + p : p; }
+  function mayHavePreprint(r) {
+    return !demo && !!r.title && !!TESS.records && !!TESS.records.findPreprint && !TESS.records.isPreprint(r) && !/^(book|web|software|dataset)$/.test(r.type || '');
+  }
+  function preprintKey(r, id) { return id !== null ? 'id:' + id : TESS.records.keyOf(r) || 't:' + U.titleKey(r.title); }
+  /** What is known of a paper's preprint: { url } (and its link as kept), { none: true } or {} (not looked for). */
+  function preprintState(r, id) {
+    var rk = TESS.records.known(r), p = r.preprint || (rk && rk.preprint && (rk.preprint.doi || rk.preprint.url)) || '';
+    var kept = id !== null ? keptChecks('preprint_checks')[id] : keptChecks('preprint_feed')[preprintKey(r, null)];
+    if (!p && typeof kept === 'string') p = kept;
+    return p ? { url: preprintLink(p), link: p } : kept !== undefined ? { none: true } : {};
+  }
+  /** Looks for it; every box of the paper on the screen is told: paint(state), { busy: true } while it looks. */
+  function askPreprint(r, id, paint, done) {
+    var key = preprintKey(r, id);
+    if (preprintAsks[key]) { preprintAsks[key].push(paint); paint({ busy: true }); return; }
+    var before = preprintState(r, id);
+    preprintAsks[key] = [paint];
+    paint({ busy: true });
+    TESS.records.findPreprint(r, guard(function (found, asked) {
+      var told = preprintAsks[key], state = before;
+      delete preprintAsks[key];
+      if (!asked) D.toast('Could not look for a preprint. Try again when online.');
+      else {
+        var today = Math.floor(Date.now() / 86400000);
+        if (id !== null) { if (found) OWN.setPreprint(id, found); keepCheck('preprint_checks', String(id), today); }
+        else keepCheck('preprint_feed', key, found || today, 600);
+        state = found ? { url: preprintLink(found), link: found } : { none: true };
+      }
+      told.forEach(function (f) { f(state); });
+      if (asked && done) done(state);
+    }));
+  }
+  /** The button in the mark's place (its words are drawn by the style sheet: they are no part of the title's text). */
+  function findPreprintMark(card, state, ask) {
+    var title = card.querySelector('.pcard-title'), was = title && title.querySelector('.badge-findpre');
+    if (was) was.remove();
+    if (!title) return;
+    var word = state.busy ? 'Searching\u2026' : state.none ? 'No preprint found' : 'Find preprint';
+    card.classList.add('has-findpre');
+    title.insertBefore(h('button.badge-findpre' + (state.busy ? '.is-busy' : state.none ? '.is-none' : ''), { type: 'button', 'data-word': word,
+      'aria-label': state.busy ? 'Looking for a preprint' : state.none ? 'No preprint found. Look again' : 'Find a preprint of this paper', title: state.none ? 'Look again' : word,
+      onclick: guard(function (e) { e.stopPropagation(); e.preventDefault(); if (!state.busy && !justSwiped(card)) ask(); }) },
+      state.busy ? h('span.pdf-bar', { 'aria-hidden': 'true' }) : state.none ? null : icon('import', 11)), title.firstChild);
+  }
+  /** A Personal library paper: its preprint's mark, or the button that finds it. id null: someone else's library. */
+  function preprintMark(card, r, id) {
+    if (!mayHavePreprint(r)) return;
+    function ask() { askPreprint(r, id, paint); }
+    function paint(state) { if (state.url) preprintBadge(card, state.url); else findPreprintMark(card, state, ask); }
+    card.preprintPaint = paint;   // (the background search tells it too)
+    var key = preprintKey(r, id);
+    if (preprintAsks[key]) { preprintAsks[key].push(paint); paint({ busy: true }); } else paint(preprintState(r, id));
+  }
+  /** A Public library paper: the button for its three-dot window (null: it has a preprint already, or is one). */
+  function preprintTool(card, r, x) {
+    if (!mayHavePreprint(r)) return null;
+    var first = preprintState(r, null), now = first;
+    if (first.url) { if (!r.preprint) r.preprint = first.link; preprintBadge(card, first.url); return null; }
+    var btn = h('button.pcard-pre', { type: 'button', onclick: guard(function (e) {
+      e.stopPropagation(); e.preventDefault();
+      if (now.busy) return;
+      if (now.url) { bridge.openUrl(now.url); return; }
+      ask();
+    }) });
+    function ask() {
+      askPreprint(r, null, paint, function (state) {
+        if (!state.url) return;
+        r.preprint = state.link;   // (saved to your library, it goes along)
+        if (x.have !== null && x.have !== undefined && OWN.get(Number(x.have))) OWN.setPreprint(Number(x.have), state.link);
+      });
+    }
+    function paint(state) {
+      now = state;
+      D.clear(btn);
+      btn.classList.toggle('is-busy', !!state.busy); btn.classList.toggle('is-none', !!state.none); btn.classList.toggle('is-have', !!state.url);
+      btn.appendChild(state.busy ? h('span.pdf-bar', { 'aria-hidden': 'true' }) : icon(state.url ? 'file' : 'import', 12));
+      btn.appendChild(h('span.pre-word', 'Pre'));
+      var says = state.busy ? 'Looking for a preprint' : state.url ? 'Open the preprint' : state.none ? 'No preprint found. Look again' : 'Find a preprint';
+      btn.setAttribute('aria-label', says); btn.title = says;
+      // (the window folds after a tap: the search and what came of it show in the mark's place)
+      if (state.url) preprintBadge(card, state.url);
+      else if (state.busy || state.none) findPreprintMark(card, state, ask);
+      else { var m = card.querySelector('.pcard-title > .badge-findpre'); if (m) m.remove(); card.classList.remove('has-findpre'); }
+    }
+    var key = preprintKey(r, null);
+    if (preprintAsks[key]) { preprintAsks[key].push(paint); paint({ busy: true }); } else paint(first);
+    return btn;
   }
 
   /**
@@ -1055,8 +1171,7 @@
     if (root.navigator && root.navigator.onLine === false) return;
     var gen = OWN.generation ? OWN.generation() : 0;
     if (preprintGen === gen) return;   // the library as it was when all of it was done
-    var checks = {}, today = Math.floor(Date.now() / 86400000);
-    try { checks = JSON.parse(OWN.getMeta('preprint_checks', '') || '{}') || {}; } catch (e) { checks = {}; }
+    var checks = keptChecks('preprint_checks'), today = Math.floor(Date.now() / 86400000);
     var ids = OWN.withoutPreprint().filter(function (id) { return !(today - checks[id] < 30); });
     if (!ids.length) { preprintGen = gen; return; }
     preprintBusy = true;
@@ -1069,14 +1184,13 @@
         if (!asked) failed++;   // no service answered: not counted as looked for
         else {
           failed = 0;
-          checks[id] = today;
-          var now = OWN.get(id);
+          var now = OWN.get(id), state = { none: true };
           if (found && now && !now.preprint && U.fold(now.title || '') === U.fold(ref.title || '')) {
             OWN.setPreprint(id, found);
-            var url = /^10\./.test(found) ? 'https://doi.org/' + found : found;
-            if (S === OWN) Array.prototype.forEach.call(doc.querySelectorAll('.view-folders .pcard[data-ref="' + id + '"]'), function (c) { preprintBadge(c, url); });
+            state = { url: preprintLink(found) };
           }
-          OWN.setMeta('preprint_checks', JSON.stringify(checks));
+          keepCheck('preprint_checks', String(id), today);
+          if (S === OWN && !preprintAsks['id:' + id]) Array.prototype.forEach.call(doc.querySelectorAll('.view-folders .pcard[data-ref="' + id + '"]'), function (c) { if (c.preprintPaint) c.preprintPaint(state); });
         }
         root.setTimeout(next, root.__preprintPace || 2500);
       }));
