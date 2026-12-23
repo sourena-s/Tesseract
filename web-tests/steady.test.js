@@ -44,15 +44,26 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   ok(place, 'how recent at the left, the topic at the right, a grip at each end of the line');
   const drag = async (y) => { const k = await page.locator(F + '.split-knob.is-right').boundingBox(); await page.mouse.move(k.x + 16, k.y + 18); await page.mouse.down(); await page.mouse.move(k.x + 16, (k.y + y) / 2, { steps: 5 }); await page.mouse.move(k.x + 16, y, { steps: 5 }); await page.mouse.up(); await wait(400); };
   const gaps = () => page.evaluate(() => [...document.querySelectorAll('.view-folders .lib-span')].map((s) => { const b = [...s.querySelectorAll('.lib-span-tick:not(.is-on), .lib-span-knob')].map((x) => x.getBoundingClientRect()).sort((x, y) => x.top - y.top); return Math.min.apply(null, b.slice(1).map((r, i) => r.top - b[i].bottom)); }));
-  await drag(400); await drag(190);
+  await drag(400); await drag(130);
   const g = await gaps(), low = await page.$eval(F + '.labels-top', (x) => x.offsetHeight);
-  ok(low > 150 && g.every((x) => x >= 0), 'pushed up: it stops where the sliders still fit: ' + low + ', ' + g.map(Math.round));
+  ok(low > 60 && low < 110 && g.every((x) => x >= 0), 'pushed up: it goes over the sliders, their words as far apart as ever: ' + low + ', ' + g.map(Math.round));
+  // while it is dragged nothing is laid out anew: the line under the finger, the chips and papers still, both as they were
+  const kb = await page.locator(F + '.split-knob.is-right').boundingBox(), rides = [];
+  await page.mouse.move(kb.x + 16, kb.y + 18); await page.mouse.down(); await page.mouse.move(kb.x + 16, kb.y + 30);
+  for (const dy of [60, 120, 200, 260, 140]) { await page.mouse.move(kb.x + 16, kb.y + 30 + dy); await wait(60);
+    rides.push(await page.evaluate(() => { const q = (s) => document.querySelector('.view-folders ' + s), f = q('.fold-handle').getBoundingClientRect(), b = q('.view-body').getBoundingClientRect(); return [Math.round(f.top), Math.round(b.top - f.bottom), q('.labels-top').offsetHeight, q('.view-body').offsetHeight]; })); }
+  ok(rides.map((r) => r[0] - rides[0][0]).join() === '0,60,140,200,80', 'the line keeps under the finger: ' + rides.map((r) => r[0]).join());
+  ok(rides.every((r) => r.slice(1).join() === rides[0].slice(1).join()), 'no new layout as it goes: ' + rides.map((r) => r.slice(1).join('/')).join(' '));
+  await page.mouse.up(); await wait(400);
+  ok(await page.evaluate((y) => { const v = document.querySelector('.view-folders'); return !/is-riding|is-split-drag|is-landing/.test(v.className) && Math.abs(v.querySelector('.fold-handle').getBoundingClientRect().top - y) <= 1; }, rides[4][0]), 'let go: it stays there');
   await drag(50); ok(await seen() === '0011', 'further up: chips and sliders gone, the line stays: ' + await seen());
   await drag(420); ok(await seen() === '1111', 'pulled down: all back');
   // the split's line: both All buttons in between, one at either end, where the whole line is the grip
   const lineAt = () => page.evaluate(() => { const f = document.querySelector('.view-folders .fold-handle'), b = f.getBoundingClientRect(), v = f.closest('.view').getBoundingClientRect(), on = (q) => f.querySelector(q).offsetHeight ? 1 : 0;
     return { alls: on('.star-pick') + '' + on('.feed-boxes') + on('.chip-all'), snapped: f.classList.contains('is-snapped'), inside: b.top >= v.top && b.bottom <= v.bottom, spans: [...f.closest('.view').querySelectorAll('.lib-span')].map((x) => x.offsetHeight).join() }; });
   const lineDrag = async (y) => { const b = await page.locator(F + '.fold-handle').boundingBox(); await page.mouse.move(90, b.y + 12); await page.mouse.down(); await page.mouse.move(90, (b.y + y) / 2, { steps: 5 }); await page.mouse.move(90, y, { steps: 5 }); await page.mouse.up(); await wait(450); };
+  const same = await page.$$eval(F + '.split-alls > button', (n) => n.map((b) => b.offsetWidth + 'x' + b.offsetHeight).join());
+  ok(same === '64x20,64x20,64x20', 'the three buttons of one size: ' + same);
   const mid = await lineAt(); ok(mid.alls === '111' && !mid.snapped, 'in between: All for the stars, the view, All for the chips: ' + JSON.stringify(mid));
   await lineDrag(200); ok((await lineAt()).alls === '111', 'in between the plain line is no grip');
   await drag(740); const foot = await lineAt(); ok(foot.alls === '001' && foot.snapped && foot.inside, 'at the bottom: only the chips\u2019 All, the line on the screen: ' + JSON.stringify(foot));

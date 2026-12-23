@@ -5564,9 +5564,10 @@
     var rk = TESS.records && TESS.records.known(r);
     if (retractedRef(r) || (rk && rk.retracted)) markRetracted(card, true);
     // a journal paper with a preprint beside it: the purple mark (a preprint itself shows its server as its journal)
-    if (r._pair && !(TESS.records && TESS.records.isPreprint(r))) {
-      preprintBadge(card, M.bestUrl(r._pair));
-    }
+    // (none beside it: its three dots have a button that looks for one)
+    var preTool = null;
+    if (r._pair && !(TESS.records && TESS.records.isPreprint(r))) preprintBadge(card, M.bestUrl(r._pair));
+    else preTool = preprintTool(card, r, x);
     // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
     var repos = repoChips(r, 'span'), head = card.querySelector('.pcard-head'), tags = card.querySelector('.pcard-tags');
     if (repos && head) head.insertBefore(repos, tags);
@@ -5578,7 +5579,7 @@
       var id = S.checkDuplicates([r])[0];
       if (id !== null && id !== undefined && S.get(Number(id))) openEdit(Number(id)); else openEdit(null, r);
     }) }, icon('edit', 16));
-    var acts = [pen, readPdfButton(r), publisherLink(r)].filter(Boolean);
+    var acts = [pen, readPdfButton(r), preTool, publisherLink(r)].filter(Boolean);
     if (tags) {
       tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts));
       // no line under the citation (nothing to say about what brought it): on a row of their own at the right
@@ -5759,7 +5760,8 @@
       if (e.button !== 0 || e.target.closest('.swipe-under')) return;
       if (isRed()) return;   // red: no swiping
       if (!e.target.closest('.pcard-head') && !e.target.closest('.pcard-panel') && !(card.classList.contains('is-open') && e.target.closest('.pcard-fold'))) return;
-      if (e.target.closest('button, a, input, textarea, select') || ctx.off && ctx.off()) return;
+      // (but on the preprint's mark in its corner it may: that is where a thumb starts a swipe to the left)
+      if (e.target.closest('button:not(.badge-findpre):not(.badge-preprint), a, input, textarea, select') || ctx.off && ctx.off()) return;
       if (panelCard) return;   // a panel open: no swiping (its tick, or a tap elsewhere, closes it)
       st = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, dx: 0, level: 0 };
     });
@@ -6366,12 +6368,126 @@
   }
 
   /** The purple mark of a paper with a preprint: in its title's top right corner, opening the preprint. */
+  function justSwiped(card) { return !!card.swipedAt && Date.now() - card.swipedAt < 400; }   // (the click that ends a swipe)
   function preprintBadge(card, url) {
     var title = card.querySelector('.pcard-title');
     if (!title || title.querySelector('.badge-preprint')) return;
+    var was = title.querySelector('.badge-findpre');
+    if (was) was.remove();
     card.classList.add('has-preprint');
     title.insertBefore(url ? h('button.badge-preprint.is-link', { type: 'button', 'aria-label': 'Open the preprint version', title: url,
-      onclick: guard(function (e) { e.stopPropagation(); e.preventDefault(); bridge.openUrl(url); }) }, 'Preprint') : h('span.badge-preprint', 'Preprint'), title.firstChild);
+      onclick: guard(function (e) { e.stopPropagation(); e.preventDefault(); if (!justSwiped(card)) bridge.openUrl(url); }) }, 'Preprint') : h('span.badge-preprint', 'Preprint'), title.firstChild);
+  }
+
+  /**
+   * Looking for one paper's preprint, by its button. In the Personal library the button is in the mark's place: Find
+   * preprint; while it looks a bar runs in it, as in Find PDF; then the mark itself, which opens the preprint, or No
+   * preprint found (kept, and shown from then on; tapped, it looks again). In the Public library the button is in the
+   * paper's three-dot window (which folds after a tap): the search and what came of it show in the mark's place.
+   * What came of it is kept with the paper in your library, else in the setting preprint_feed: { paper: its preprint, or
+   * the day none was found }.
+   */
+  var preprintAsks = {}, preMemo = {};
+  function keptChecks(name) {
+    var raw = OWN.getMeta(name, '') || '{}';
+    if (!preMemo[name] || preMemo[name].raw !== raw) { var o = {}; try { o = JSON.parse(raw) || {}; } catch (e) { o = {}; } preMemo[name] = { raw: raw, all: o }; }
+    return preMemo[name].all;
+  }
+  function keepCheck(name, key, value, most) {
+    var all = keptChecks(name), out = {}, keys = Object.keys(all).filter(function (k) { return k !== key; });
+    if (most) keys = keys.slice(-(most - 1));   // (the oldest go)
+    keys.forEach(function (k) { out[k] = all[k]; });
+    out[key] = value;
+    OWN.setMeta(name, JSON.stringify(out));
+  }
+  function preprintLink(p) { return /^10\./.test(p) ? 'https://doi.org/' + p : p; }
+  function mayHavePreprint(r) {
+    return !demo && !!r.title && !!TESS.records && !!TESS.records.findPreprint && !TESS.records.isPreprint(r) && !/^(book|web|software|dataset)$/.test(r.type || '');
+  }
+  function preprintKey(r, id) { return id !== null ? 'id:' + id : TESS.records.keyOf(r) || 't:' + U.titleKey(r.title); }
+  /** What is known of a paper's preprint: { url } (and its link as kept), { none: true } or {} (not looked for). */
+  function preprintState(r, id) {
+    var rk = TESS.records.known(r), p = r.preprint || (rk && rk.preprint && (rk.preprint.doi || rk.preprint.url)) || '';
+    var kept = id !== null ? keptChecks('preprint_checks')[id] : keptChecks('preprint_feed')[preprintKey(r, null)];
+    if (!p && typeof kept === 'string') p = kept;
+    return p ? { url: preprintLink(p), link: p } : kept !== undefined ? { none: true } : {};
+  }
+  /** Looks for it; every box of the paper on the screen is told: paint(state), { busy: true } while it looks. */
+  function askPreprint(r, id, paint, done) {
+    var key = preprintKey(r, id);
+    if (preprintAsks[key]) { preprintAsks[key].push(paint); paint({ busy: true }); return; }
+    var before = preprintState(r, id);
+    preprintAsks[key] = [paint];
+    paint({ busy: true });
+    TESS.records.findPreprint(r, guard(function (found, asked) {
+      var told = preprintAsks[key], state = before;
+      delete preprintAsks[key];
+      if (!asked) D.toast('Could not look for a preprint. Try again when online.');
+      else {
+        var today = Math.floor(Date.now() / 86400000);
+        if (id !== null) { if (found) OWN.setPreprint(id, found); keepCheck('preprint_checks', String(id), today); }
+        else keepCheck('preprint_feed', key, found || today, 600);
+        state = found ? { url: preprintLink(found), link: found } : { none: true };
+      }
+      told.forEach(function (f) { f(state); });
+      if (asked && done) done(state);
+    }));
+  }
+  /** The button in the mark's place (its words are drawn by the style sheet: they are no part of the title's text). */
+  function findPreprintMark(card, state, ask) {
+    var title = card.querySelector('.pcard-title'), was = title && title.querySelector('.badge-findpre');
+    if (was) was.remove();
+    if (!title) return;
+    var word = state.busy ? 'Searching\u2026' : state.none ? 'No preprint found' : 'Find preprint';
+    card.classList.add('has-findpre');
+    title.insertBefore(h('button.badge-findpre' + (state.busy ? '.is-busy' : state.none ? '.is-none' : ''), { type: 'button', 'data-word': word,
+      'aria-label': state.busy ? 'Looking for a preprint' : state.none ? 'No preprint found. Look again' : 'Find a preprint of this paper', title: state.none ? 'Look again' : word,
+      onclick: guard(function (e) { e.stopPropagation(); e.preventDefault(); if (!state.busy && !justSwiped(card)) ask(); }) },
+      state.busy ? h('span.pdf-bar', { 'aria-hidden': 'true' }) : state.none ? null : icon('import', 11)), title.firstChild);
+  }
+  /** A Personal library paper: its preprint's mark, or the button that finds it. id null: someone else's library. */
+  function preprintMark(card, r, id) {
+    if (!mayHavePreprint(r)) return;
+    function ask() { askPreprint(r, id, paint); }
+    function paint(state) { if (state.url) preprintBadge(card, state.url); else findPreprintMark(card, state, ask); }
+    card.preprintPaint = paint;   // (the background search tells it too)
+    var key = preprintKey(r, id);
+    if (preprintAsks[key]) { preprintAsks[key].push(paint); paint({ busy: true }); } else paint(preprintState(r, id));
+  }
+  /** A Public library paper: the button for its three-dot window (null: it has a preprint already, or is one). */
+  function preprintTool(card, r, x) {
+    if (!mayHavePreprint(r)) return null;
+    var first = preprintState(r, null), now = first;
+    if (first.url) { if (!r.preprint) r.preprint = first.link; preprintBadge(card, first.url); return null; }
+    var btn = h('button.pcard-pre', { type: 'button', onclick: guard(function (e) {
+      e.stopPropagation(); e.preventDefault();
+      if (now.busy) return;
+      if (now.url) { bridge.openUrl(now.url); return; }
+      ask();
+    }) });
+    function ask() {
+      askPreprint(r, null, paint, function (state) {
+        if (!state.url) return;
+        r.preprint = state.link;   // (saved to your library, it goes along)
+        if (x.have !== null && x.have !== undefined && OWN.get(Number(x.have))) OWN.setPreprint(Number(x.have), state.link);
+      });
+    }
+    function paint(state) {
+      now = state;
+      D.clear(btn);
+      btn.classList.toggle('is-busy', !!state.busy); btn.classList.toggle('is-none', !!state.none); btn.classList.toggle('is-have', !!state.url);
+      btn.appendChild(state.busy ? h('span.pdf-bar', { 'aria-hidden': 'true' }) : icon(state.url ? 'file' : 'import', 12));
+      btn.appendChild(h('span.pre-word', 'Pre'));
+      var says = state.busy ? 'Looking for a preprint' : state.url ? 'Open the preprint' : state.none ? 'No preprint found. Look again' : 'Find a preprint';
+      btn.setAttribute('aria-label', says); btn.title = says;
+      // (the window folds after a tap: the search and what came of it show in the mark's place)
+      if (state.url) preprintBadge(card, state.url);
+      else if (state.busy || state.none) findPreprintMark(card, state, ask);
+      else { var m = card.querySelector('.pcard-title > .badge-findpre'); if (m) m.remove(); card.classList.remove('has-findpre'); }
+    }
+    var key = preprintKey(r, null);
+    if (preprintAsks[key]) { preprintAsks[key].push(paint); paint({ busy: true }); } else paint(first);
+    return btn;
   }
 
   /**
@@ -6385,8 +6501,7 @@
     if (root.navigator && root.navigator.onLine === false) return;
     var gen = OWN.generation ? OWN.generation() : 0;
     if (preprintGen === gen) return;   // the library as it was when all of it was done
-    var checks = {}, today = Math.floor(Date.now() / 86400000);
-    try { checks = JSON.parse(OWN.getMeta('preprint_checks', '') || '{}') || {}; } catch (e) { checks = {}; }
+    var checks = keptChecks('preprint_checks'), today = Math.floor(Date.now() / 86400000);
     var ids = OWN.withoutPreprint().filter(function (id) { return !(today - checks[id] < 30); });
     if (!ids.length) { preprintGen = gen; return; }
     preprintBusy = true;
@@ -6399,14 +6514,13 @@
         if (!asked) failed++;   // no service answered: not counted as looked for
         else {
           failed = 0;
-          checks[id] = today;
-          var now = OWN.get(id);
+          var now = OWN.get(id), state = { none: true };
           if (found && now && !now.preprint && U.fold(now.title || '') === U.fold(ref.title || '')) {
             OWN.setPreprint(id, found);
-            var url = /^10\./.test(found) ? 'https://doi.org/' + found : found;
-            if (S === OWN) Array.prototype.forEach.call(doc.querySelectorAll('.view-folders .pcard[data-ref="' + id + '"]'), function (c) { preprintBadge(c, url); });
+            state = { url: preprintLink(found) };
           }
-          OWN.setMeta('preprint_checks', JSON.stringify(checks));
+          keepCheck('preprint_checks', String(id), today);
+          if (S === OWN && !preprintAsks['id:' + id]) Array.prototype.forEach.call(doc.querySelectorAll('.view-folders .pcard[data-ref="' + id + '"]'), function (c) { if (c.preprintPaint) c.preprintPaint(state); });
         }
         root.setTimeout(next, root.__preprintPace || 2500);
       }));
@@ -8737,7 +8851,8 @@
 
   /**
    * The split bar between the chips and the papers: folded up (papers only), anywhere in between, or all the way
-   * down (chips only). A grip at each end is dragged with the thumb to put the split anywhere: let go near the top it
+   * down (chips only). A grip at each end is dragged with the thumb to put the split anywhere (over the sliders beside
+   * the chips too): let go near the top it
    * folds, near the bottom the chips alone. A tap on a grip (or on an empty place among the chips) has two places only:
    * just under the last chip (no empty space), and the bottom of the screen; each tap goes to the other one.
    * The knob goes faint a few seconds after it was last touched. names: the topics (Keywords, Journals, Authors), on
@@ -8767,19 +8882,14 @@
       chipAll.classList.toggle('is-on', b.textContent !== 'All');
       chipAll.setAttribute('aria-label', b.getAttribute('aria-label') || b.textContent);
     }
-    var sz = null, drag = null, faintT = 0, cur = null;
+    var sz = null, drag = null, faintT = 0;
     function wake() {
       knobs.forEach(function (k) { k.classList.remove('is-faint'); });
       root.clearTimeout(faintT);
       faintT = root.setTimeout(function () { if (!drag) knobs.forEach(function (k) { k.classList.add('is-faint'); }); }, 3000);
     }
     function stored() { var v = sz ? parseInt(S.getMeta(sz.key, ''), 10) : NaN; return v > 0 ? v : null; }
-    function room() {
-      // the most the chips can take: down to the bottom of the screen, less the bar itself
-      var v = sz.view.getBoundingClientRect(), p = sz.panel.getBoundingClientRect(), f = node.getBoundingClientRect();
-      return Math.max(0, v.bottom - p.top - f.height - 18);
-    }
-    /** The least height the two sliders need for all their words side by side (larger letters: more); below it: folded. */
+    /** The height the two sliders need for all their words (larger letters: more): theirs always, and the least a tap leaves. */
     function least() {
       var need = 0;
       Array.prototype.forEach.call(sz.panel.querySelectorAll('.lib-span'), function (sp) {
@@ -8791,8 +8901,7 @@
       return need || parseInt(sz.view.style.getPropertyValue('--rails'), 10) || 206;
     }
     function show(px) {
-      cur = px;
-      if (!sz) return;
+      if (!sz || ride) return;   // (moving: laid out when it is put down)
       var on = px !== null && place === 1 && sz.panel.parentNode === sz.view;
       sz.view.classList.toggle('split-free', on);
       if (on) sz.view.style.setProperty('--split-px', Math.round(px) + 'px'); else sz.view.style.removeProperty('--split-px');
@@ -8807,7 +8916,7 @@
         for (var n = c.parentElement; n && n !== sz.panel.parentNode; n = n.parentElement) y += n.scrollTop || 0;
         if (y > low) low = y;
       });
-      return low ? Math.max(least(), Math.min(Math.ceil(low) + 8, room() - 150)) : null;
+      return low ? Math.max(least(), Math.min(Math.ceil(low) + 6, ride.max - 150)) : null;
     }
     /**
      * A tap: right under the chips, or, when a tap put it there, the bottom of the screen. Which one it is at is
@@ -8820,17 +8929,75 @@
       if (fitted() !== set) S.setMeta(sz.key + '_fit', set ? '1' : '');
       return set;
     }
+    /**
+     * While the split moves nothing is laid out anew: the chips lie still at their full height, and the line with the
+     * papers under it slides over them like a sheet (transforms only, once a frame). Put down, it is laid out as usual.
+     * lift(): the sheet picked up where it is; at(y): moved to y (0: the top); land(y, to): slid there and put down
+     * (to: 0 folded, 1 in between, 2 the bottom).
+     */
+    var ride = null;
+    function lift() {
+      if (ride) drop();
+      if (sz.panel.parentNode !== sz.view) return null;
+      var from = place === 0 ? 0 : sz.panel.getBoundingClientRect().height, view = sz.view;
+      view.classList.add('is-split-drag');   // (no slow opening of its own)
+      if (place !== 1) guard(sz.setSplit)(true, false);
+      var body = view.querySelector('.view-body'), strip = view.querySelector('.pull-refresh'), scroll = body.scrollTop;
+      var v = view.getBoundingClientRect(), n = node.getBoundingClientRect(), top = sz.panel.getBoundingClientRect().top - v.top;
+      var gap = body.getBoundingClientRect().top - n.bottom, max = Math.max(0, v.height - top - n.height - 6);
+      show(max);
+      ride = { y: from, max: max, body: body, scroll: scroll, parts: [node, body].concat(strip ? [strip] : []), frame: 0, timer: 0, to: 1 };
+      view.style.setProperty('--ride-top', top + 'px');
+      view.style.setProperty('--ride-max', max + 'px');
+      view.style.setProperty('--ride-body', (top + n.height + gap) + 'px');
+      view.style.setProperty('--ride-strip', (top + n.height) + 'px');
+      view.classList.add('is-riding');
+      body.scrollTop = scroll;
+      slide();
+      return ride;
+    }
+    function slide() {
+      ride.frame = 0;
+      ride.parts.forEach(function (x) { x.style.transform = 'translate3d(0,' + ride.y + 'px,0)'; });
+    }
+    function at(y) {
+      ride.y = Math.max(0, Math.min(ride.max, y));
+      if (!ride.frame) ride.frame = root.requestAnimationFrame(function () { if (ride) slide(); });
+    }
+    function land(y, to) {
+      var far = Math.abs(y - ride.y) > 2 && !(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      ride.to = to;
+      if (!far) { ride.y = y; drop(); return; }
+      void node.offsetHeight;   // (from where it is now)
+      sz.view.classList.add('is-landing');
+      at(y);
+      ride.timer = root.setTimeout(guard(drop), 230);
+    }
+    function drop() {
+      var r = ride;
+      if (!r) return;
+      root.clearTimeout(r.timer); root.cancelAnimationFrame(r.frame);
+      ride = null;
+      sz.view.classList.remove('is-riding', 'is-landing');
+      r.parts.forEach(function (x) { x.style.transform = ''; });
+      show(r.to === 1 ? r.y : stored());
+      if (r.to !== 1) guard(sz.setSplit)(r.to === 2, r.to === 2);
+      r.body.scrollTop = r.scroll;
+      sz.view.classList.remove('is-split-drag');
+    }
     function tapped() {
       if (!sz || Date.now() - lastTap < 350) return;
       lastTap = Date.now();
       wake();
-      if (place === 1 && fitted()) { guard(sz.setSplit)(true, true); return; }
-      if (place !== 1) guard(sz.setSplit)(true, false);
+      if (ride) drop();
+      var foot = place === 1 && fitted();
+      if (!lift()) return;
+      if (foot) { land(ride.max, 2); return; }
       fitted(true);
       var px = fit();
-      if (px === null) return;   // no chips on this page: in between
-      S.setMeta(sz.key, String(px));
-      show(px);
+      if (px === null) px = Math.min(stored() || least(), ride.max);   // no chips on this page: in between
+      else S.setMeta(sz.key, String(px));
+      land(px, 1);
     }
     function down(e) {
       if (e.button || !sz) return;
@@ -8838,41 +9005,36 @@
       var a = doc.activeElement;
       if (a && a.classList && a.classList.contains('search-input')) a.blur();
       wake();
-      var start = place === 0 ? 0 : sz.panel.getBoundingClientRect().height;
-      drag = { y: e.clientY, id: e.pointerId, start: start, moved: false, max: 0, el: e.currentTarget };
+      if (ride) drop();
+      drag = { y: e.clientY, id: e.pointerId, start: 0, moved: false, el: e.currentTarget };
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
       e.preventDefault();
     }
     function move(e) {
       if (!drag || e.pointerId !== drag.id || e.currentTarget !== drag.el) return;
-      var dy = e.clientY - drag.y;
       if (!drag.moved) {
-        if (Math.abs(dy) < 9) return;   // a thumb's tap is never quite still
-        drag.moved = true;
-        sz.view.classList.add('is-split-drag'); drag.el.classList.add('is-dragging');
-        if (place === 2) guard(sz.setSplit)(true, false);   // open in between, then follow the finger
-        drag.max = room();
+        if (Math.abs(e.clientY - drag.y) < 9) return;   // a thumb's tap is never quite still
+        if (!lift()) { drag = null; return; }
+        drag.moved = true; drag.start = ride.y;
+        drag.y += e.clientY > drag.y ? 9 : -9;   // (no jump as it lets go of the spot)
+        drag.el.classList.add('is-dragging');
       }
-      drag.max = Math.max(drag.max, room());
-      // never lower than the sliders need; pulled up well past that, it folds away under the finger (let go: folded)
-      var y = Math.min(drag.max, drag.start + dy), min = least(), shut = y < min * 0.55;
-      drag.shut = shut;
-      if (shut !== (place === 0)) guard(sz.setSplit)(!shut, false);
-      if (!shut) show(Math.max(min, y));
+      // it goes wherever the finger does, over the sliders too
+      if (ride) at(drag.start + e.clientY - drag.y);
     }
     function end(e) {
       if (!drag || (e && (e.pointerId !== drag.id || e.currentTarget !== drag.el))) return;
       var d = drag; drag = null;
-      sz.view.classList.remove('is-split-drag'); d.el.classList.remove('is-dragging');
+      d.el.classList.remove('is-dragging');
       wake();
       if (!d.moved) { if (e && e.type === 'pointerup') tapped(); return; }
-      var px = cur || 0;
+      if (!ride) return;
       lastTap = Date.now();
       fitted(false);
-      if (d.shut) { guard(sz.setSplit)(false, false); return; }                 // near the top: folded
-      if (px > d.max - 48) { guard(sz.setSplit)(true, true); return; }          // near the bottom: the chips alone
-      S.setMeta(sz.key, String(Math.round(px)));
-      guard(sz.setSplit)(true, false);
+      if (ride.y < 40) { land(0, 0); return; }                          // near the top (less than a row of chips): folded
+      if (ride.y > ride.max - 48) { land(ride.max, 2); return; }        // near the bottom: the chips alone
+      S.setMeta(sz.key, String(Math.round(ride.y)));
+      land(Math.round(ride.y), 1);
     }
     knobs.forEach(function (k) {
       k.addEventListener('pointerdown', down);
@@ -8908,7 +9070,7 @@
           k.setAttribute('aria-expanded', open ? 'true' : 'false');
           k.setAttribute('aria-label', 'Split: tap to fit the chips, tap again for the bottom, or drag');
         });
-        if (!drag) show(stored()); else show(cur);
+        if (!drag) show(stored());
         // once laid out: the sliders' least height (larger letters: more)
         if (sz && open) root.requestAnimationFrame(guard(least));
         if (was !== place) wake();
@@ -9941,18 +10103,10 @@
         doomed[r.id] = true; markDoomed(card, true);
       }
     };
-    /** Where this paper's preprint is: its stored link, or the preprint found when it was looked up. */
-    function preprintUrl(r) {
-      var p = r.preprint;
-      if (!p && TESS.records) { var rk = TESS.records.known(r); p = rk && rk.preprint ? rk.preprint.doi || rk.preprint.url : ''; }
-      if (!p) return '';
-      return /^10\./.test(p) ? 'https://doi.org/' + p : p;
-    }
     function privateCard(r, shelf) {
       var card = paperCard(r);
-      // a journal paper with a preprint: the purple mark opens it (a preprint itself shows its server as its journal)
-      var pre = TESS.records && TESS.records.isPreprint(r) ? '' : preprintUrl(r);
-      if (pre) preprintBadge(card, pre);
+      // a journal paper's preprint: the purple mark opens it, or finds it (a preprint itself shows its server as its journal)
+      preprintMark(card, r, S === OWN ? r.id : null);
       // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
       var repos = repoChips(r), head = card.querySelector('.pcard-head');
       if (repos && head) head.insertBefore(repos, card.querySelector('.pcard-tags'));
@@ -10563,17 +10717,18 @@
     function count(o) { return Object.keys(o).length; }
     function saveFolded() { try { S.setMeta('tree_folded', JSON.stringify(folded)); } catch (e) { /* none */ } }
     var rowsBox = h('div.tree-rows');
-    // the names of the levels, written upwards over them, each in the type of what it names; a tap folds every branch
-    // under that level in the whole tree, or opens them all again (Categories: every level; Aliases: leaves only);
-    // they step down like a stair, each a step lower than the one before it, as the levels go deeper
+    // the name of the whole, at the top of the main stem: a tap folds every level, or opens them all again
     var head = h('div.tree-head');
-    [['Categories', 'root', 0], ['Concepts', 'concepts', 1], ['Keywords', 'keywords', 2], ['Aliases', 'aliases', 3]].forEach(function (t) {
-      head.appendChild(h('button.tree-head-cell.is-' + t[1], { type: 'button', 'aria-label': t[0] + ': fold or open', onclick: guard(function () { headTap(t[2]); }) }, h('span', t[0])));
-    });
+    head.appendChild(h('button.tree-head-name', { type: 'button', 'aria-label': 'My topics: fold or open all', onclick: guard(function () { headTap(0); }) }, 'My topics'));
+    // the levels named by the first branches: Concept, keyword (chips), alias. Editing, the two chips add one; else a tap
+    // on one folds every branch under that level in the whole tree, or opens them all again
+    function levelChip(text, level) {
+      return h('button.label-chip.label-add.tree-add.tree-level', { type: 'button', 'aria-label': 'Every ' + text + ': fold or open', onclick: guard(function () { headTap(level); }) }, text);
+    }
     /**
      * A level's name tapped. The levels above it folded (some of them): they open, down to this level (its own
-     * branches folded). Else what hangs under it, all through the tree, folds, or opens again. Categories: all levels
-     * fold or open; Aliases (leaves): everything opens.
+     * branches folded). Else what hangs under it, all through the tree, folds, or opens again. 0, the whole: all levels
+     * fold or open.
      */
     function headTap(level) {
       var c = levelKeys(1), k = levelKeys(2);
@@ -10582,8 +10737,7 @@
       function anyShut(keys) { return keys.some(function (x) { return folded[x]; }); }
       if (level === 0) { var shut = allShut(c) && allShut(k); set(c, !shut); set(k, !shut); }
       else if (level === 1) set(c, !allShut(c));
-      else if (level === 2) { if (anyShut(c)) { set(c, false); set(k, true); } else set(k, !allShut(k)); }
-      else { set(c, false); set(k, false); }
+      else if (anyShut(c)) { set(c, false); set(k, true); } else set(k, !allShut(k));
       saveFolded();
       draw();
     }
@@ -11270,9 +11424,10 @@
       if (openAdd && openAdd !== 'concept' && openAdd !== 'loose' && openAdd !== 'loose0' && !/^kw\|/.test(openAdd) && !(live[openAdd] && chosen[openAdd.replace(/^\+/, 'k')])) { openAdd = null; addNode = null; addInput = null; }
       if (openDrop && !(live[openDrop] && chosen['c|' + openDrop])) { openDrop = null; dropMade = null; }
       var words = findWords(), shown = 0;
-      // the first line, in edit mode: + Concept
+      // the first lines name the levels; in edit mode they are + Concept and + keyword
       lastTop = false;
-      if (editing && !only) out.appendChild(line(0, false, [adder('concept', 'Concept', 'Concept name', function (v) {
+      var levels = !only && (editing || !words.length);
+      if (levels) out.appendChild(line(0, false, [!editing ? levelChip('Concept', 1) : adder('concept', 'Concept', 'Concept name', function (v) {
         var n = clean(v);
         if (!n) return false;
         if (S.concepts().some(function (x) { return sameName(x.name, n); })) { D.toast('There is a Concept with that name'); return false; }
@@ -11281,8 +11436,8 @@
         S.setConcepts([{ name: made, words: [made] }].concat(S.concepts()));   // (first: where it was added, nothing jumps)
       })]));
       // and a branch of it + keyword: a keyword (in no Concept until it is moved to one)
-      if (editing && !only) {
-        out.appendChild(line(1, true, [adder('loose0', 'keyword', 'Keyword', addLoose)]));
+      if (levels) {
+        out.appendChild(line(1, true, [!editing ? levelChip('keyword', 2) : adder('loose0', 'keyword', 'Keyword', addLoose)]));
         // (and the level under it, only named: an alias is added under its own keyword)
         lastKw = true;
         out.appendChild(line(2, true, [h('span.tree-level-name', 'alias')]));

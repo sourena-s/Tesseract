@@ -2708,29 +2708,14 @@ html[data-theme="day"] { color-scheme: light; }
 .org-find-input { height: 30px; padding: 0 32px 0 30px; }
 .org-find-clear { width: 30px; height: 30px; }
 
-/* Tree (an experiment): Concepts, keywords and aliases joined by solid lines; over each level its name, written upwards */
+/* Tree (an experiment): Concepts, keywords and aliases joined by solid lines; the first branches name the levels */
 .tree-form { padding-top: 6px; }
 .tree-lead { margin: 0 0 8px; }
 .kw-tree { --tree-w: 22px; --tree-act: 26px; --tree-h: 18px; --tree-line: color-mix(in srgb, var(--text-3) 70%, transparent); overflow-x: auto; overflow-y: hidden; padding-bottom: 12px; font-size: var(--fs-s); }
-.tree-head { display: flex; align-items: flex-end; }
-.tree-head-cell { flex: none; width: var(--tree-w); display: flex; justify-content: center; align-items: flex-end; padding-bottom: 4px; }
-.tree-head-cell > span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: var(--fs-xs); line-height: var(--tree-w); color: var(--text-3); }
-.tree-head-cell { margin: 0; border: 0; border-radius: 6px; background: none; font: inherit; color: var(--text-3); }
-button.tree-head-cell { cursor: pointer; }
-button.tree-head-cell:hover, button.tree-head-cell:active { background: color-mix(in srgb, var(--text-3) 16%, transparent); }
-.tree-head-cell > span { color: inherit; }
-/* a stair: each level's name a step lower than the one before it */
-.kw-tree { --tree-step: 16px; }
-.tree-head-cell.is-root { position: relative; margin-bottom: calc(var(--tree-step) * 3); }
-/* the first branch goes on up to just under Categories */
-.tree-head-cell.is-root::after { content: ''; position: absolute; left: calc(var(--tree-w) / 2 - 1px); top: calc(100% - 2px); height: calc(var(--tree-step) * 3 + 2px); border-left: 1px solid var(--tree-line); }
-.tree-head-cell.is-concepts { margin-bottom: calc(var(--tree-step) * 2); }
-.tree-head-cell.is-keywords { margin-bottom: var(--tree-step); }
-/* each level's name in the type of what it names: Concepts white and bold, Keywords blue, Aliases grey and italic */
-.tree-head-cell.is-concepts { color: #fff; font-weight: 700; }
-html[data-theme="day"] .tree-head-cell.is-concepts { color: var(--text); }
-.tree-head-cell.is-keywords { color: var(--link); }
-.tree-head-cell.is-aliases { color: var(--text-2); font-style: italic; }
+.tree-head { display: flex; }
+/* the name of the whole, over the main stem, which starts right under it */
+.tree-head-name { margin: 0 0 0 2px; padding: 0 4px; border: 0; border-radius: 5px; background: none; color: var(--text-2); font: 600 var(--fs-xs)/18px var(--sans); cursor: pointer; }
+.tree-head-name:hover, .tree-head-name:active { background: color-mix(in srgb, var(--text-3) 16%, transparent); }
 .tree-line { display: flex; align-items: flex-start; white-space: nowrap; min-height: var(--tree-h); }
 .tree-cell { flex: none; align-self: stretch; position: relative; width: var(--tree-w); }
 .tree-cell::before { content: ''; position: absolute; left: calc(var(--tree-w) / 2 - 1px); top: 0; bottom: 0; border-left: 1px solid var(--tree-line); }
@@ -3312,8 +3297,8 @@ html[data-theme="day"] { --kw-ink: #1b1c21; --concept-ink: #8A6100; }
 .ltag.is-concept[style*="--c:"], .ltag.is-cname[style*="--c:"], .tree-name.tree-concept[style*="--c:"] { color: var(--concept-ink) !important; }
 .kw-chip.is-missing[style*="--c:"], .ltag.is-missing[style*="--c:"] { color: var(--danger) !important; }
 /* the Tree's level names, as what they name */
-.tree-head-cell.is-concepts, .tree-tool-level.is-concepts { color: var(--concept-ink) !important; }
-.tree-head-cell.is-keywords, .tree-tool-level.is-keywords { color: var(--kw-ink) !important; }
+.tree-tool-level.is-concepts { color: var(--concept-ink) !important; }
+.tree-tool-level.is-keywords { color: var(--kw-ink) !important; }
 /* (a Concept's window open: the other chips are their names only, in the same colours) */
 body.cw-open .lib-top .label-chip:not(.is-linked):not(.is-concept), body.cw-open .feed-filters .label-chip:not(.is-linked):not(.is-concept) { color: var(--kw-ink) !important; }
 body.cw-open .lib-top .label-chip.is-concept:not(.is-linked):not(#_), body.cw-open .feed-filters .label-chip.is-concept:not(.is-linked):not(#_) { color: var(--concept-ink) !important; }
@@ -3415,13 +3400,14 @@ html[data-theme="day"] { --concept-ink: #111217; --kw-ink: #4a4d59; }
 .concept-window.is-editing { min-height: 192px !important; }
 
 /* ================================================================ the chips' two sliders stand beside them: how recent at
-   the left, the topic (its words turned) at the right. They come and go with the chips; the chips' box is never lower
-   than the sliders need (--rails, measured), or it is folded away altogether. */
+   the left, the topic (its words turned) at the right. They come and go with the chips; their height is their own
+   (--rails, measured): the split, dragged up, goes over them. */
 .labels-top.filter-panel { position: relative; }
-.labels-top.filter-panel.is-open { min-height: min(var(--rails, 216px), calc(100% - 100px)) !important; padding: 4px 30px 4px 50px !important; }
+.labels-top.filter-panel.is-open { min-height: min(var(--rails, 216px), calc(100% - 100px)) !important; padding: 4px 30px 0 50px !important; }
+.view.split-free > .labels-top.filter-panel.is-open { min-height: 0 !important; }
 .view-feed.is-net .labels-top.filter-panel.is-open { padding-right: 8px !important; }
 .view.split-free > .labels-top.filter-panel.is-open { flex-shrink: 1 !important; }
-.lib-span { position: absolute; top: 5px; height: calc(var(--rails, 216px) - 10px); max-height: calc(100% - 10px); touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.lib-span { position: absolute; top: 5px; height: calc(var(--rails, 216px) - 10px); touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
 .lib-span.is-left { left: 5px; width: 42px; }
 .lib-span.is-right { right: 3px; width: 24px; }
 .labels-top.filter-panel:not(.is-open) > .lib-span, .view-feed.is-net .lib-span.is-right { display: none; }
@@ -3442,12 +3428,11 @@ html[data-theme="day"] .lib-span-knob { background: #4a4d59; color: #ffffff; }
 .lib-span:has(.lib-span-input:focus-visible) .lib-span-knob { outline: 2px solid var(--text-2); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .lib-span-knob { transition: none; } }
 
-/* the split: one line from side to side, a grip at each end of it, the stars in its middle */
-.fold-handle.has-topics { position: relative; z-index: 3; flex: none; display: flex; height: 24px; margin: 0; padding: 0; border: 0; overflow: visible; }
+/* the split: a line from side to side right where the chips are cut off; under it a grip at each end, the buttons in the middle */
+.fold-handle.has-topics { position: relative; z-index: 3; flex: none; display: flex; height: 27px; margin: 0; padding: 0; border: 0; overflow: visible; }
 .fold-handle.has-topics[hidden] { display: none; }
-.fold-handle.has-topics::before { content: ''; position: absolute; left: 30px; right: 30px; top: 11px; height: 2px; border-radius: 1px; background: var(--text-3); }
-.view.split-full > .fold-handle.has-topics { flex: none !important; margin-bottom: 8px; }
-.fold-handle .split-knob { position: absolute; top: -6px; right: 0; z-index: 4; width: 32px; height: 36px; padding: 0; margin: 0;
+.fold-handle.has-topics::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--text-3); }
+.fold-handle .split-knob { position: absolute; top: -4px; right: 0; z-index: 4; width: 32px; height: 36px; padding: 0; margin: 0;
   display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-2);
   touch-action: none; cursor: ns-resize; -webkit-user-select: none; user-select: none; transition: opacity .6s ease, color .15s ease; }
 .fold-handle .split-knob.is-left { right: auto; left: 0; }
@@ -3455,7 +3440,7 @@ html[data-theme="day"] .lib-span-knob { background: #4a4d59; color: #ffffff; }
 .fold-handle .split-knob:hover, .fold-handle .split-knob.is-dragging { opacity: 1; color: var(--text); }
 .fold-handle .split-knob.is-dragging { cursor: grabbing; }
 .chipcol .split-knob, body.is-simple .split-knob { display: none !important; }
-.chipcol .fold-handle.has-topics::before { left: 12px; right: 12px; background: var(--line); }
+.chipcol .fold-handle.has-topics::before { top: auto; bottom: 0; background: var(--line); }
 
 /* ================================================================ a chip's colour: how many of this library's papers have
    it, from deep indigo (few) through blue to sea green (many); views.js sets it for both themes. On: an amber edge. */
@@ -3469,28 +3454,28 @@ body.cw-open .label-chip[style*="--heat-n"]:not(.is-linked):not(#_) { background
 /* the split line never leaves the screen: whatever the chips' height, room is kept for it under them; at the bottom it is
    held to the foot of the screen */
 .view.has-filter-open > .labels-top.filter-panel.is-open { max-height: calc(100% - 76px) !important; }
-.view.split-full > .labels-top.filter-panel.is-open { margin-bottom: 32px; }
+.view.split-full > .labels-top.filter-panel.is-open { margin-bottom: 33px; }
 .view.split-full > .fold-handle.has-topics { position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; }
 
 /* on the line, in its middle: papers by their stars, and every chip on or off */
-.split-alls { position: absolute; left: 50%; top: 2px; transform: translateX(-50%); z-index: 3; display: flex; gap: 8px; padding: 0 8px; background: var(--bg); }
+.split-alls { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); z-index: 3; display: flex; gap: 8px; padding: 0 8px; background: var(--bg); }
 .split-alls:not(:has(> :not([hidden]))) { display: none; }
-.split-alls > .star-pick, .split-alls > .chip-all { position: relative; left: auto; top: auto; bottom: auto; transform: none; flex: none; box-sizing: border-box; height: 20px; min-width: 52px; margin: 0; padding: 0 8px;
+.split-alls > .star-pick, .split-alls > .chip-all { position: relative; left: auto; top: auto; bottom: auto; transform: none; flex: none; box-sizing: border-box; width: 64px; height: 20px; margin: 0; padding: 0;
   border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text-2); font-size: var(--fs-xs); font-weight: 500; line-height: 18px; white-space: nowrap; cursor: pointer; }
-.split-alls > .chip-all { min-width: 64px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; letter-spacing: .02em; }
+.split-alls > .chip-all { display: inline-flex; align-items: center; justify-content: center; gap: 4px; letter-spacing: .02em; }
 .split-alls > .chip-all[hidden] { display: none; }
-.split-alls > .feed-boxes { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 44px; height: 20px; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text-2); }
+.split-alls > .feed-boxes { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; height: 20px; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text-2); }
 .split-alls > .feed-boxes .icon { width: 16px; height: 16px; }
 .split-alls > .chip-all .icon { color: var(--text-3); }
 .split-alls > .chip-all.is-on { border-color: color-mix(in srgb, var(--amber) 60%, transparent); }
 /* (a finger needs more than 20px: the room around counts too, clear of the search box above) */
-.split-alls > button::after { content: ''; position: absolute; left: -3px; right: -3px; top: -5px; bottom: -11px; }
+.split-alls > button::after { content: ''; position: absolute; left: -3px; right: -3px; top: -3px; bottom: -10px; }
 .fold-handle.is-snapped:not(.is-full) .chip-all, .fold-handle.is-snapped.is-full .star-pick, .fold-handle.is-snapped.is-full .feed-boxes { display: none; }
 .filter-head.kw-head.has-all { display: none !important; }
 
 /* at the top or the bottom the whole line is dots, all of it the grip */
 .fold-handle.has-topics.is-snapped { touch-action: none; cursor: ns-resize; }
-.fold-handle.has-topics.is-snapped::before { left: 11px; right: 11px; top: 4px; height: 17px; border-radius: 0; background: radial-gradient(circle, var(--text-2) 1.4px, transparent 1.9px) center / 7px 6px; background-repeat: round; opacity: .75; }
+.fold-handle.has-topics.is-snapped::before { left: 11px; right: 11px; top: 5px; height: 17px; background: radial-gradient(circle, var(--text-2) 1.4px, transparent 1.9px) center / 7px 6px; background-repeat: round; opacity: .75; }
 .fold-handle.is-snapped .split-knob-grip { visibility: hidden; }
 
 /* an open paper: a see-through square in its corner closes it; it stays there on the screen as the paper scrolls */
@@ -3501,4 +3486,34 @@ body.cw-open .label-chip[style*="--heat-n"]:not(.is-linked):not(#_) { background
 .pcard-shut:hover { color: var(--text); border-color: var(--text-3); }
 
 /* the Tree, adding: the name of the third level, only to show there is one */
-.tree-level-name { padding: 1px 2px; color: var(--text-3); }
+.tree-level-name { padding: 0 2px; line-height: var(--tree-h); color: var(--text-3); }
+
+/* the split moving: the chips lie still at full height, the line and the papers slide over them (views: foldHandle, lift) */
+.view.is-riding { overflow: hidden; }
+.view.is-riding > .labels-top.filter-panel.is-open:not(#_) { position: absolute; left: 0; right: 0; top: var(--ride-top); height: var(--ride-max); min-height: 0 !important; max-height: none !important; margin: 0; }
+.view.is-riding > .fold-handle.has-topics, .view.is-riding > .view-body, .view.is-riding > .pull-refresh { position: absolute; left: 0; right: 0; bottom: auto; margin: 0; background: var(--bg); will-change: transform; }
+.view.is-riding > .fold-handle.has-topics { top: var(--ride-top); z-index: 5; }
+.view.is-riding > .pull-refresh { top: var(--ride-strip); z-index: 4; }
+.view.is-riding > .view-body { top: var(--ride-body); height: calc(100% - var(--ride-body)); padding-bottom: 100vh; box-sizing: border-box; box-shadow: 0 -8px 0 var(--bg); z-index: 4; }
+.view.is-landing > .fold-handle.has-topics, .view.is-landing > .view-body, .view.is-landing > .pull-refresh { transition: transform .22s cubic-bezier(.2, .7, .3, 1); }
+
+/* no preprint known yet: the button that finds it, in the mark's place and as purple; a bar runs in it while it looks, as
+   in Find PDF; none found: said there, quieter */
+.pcard.has-findpre .pcard-title { display: block !important; overflow: visible; }
+.badge-findpre { position: relative; float: right; display: inline-flex; align-items: center; gap: 3px; box-sizing: border-box; height: 18px; margin: 0 2px 2px 8px; padding: 0 6px; overflow: hidden;
+  border: 1px solid #9B8CFF; border-radius: 4px; background: color-mix(in srgb, #9B8CFF 16%, transparent); color: #9B8CFF; font: 500 11px/16px var(--sans); white-space: nowrap; cursor: pointer; }
+.badge-findpre::after { content: attr(data-word); position: relative; }
+.badge-findpre .icon { width: 11px; height: 11px; }
+.badge-findpre.is-none { border-color: color-mix(in srgb, #9B8CFF 45%, transparent); background: none; color: color-mix(in srgb, #9B8CFF 70%, var(--text-3)); }
+.badge-findpre .pdf-bar, .pcard-pre .pdf-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 34%; background: color-mix(in srgb, #9B8CFF 45%, transparent); animation: pdf-seek 1.3s ease-in-out infinite alternate; }
+html[data-theme="day"] .badge-findpre { color: #5B49C9; border-color: #7A69E6; }
+html[data-theme="day"] .badge-findpre.is-none { color: #6d6796; border-color: #b9b1e6; }
+/* in a Public library paper's three-dot window: a box as the others, its icon and word as the PDF's */
+.pcard-toolwin .pcard-pre { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 1px; box-sizing: border-box; flex: none; width: 40px; height: 30px; margin: 0; padding: 0 2px; overflow: hidden;
+  border: 1.5px solid #ffd60a; border-radius: 6px; background: var(--bg); color: #9B8CFF; font: 500 var(--fs-xxs)/1 var(--sans); letter-spacing: -.02em; cursor: pointer; }
+.pcard-pre .icon { width: 12px; height: 12px; flex: none; }
+.pcard-pre.is-none { color: var(--text-3); }
+.pcard-pre .pre-word { position: relative; }
+html[data-theme="day"] .pcard-toolwin .pcard-pre:not(.is-none) { color: #5B49C9; }
+.pcard-head .pcard-pre { display: none; }
+@media (prefers-reduced-motion: reduce) { .badge-findpre .pdf-bar, .pcard-pre .pdf-bar { animation: none; width: 100%; opacity: .5; } }

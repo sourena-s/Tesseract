@@ -128,7 +128,8 @@
 
   /**
    * The split bar between the chips and the papers: folded up (papers only), anywhere in between, or all the way
-   * down (chips only). A grip at each end is dragged with the thumb to put the split anywhere: let go near the top it
+   * down (chips only). A grip at each end is dragged with the thumb to put the split anywhere (over the sliders beside
+   * the chips too): let go near the top it
    * folds, near the bottom the chips alone. A tap on a grip (or on an empty place among the chips) has two places only:
    * just under the last chip (no empty space), and the bottom of the screen; each tap goes to the other one.
    * The knob goes faint a few seconds after it was last touched. names: the topics (Keywords, Journals, Authors), on
@@ -158,19 +159,14 @@
       chipAll.classList.toggle('is-on', b.textContent !== 'All');
       chipAll.setAttribute('aria-label', b.getAttribute('aria-label') || b.textContent);
     }
-    var sz = null, drag = null, faintT = 0, cur = null;
+    var sz = null, drag = null, faintT = 0;
     function wake() {
       knobs.forEach(function (k) { k.classList.remove('is-faint'); });
       root.clearTimeout(faintT);
       faintT = root.setTimeout(function () { if (!drag) knobs.forEach(function (k) { k.classList.add('is-faint'); }); }, 3000);
     }
     function stored() { var v = sz ? parseInt(S.getMeta(sz.key, ''), 10) : NaN; return v > 0 ? v : null; }
-    function room() {
-      // the most the chips can take: down to the bottom of the screen, less the bar itself
-      var v = sz.view.getBoundingClientRect(), p = sz.panel.getBoundingClientRect(), f = node.getBoundingClientRect();
-      return Math.max(0, v.bottom - p.top - f.height - 18);
-    }
-    /** The least height the two sliders need for all their words side by side (larger letters: more); below it: folded. */
+    /** The height the two sliders need for all their words (larger letters: more): theirs always, and the least a tap leaves. */
     function least() {
       var need = 0;
       Array.prototype.forEach.call(sz.panel.querySelectorAll('.lib-span'), function (sp) {
@@ -182,8 +178,7 @@
       return need || parseInt(sz.view.style.getPropertyValue('--rails'), 10) || 206;
     }
     function show(px) {
-      cur = px;
-      if (!sz) return;
+      if (!sz || ride) return;   // (moving: laid out when it is put down)
       var on = px !== null && place === 1 && sz.panel.parentNode === sz.view;
       sz.view.classList.toggle('split-free', on);
       if (on) sz.view.style.setProperty('--split-px', Math.round(px) + 'px'); else sz.view.style.removeProperty('--split-px');
@@ -198,7 +193,7 @@
         for (var n = c.parentElement; n && n !== sz.panel.parentNode; n = n.parentElement) y += n.scrollTop || 0;
         if (y > low) low = y;
       });
-      return low ? Math.max(least(), Math.min(Math.ceil(low) + 8, room() - 150)) : null;
+      return low ? Math.max(least(), Math.min(Math.ceil(low) + 6, ride.max - 150)) : null;
     }
     /**
      * A tap: right under the chips, or, when a tap put it there, the bottom of the screen. Which one it is at is
@@ -211,17 +206,75 @@
       if (fitted() !== set) S.setMeta(sz.key + '_fit', set ? '1' : '');
       return set;
     }
+    /**
+     * While the split moves nothing is laid out anew: the chips lie still at their full height, and the line with the
+     * papers under it slides over them like a sheet (transforms only, once a frame). Put down, it is laid out as usual.
+     * lift(): the sheet picked up where it is; at(y): moved to y (0: the top); land(y, to): slid there and put down
+     * (to: 0 folded, 1 in between, 2 the bottom).
+     */
+    var ride = null;
+    function lift() {
+      if (ride) drop();
+      if (sz.panel.parentNode !== sz.view) return null;
+      var from = place === 0 ? 0 : sz.panel.getBoundingClientRect().height, view = sz.view;
+      view.classList.add('is-split-drag');   // (no slow opening of its own)
+      if (place !== 1) guard(sz.setSplit)(true, false);
+      var body = view.querySelector('.view-body'), strip = view.querySelector('.pull-refresh'), scroll = body.scrollTop;
+      var v = view.getBoundingClientRect(), n = node.getBoundingClientRect(), top = sz.panel.getBoundingClientRect().top - v.top;
+      var gap = body.getBoundingClientRect().top - n.bottom, max = Math.max(0, v.height - top - n.height - 6);
+      show(max);
+      ride = { y: from, max: max, body: body, scroll: scroll, parts: [node, body].concat(strip ? [strip] : []), frame: 0, timer: 0, to: 1 };
+      view.style.setProperty('--ride-top', top + 'px');
+      view.style.setProperty('--ride-max', max + 'px');
+      view.style.setProperty('--ride-body', (top + n.height + gap) + 'px');
+      view.style.setProperty('--ride-strip', (top + n.height) + 'px');
+      view.classList.add('is-riding');
+      body.scrollTop = scroll;
+      slide();
+      return ride;
+    }
+    function slide() {
+      ride.frame = 0;
+      ride.parts.forEach(function (x) { x.style.transform = 'translate3d(0,' + ride.y + 'px,0)'; });
+    }
+    function at(y) {
+      ride.y = Math.max(0, Math.min(ride.max, y));
+      if (!ride.frame) ride.frame = root.requestAnimationFrame(function () { if (ride) slide(); });
+    }
+    function land(y, to) {
+      var far = Math.abs(y - ride.y) > 2 && !(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      ride.to = to;
+      if (!far) { ride.y = y; drop(); return; }
+      void node.offsetHeight;   // (from where it is now)
+      sz.view.classList.add('is-landing');
+      at(y);
+      ride.timer = root.setTimeout(guard(drop), 230);
+    }
+    function drop() {
+      var r = ride;
+      if (!r) return;
+      root.clearTimeout(r.timer); root.cancelAnimationFrame(r.frame);
+      ride = null;
+      sz.view.classList.remove('is-riding', 'is-landing');
+      r.parts.forEach(function (x) { x.style.transform = ''; });
+      show(r.to === 1 ? r.y : stored());
+      if (r.to !== 1) guard(sz.setSplit)(r.to === 2, r.to === 2);
+      r.body.scrollTop = r.scroll;
+      sz.view.classList.remove('is-split-drag');
+    }
     function tapped() {
       if (!sz || Date.now() - lastTap < 350) return;
       lastTap = Date.now();
       wake();
-      if (place === 1 && fitted()) { guard(sz.setSplit)(true, true); return; }
-      if (place !== 1) guard(sz.setSplit)(true, false);
+      if (ride) drop();
+      var foot = place === 1 && fitted();
+      if (!lift()) return;
+      if (foot) { land(ride.max, 2); return; }
       fitted(true);
       var px = fit();
-      if (px === null) return;   // no chips on this page: in between
-      S.setMeta(sz.key, String(px));
-      show(px);
+      if (px === null) px = Math.min(stored() || least(), ride.max);   // no chips on this page: in between
+      else S.setMeta(sz.key, String(px));
+      land(px, 1);
     }
     function down(e) {
       if (e.button || !sz) return;
@@ -229,41 +282,36 @@
       var a = doc.activeElement;
       if (a && a.classList && a.classList.contains('search-input')) a.blur();
       wake();
-      var start = place === 0 ? 0 : sz.panel.getBoundingClientRect().height;
-      drag = { y: e.clientY, id: e.pointerId, start: start, moved: false, max: 0, el: e.currentTarget };
+      if (ride) drop();
+      drag = { y: e.clientY, id: e.pointerId, start: 0, moved: false, el: e.currentTarget };
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
       e.preventDefault();
     }
     function move(e) {
       if (!drag || e.pointerId !== drag.id || e.currentTarget !== drag.el) return;
-      var dy = e.clientY - drag.y;
       if (!drag.moved) {
-        if (Math.abs(dy) < 9) return;   // a thumb's tap is never quite still
-        drag.moved = true;
-        sz.view.classList.add('is-split-drag'); drag.el.classList.add('is-dragging');
-        if (place === 2) guard(sz.setSplit)(true, false);   // open in between, then follow the finger
-        drag.max = room();
+        if (Math.abs(e.clientY - drag.y) < 9) return;   // a thumb's tap is never quite still
+        if (!lift()) { drag = null; return; }
+        drag.moved = true; drag.start = ride.y;
+        drag.y += e.clientY > drag.y ? 9 : -9;   // (no jump as it lets go of the spot)
+        drag.el.classList.add('is-dragging');
       }
-      drag.max = Math.max(drag.max, room());
-      // never lower than the sliders need; pulled up well past that, it folds away under the finger (let go: folded)
-      var y = Math.min(drag.max, drag.start + dy), min = least(), shut = y < min * 0.55;
-      drag.shut = shut;
-      if (shut !== (place === 0)) guard(sz.setSplit)(!shut, false);
-      if (!shut) show(Math.max(min, y));
+      // it goes wherever the finger does, over the sliders too
+      if (ride) at(drag.start + e.clientY - drag.y);
     }
     function end(e) {
       if (!drag || (e && (e.pointerId !== drag.id || e.currentTarget !== drag.el))) return;
       var d = drag; drag = null;
-      sz.view.classList.remove('is-split-drag'); d.el.classList.remove('is-dragging');
+      d.el.classList.remove('is-dragging');
       wake();
       if (!d.moved) { if (e && e.type === 'pointerup') tapped(); return; }
-      var px = cur || 0;
+      if (!ride) return;
       lastTap = Date.now();
       fitted(false);
-      if (d.shut) { guard(sz.setSplit)(false, false); return; }                 // near the top: folded
-      if (px > d.max - 48) { guard(sz.setSplit)(true, true); return; }          // near the bottom: the chips alone
-      S.setMeta(sz.key, String(Math.round(px)));
-      guard(sz.setSplit)(true, false);
+      if (ride.y < 40) { land(0, 0); return; }                          // near the top (less than a row of chips): folded
+      if (ride.y > ride.max - 48) { land(ride.max, 2); return; }        // near the bottom: the chips alone
+      S.setMeta(sz.key, String(Math.round(ride.y)));
+      land(Math.round(ride.y), 1);
     }
     knobs.forEach(function (k) {
       k.addEventListener('pointerdown', down);
@@ -299,7 +347,7 @@
           k.setAttribute('aria-expanded', open ? 'true' : 'false');
           k.setAttribute('aria-label', 'Split: tap to fit the chips, tap again for the bottom, or drag');
         });
-        if (!drag) show(stored()); else show(cur);
+        if (!drag) show(stored());
         // once laid out: the sliders' least height (larger letters: more)
         if (sz && open) root.requestAnimationFrame(guard(least));
         if (was !== place) wake();
@@ -1332,18 +1380,10 @@
         doomed[r.id] = true; markDoomed(card, true);
       }
     };
-    /** Where this paper's preprint is: its stored link, or the preprint found when it was looked up. */
-    function preprintUrl(r) {
-      var p = r.preprint;
-      if (!p && TESS.records) { var rk = TESS.records.known(r); p = rk && rk.preprint ? rk.preprint.doi || rk.preprint.url : ''; }
-      if (!p) return '';
-      return /^10\./.test(p) ? 'https://doi.org/' + p : p;
-    }
     function privateCard(r, shelf) {
       var card = paperCard(r);
-      // a journal paper with a preprint: the purple mark opens it (a preprint itself shows its server as its journal)
-      var pre = TESS.records && TESS.records.isPreprint(r) ? '' : preprintUrl(r);
-      if (pre) preprintBadge(card, pre);
+      // a journal paper's preprint: the purple mark opens it, or finds it (a preprint itself shows its server as its journal)
+      preprintMark(card, r, S === OWN ? r.id : null);
       // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
       var repos = repoChips(r), head = card.querySelector('.pcard-head');
       if (repos && head) head.insertBefore(repos, card.querySelector('.pcard-tags'));

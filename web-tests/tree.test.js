@@ -32,7 +32,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const T = '.view-library .kw-tree ';
   const TB = '.view-library .tree-toolbox ';
   // each line: how deep it is, then what it holds (the name, its paper count, the other Concepts it is in)
-  const lines = () => page.$$eval(T + '.tree-line', (n) => n.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + Array.from(l.children).filter((x) => !x.classList.contains('tree-cell') && !x.classList.contains('tree-twist') && !(x.classList.contains('is-paren') && !l.querySelector('.tree-kw'))).map((x) => x.classList.contains('is-paren') ? x.textContent.replace(/[()]/g, '').replace(/^0$/, '') : x.textContent.trim()).filter(Boolean).join(' ')));
+  // (out of edit mode without its first three, the names of the levels)
+  const lines = () => page.$$eval(T + '.tree-line', (n) => (n[0] && n[0].querySelector('.tree-level') ? n.slice(3) : n).map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + Array.from(l.children).filter((x) => !x.classList.contains('tree-cell') && !x.classList.contains('tree-twist') && !(x.classList.contains('is-paren') && !l.querySelector('.tree-kw'))).map((x) => x.classList.contains('is-paren') ? x.textContent.replace(/[()]/g, '').replace(/^0$/, '') : x.textContent.trim()).filter(Boolean).join(' ')));
   // out of edit mode: how many papers, small, in brackets, after every Concept, keyword and alias
   const parens = () => page.$$eval(T + '.tree-line', (n) => n.map((l) => { const nm = l.querySelector('.tree-name'), c = l.querySelector('.tree-count.is-paren'); return nm ? nm.textContent + (c ? c.textContent : '') : ''; }).filter(Boolean));
   let t = await lines();
@@ -41,18 +42,20 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await parens()).join('|') === 'Dementia(2)|Tau(2)|MAPT(0)|Sleep(1)|Rest(1)|Sleep(1)|In no Concept|Owls(1)' && await page.$eval(T + '.tree-count.is-paren', (c) => getComputedStyle(c).fontSize) === '10.5px', 'paper counts in brackets, small: ' + (await parens()).join('|'));
   ok(!(await page.$(T + '.tree-twist')) && !(await page.$(T + '.tree-also')) && await page.$$eval(T + '.tree-cell:not(.is-blank)', (n) => n.every((c) => { const a = c.getBoundingClientRect(), l = c.parentNode.getBoundingClientRect(); return Math.abs(a.height - l.height) < 0.5; })), 'no arrows, no "also in": lines joined from line to line');
   const geo = await page.evaluate((sel) => {
-    const c = Array.from(document.querySelectorAll(sel + '.tree-head-cell'));
+    const c = Array.from(document.querySelectorAll(sel + '.tree-line')).slice(0, 3), root = document.querySelector(sel + '.tree-head-name');
     const tb = document.querySelector('.view-library .tree-toolbox'), k = document.querySelector(sel);
-    return { lefts: c.map((x) => Math.round(x.getBoundingClientRect().left)), bottoms: c.map((x) => Math.round(x.firstChild.getBoundingClientRect().bottom)),
+    return { levels: c.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + l.textContent.trim() + (l.querySelector('.tree-add') ? ' chip' : '') + (l.querySelector('.tree-add .icon, .tree-add svg') ? ' plus' : '')).join('|'),
+      root: root.textContent + ' ' + getComputedStyle(root).writingMode + ' ' + (root.getBoundingClientRect().bottom <= c[0].getBoundingClientRect().top + 1), heads: document.querySelectorAll(sel + '.tree-head button').length,
       concept: getComputedStyle(document.querySelector(sel + '.tree-concept')).color + ' ' + getComputedStyle(document.querySelector(sel + '.tree-concept')).fontWeight,
-      kws: Array.from(document.querySelectorAll(sel + '.tree-kw')).map((x) => getComputedStyle(x).color), kwHead: getComputedStyle(c[2].firstChild).color,
+      kws: Array.from(document.querySelectorAll(sel + '.tree-kw')).map((x) => getComputedStyle(x).color),
       sticky: getComputedStyle(tb).position === 'sticky' && tb.getBoundingClientRect().right <= k.getBoundingClientRect().left,
       edit: !!document.querySelector('.view-library .tree-edit-tools[hidden]'), bin: !!document.querySelector('.view-library .ribbon .tree-sel-tools'), acts: document.querySelectorAll(sel + '.tree-act').length,
       tools: Array.from(document.querySelectorAll('.view-library .tree-toolbox .tree-tool')).filter((b) => b.offsetParent).map((b) => b.querySelector('.tree-tool-name').textContent).join('|'),
       all: Array.from(document.querySelectorAll('.view-library .tree-toolbox .tree-tool')).map((b) => b.querySelector('.tree-tool-name').textContent).join('|') };
   }, T);
-  ok(geo.lefts.slice(1).every((x, i) => x - geo.lefts[i] === 22) && geo.bottoms.slice(1).every((x, i) => x - geo.bottoms[i] === 16), 'the level names: 22px apart, a stair');
-  ok(geo.concept === 'rgb(255, 255, 255) 700' && geo.kwHead === 'rgb(198, 199, 207)' && geo.kws.every((x) => x === geo.kwHead), 'Concepts white and bold, keywords light grey, as their level names');
+  ok(geo.levels === '0 Concept chip|1 keyword chip|2 alias', 'the first branches name the levels, the chips as in edit mode but no plus: ' + geo.levels);
+  ok(geo.root === 'My topics horizontal-tb true' && geo.heads === 1, 'one name over the main stem, written across: ' + geo.root);
+  ok(geo.concept === 'rgb(255, 255, 255) 700' && geo.kws.every((x) => x === 'rgb(198, 199, 207)'), 'Concepts white and bold, keywords light grey');
   ok(geo.sticky && geo.edit && !geo.bin && geo.acts === 0, 'a sticky toolbox; its edit tools hidden; no bin beside the search box, no icons on the lines');
   ok(geo.tools === 'Edit' && geo.all === 'Edit|Rename|Merge|Delete', 'the toolbox: Edit, then (in edit mode) Rename, Merge, Delete, each named under its icon; no Move, levels or help: ' + geo.all);
   // ---- folding: the arrow before a branch; remembered when the subtab is left and opened again
@@ -68,9 +71,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const n0 = (await lines()).length;
   ok(n0 === 8, 'all open again');
   // a level's name folds that level everywhere
-  await page.click(T + '.tree-head-cell.is-concepts'); await wait(200);
+  await page.click(T + '.tree-level >> nth=0'); await wait(200);
   ok((await lines()).join('|') === '0 Dementia2|0 Rest1|0 In no Concept1', 'the Concepts name: every Concept folded');
-  await page.click(T + '.tree-head-cell.is-concepts'); await wait(200);
+  await page.click(T + '.tree-level >> nth=0'); await wait(200);
+  ok((await lines()).length === n0, 'again: all open');
+  await page.click(T + '.tree-head-name'); await wait(200);
+  ok((await lines()).length === 3, 'My topics: all folded'); await page.click(T + '.tree-head-name'); await wait(200);
   ok((await lines()).length === n0, 'again: all open');
   // ---- find: what has the letters (in a name or an alias), with what it hangs under
   await page.fill('.view-library .tree-find input', 'mapt'); await wait(200);

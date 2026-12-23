@@ -449,17 +449,18 @@
     function count(o) { return Object.keys(o).length; }
     function saveFolded() { try { S.setMeta('tree_folded', JSON.stringify(folded)); } catch (e) { /* none */ } }
     var rowsBox = h('div.tree-rows');
-    // the names of the levels, written upwards over them, each in the type of what it names; a tap folds every branch
-    // under that level in the whole tree, or opens them all again (Categories: every level; Aliases: leaves only);
-    // they step down like a stair, each a step lower than the one before it, as the levels go deeper
+    // the name of the whole, at the top of the main stem: a tap folds every level, or opens them all again
     var head = h('div.tree-head');
-    [['Categories', 'root', 0], ['Concepts', 'concepts', 1], ['Keywords', 'keywords', 2], ['Aliases', 'aliases', 3]].forEach(function (t) {
-      head.appendChild(h('button.tree-head-cell.is-' + t[1], { type: 'button', 'aria-label': t[0] + ': fold or open', onclick: guard(function () { headTap(t[2]); }) }, h('span', t[0])));
-    });
+    head.appendChild(h('button.tree-head-name', { type: 'button', 'aria-label': 'My topics: fold or open all', onclick: guard(function () { headTap(0); }) }, 'My topics'));
+    // the levels named by the first branches: Concept, keyword (chips), alias. Editing, the two chips add one; else a tap
+    // on one folds every branch under that level in the whole tree, or opens them all again
+    function levelChip(text, level) {
+      return h('button.label-chip.label-add.tree-add.tree-level', { type: 'button', 'aria-label': 'Every ' + text + ': fold or open', onclick: guard(function () { headTap(level); }) }, text);
+    }
     /**
      * A level's name tapped. The levels above it folded (some of them): they open, down to this level (its own
-     * branches folded). Else what hangs under it, all through the tree, folds, or opens again. Categories: all levels
-     * fold or open; Aliases (leaves): everything opens.
+     * branches folded). Else what hangs under it, all through the tree, folds, or opens again. 0, the whole: all levels
+     * fold or open.
      */
     function headTap(level) {
       var c = levelKeys(1), k = levelKeys(2);
@@ -468,8 +469,7 @@
       function anyShut(keys) { return keys.some(function (x) { return folded[x]; }); }
       if (level === 0) { var shut = allShut(c) && allShut(k); set(c, !shut); set(k, !shut); }
       else if (level === 1) set(c, !allShut(c));
-      else if (level === 2) { if (anyShut(c)) { set(c, false); set(k, true); } else set(k, !allShut(k)); }
-      else { set(c, false); set(k, false); }
+      else if (anyShut(c)) { set(c, false); set(k, true); } else set(k, !allShut(k));
       saveFolded();
       draw();
     }
@@ -1156,9 +1156,10 @@
       if (openAdd && openAdd !== 'concept' && openAdd !== 'loose' && openAdd !== 'loose0' && !/^kw\|/.test(openAdd) && !(live[openAdd] && chosen[openAdd.replace(/^\+/, 'k')])) { openAdd = null; addNode = null; addInput = null; }
       if (openDrop && !(live[openDrop] && chosen['c|' + openDrop])) { openDrop = null; dropMade = null; }
       var words = findWords(), shown = 0;
-      // the first line, in edit mode: + Concept
+      // the first lines name the levels; in edit mode they are + Concept and + keyword
       lastTop = false;
-      if (editing && !only) out.appendChild(line(0, false, [adder('concept', 'Concept', 'Concept name', function (v) {
+      var levels = !only && (editing || !words.length);
+      if (levels) out.appendChild(line(0, false, [!editing ? levelChip('Concept', 1) : adder('concept', 'Concept', 'Concept name', function (v) {
         var n = clean(v);
         if (!n) return false;
         if (S.concepts().some(function (x) { return sameName(x.name, n); })) { D.toast('There is a Concept with that name'); return false; }
@@ -1167,8 +1168,8 @@
         S.setConcepts([{ name: made, words: [made] }].concat(S.concepts()));   // (first: where it was added, nothing jumps)
       })]));
       // and a branch of it + keyword: a keyword (in no Concept until it is moved to one)
-      if (editing && !only) {
-        out.appendChild(line(1, true, [adder('loose0', 'keyword', 'Keyword', addLoose)]));
+      if (levels) {
+        out.appendChild(line(1, true, [!editing ? levelChip('keyword', 2) : adder('loose0', 'keyword', 'Keyword', addLoose)]));
         // (and the level under it, only named: an alias is added under its own keyword)
         lastKw = true;
         out.appendChild(line(2, true, [h('span.tree-level-name', 'alias')]));
