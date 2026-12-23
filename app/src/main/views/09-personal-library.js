@@ -1382,8 +1382,9 @@
     };
     function privateCard(r, shelf) {
       var card = paperCard(r);
-      // a journal paper's preprint: the purple mark opens it, or finds it (a preprint itself shows its server as its journal)
-      preprintMark(card, r, S === OWN ? r.id : null);
+      // its preprint, among its tools: after the PDF, before the link
+      var pre = preprintTool(card, r, S === OWN ? r.id : null, null), acts = card.querySelector('.pcard-acts');
+      if (pre && acts) acts.insertBefore(pre, acts.querySelector('.pcard-link'));
       // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
       var repos = repoChips(r), head = card.querySelector('.pcard-head');
       if (repos && head) head.insertBefore(repos, card.querySelector('.pcard-tags'));

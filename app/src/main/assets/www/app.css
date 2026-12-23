@@ -1462,7 +1462,7 @@ html[data-theme="day"] .pcard-copied { color: #1a7f45; }
 .lib-top .label-chip { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .shelf-loose { margin: 10px 10px 4px; }
 .shelf-loose .shelf-papers { padding: 0 6px; }
-/* a Personal library paper with a preprint: tap the purple mark for the preprint */
+/* the purple chip that opens a page (where else a paper is kept) */
 button.badge-preprint.is-link { background: color-mix(in srgb, #9B8CFF 16%, transparent); cursor: pointer; padding: 0 7px; }
 /* where else a paper is kept (Zenodo, the NIMH Data Archive ...): purple chips like the preprint's, on a line under it */
 .repo-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 1px; }
@@ -3494,30 +3494,16 @@ body.cw-open .label-chip[style*="--heat-n"]:not(.is-linked):not(#_) { background
 .view.is-riding > .view-body { top: var(--ride-body); height: calc(100% - var(--ride-body)); padding-bottom: 100vh; box-sizing: border-box; box-shadow: 0 -8px 0 var(--bg); z-index: 4; }
 .view.is-landing > .fold-handle.has-topics, .view.is-landing > .view-body, .view.is-landing > .pull-refresh { transition: transform .22s cubic-bezier(.2, .7, .3, 1); }
 
-/* the preprint's mark (views: cornerMark): a small purple icon in the paper's top right corner; tapped, it opens out over
-   the title for a moment to say what it is. A bar runs in it while it looks, as in Find PDF */
-.pcard.has-mark .pcard-title { display: block !important; overflow: visible; }
-.pcard.has-mark .pcard-title::before { content: ''; float: right; width: 18px; height: 15px; }   /* the first line keeps clear of it */
-.pre-mark { position: absolute; top: 5px; right: 5px; z-index: 2; display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 20px; height: 20px; margin: 0; padding: 0 3px;
-  border: 1px solid #9B8CFF; border-radius: 6px; background: var(--bg); color: #9B8CFF; font: 500 11px/18px var(--sans); white-space: nowrap; cursor: pointer; }
-.pre-mark .icon { flex: none; width: 12px; height: 12px; }
-.pre-mark::after { content: attr(data-word); position: relative; overflow: hidden; max-width: 0; opacity: 0; transition: max-width .2s ease, margin .2s ease, opacity .15s ease; }
-.pre-mark.is-long::after { max-width: 90px; margin: 0 3px 0 4px; opacity: 1; }
-/* (a finger needs more than 20px) */
-.pre-mark:not(.is-busy)::before { content: ''; position: absolute; left: -12px; right: -6px; top: -6px; bottom: -9px; }
-button.pre-mark.badge-preprint.is-link { margin: 0; padding: 0 3px; background: #9B8CFF; color: #14121f; }
-.pre-mark.is-busy { overflow: hidden; }
-.pre-mark.is-none { border-color: color-mix(in srgb, #9B8CFF 40%, transparent); color: color-mix(in srgb, #9B8CFF 60%, var(--text-3)); }
-html[data-theme="day"] .pre-mark:not(.badge-preprint) { color: #5B49C9; border-color: #7A69E6; }
-html[data-theme="day"] button.pre-mark.badge-preprint.is-link { background: #6A58D6; border-color: #6A58D6; color: #fff; }
-html[data-theme="day"] .pre-mark.is-none:not(.badge-preprint) { color: #8d87b3; border-color: #cbc5ea; }
-.pre-mark .pdf-bar, .pcard-pre .pdf-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 34%; background: color-mix(in srgb, #9B8CFF 45%, transparent); animation: pdf-seek 1.3s ease-in-out infinite alternate; }
-/* in a Public library paper's three-dot window: a box as the others, its icon and word as the PDF's */
+/* the button that finds or opens a paper's preprint, in its three-dot window: a box as the others, purple, its icon and
+   word as the PDF's. A bar runs in it while it looks; full purple: found; struck through and grey: none */
+.pcard-pre .pdf-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 34%; background: color-mix(in srgb, #9B8CFF 45%, transparent); animation: pdf-seek 1.3s ease-in-out infinite alternate; }
 .pcard-toolwin .pcard-pre { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 1px; box-sizing: border-box; flex: none; width: 40px; height: 30px; margin: 0; padding: 0 2px; overflow: hidden;
   border: 1.5px solid #ffd60a; border-radius: 6px; background: var(--bg); color: #9B8CFF; font: 500 var(--fs-xxs)/1 var(--sans); letter-spacing: -.02em; cursor: pointer; }
 .pcard-pre .icon { width: 12px; height: 12px; flex: none; }
 .pcard-pre.is-none { color: var(--text-3); }
 .pcard-pre .pre-word { position: relative; }
 html[data-theme="day"] .pcard-toolwin .pcard-pre:not(.is-none) { color: #5B49C9; }
+.pcard-toolwin .pcard-pre.is-have { background: #9B8CFF; color: #14121f; }
+html[data-theme="day"] .pcard-toolwin .pcard-pre.is-have { background: #6A58D6; color: #fff; }
 .pcard-head .pcard-pre { display: none; }
-@media (prefers-reduced-motion: reduce) { .pre-mark .pdf-bar, .pcard-pre .pdf-bar { animation: none; width: 100%; opacity: .5; } .pre-mark::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pcard-pre .pdf-bar { animation: none; width: 100%; opacity: .5; } }

@@ -1,6 +1,6 @@
 /*
  * Preprints of the papers in your library, looked for in the background (OpenAlex, Europe PMC, arXiv): found, kept with
- * the paper, its purple mark in the title's top right corner; a similar paper by others is not taken for it; not asked
+ * the paper, opened from its three-dot window; a similar paper by others is not taken for it; not asked
  * again. And an open paper's institutions: once each, also after its full record came. Long names stay on the screen.
  * Run: node web-tests/preprints.test.js
  */
@@ -33,36 +33,32 @@ const ppr = (title, last, doi) => ({ source: 'PPR', title, doi, pubYear: '2024',
   ok(l['10.5555/tau'] === '', 'the same title by someone else: not taken for it');
   ok(/^10\.48550\/arxiv\.2401\.00001$/i.test(l['10.5555/merged']), 'an arXiv copy known to OpenAlex: its link');
   await page.click('.tab[data-root=feed]'); await page.click('.tab[data-root=folders]'); await wait(500);
-  const at = await page.$$eval('.view-folders .pcard:has(.pcard-title > .badge-preprint)', (n) => n.map((c) => { const b = c.querySelector('.pcard-title > .badge-preprint').getBoundingClientRect(), r = c.getBoundingClientRect(); return Math.round(b.top - r.top) + ',' + Math.round(r.right - b.right) + ',' + Math.round(b.width) + 'x' + Math.round(b.height); }));
-  ok(at.length === 2 && at.every((x) => x === '6,6,20x20'), 'the mark: a small square in the top right corner: ' + at.join(' '));
-  const opened = () => page.evaluate(() => window.Android.__calls.filter((c) => c[0] === 'openUrl').length), o0 = await opened();
-  const tap = async (m) => { await m.click(); await wait(300); await m.click(); }, one = page.locator('.badge-preprint.is-link').first();
-  await one.click(); await wait(350);
-  ok(await one.evaluate((m) => m.offsetWidth > 60 && m.getAttribute('data-word') === 'Preprint') && await opened() === o0, 'a tap: it opens out to say Preprint, no more');
-  await wait(3600); ok(await one.evaluate((m) => m.offsetWidth) === 20, 'and folds again by itself');
-  await tap(one); await wait(200);
-  ok(await page.evaluate(() => /arxiv|10\.1101/i.test((window.Android.__calls.filter((c) => c[0] === 'openUrl').pop() || [])[1])) && !(await page.$('.pcard.is-open')), 'opened out, a tap opens the preprint, not the paper');
+  // its button: in the paper's three-dot window only, in both libraries
+  const inWin = async (v, t, f) => { const c = page.locator(v + ' .pcard', { hasText: t }).first(); await c.locator(':scope > .pcard-dots').click(); await wait(200); const out = await f(c.locator('.pcard-toolwin .pcard-pre'), c); await page.mouse.click(200, 5); await wait(150); return out; };
+  const L = '.view-folders', look = (b) => b.evaluate((x) => (x.matches('.is-have') ? 'have' : x.matches('.is-none') ? 'none' : x.matches('.is-busy') ? 'busy' : 'ask') + ' ' + x.textContent);
+  ok(await page.$$eval(L + ' .pcard', (n) => n.length >= 3 && n.every((c) => !c.querySelector('.pcard-title button') && ![...c.querySelectorAll('.pcard-pre')].some((b) => b.offsetWidth))), 'nothing of it on the paper itself');
+  const order = await inWin(L, 'Slow waves', async (b, c) => [await look(b), await c.evaluate((x) => [...x.querySelectorAll('.pcard-toolwin button')].filter((y) => y.offsetWidth).sort((p, q) => p.getBoundingClientRect().left - q.getBoundingClientRect().left).map((y) => ((y.className.match(/pcard-(edit|pdf|pre|link)/) || [])[1] || y.className) + y.offsetWidth + 'x' + y.offsetHeight).join())]);
+  ok(order.join(' | ') === 'have Pre | pcard-share-chip tool-share40x30,edit40x30,pdf40x30,pre40x30,link40x30', 'found: full purple, after the PDF, as large as the others: ' + order.join(' | '));
+  await page.locator(L + ' .pcard', { hasText: 'Slow waves' }).first().locator(':scope > .pcard-dots').click(); await page.locator(L + ' .pcard-toolwin .pcard-pre').click(); await wait(200);
+  ok(await page.evaluate(() => /10\.1101/.test((window.Android.__calls.filter((c) => c[0] === 'openUrl').pop() || [])[1])) && !(await page.$('.pcard.is-open')) && !(await page.$('.tools-open')), 'a tap opens the preprint, and the window folds');
   const n0 = await page.evaluate(() => window.Android.__calls.filter((c) => c[0] === 'httpGet' && /europepmc|export\.arxiv/.test(c[2])).length);
   await page.evaluate(() => TESS.views.scanPreprints()); await wait(800);
   ok(await page.evaluate(() => window.Android.__calls.filter((c) => c[0] === 'httpGet' && /europepmc|export\.arxiv/.test(c[2])).length) === n0, 'nothing asked again');
 
-  // ---- its button: found none, said in the mark's place; one not looked for yet has Find preprint, which looks now
-  const mark = (t) => page.locator('.view-folders .pcard', { hasText: t }).first().locator('.badge-findpre');
-  ok(await mark('Tau spreads').getAttribute('data-word') === 'No preprint', 'none found: said');
+  // ---- none found: said; not looked for yet: looks now, its window open
+  ok(await inWin(L, 'Tau spreads', look) === 'none Pre', 'none found: struck through');
   await page.evaluate(() => { const S = TESS.store, M = (t, d, a) => S.insert({ type: 'article', title: t, authors: [a], year: 2025, journal: 'Brain', doi: d, tags: ['Sleep'] });
     M('Slow waves clear amyloid from the ageing cortex of mice', '10.5555/slow2', 'Smith, Ann'); M('Owls hear the quiet of the evening', '10.5555/owl', 'Owl, O'); S.insert({ type: 'preprint', title: 'A preprint itself here', authors: ['X, Y'], year: 2025, journal: 'bioRxiv', doi: '10.1101/2025.05.05.555555', tags: ['Sleep'] }); });
   await page.click('.tab[data-root=feed]'); await page.click('.tab[data-root=folders]'); await wait(500);
-  ok(await mark('cortex of mice').getAttribute('data-word') === 'Find preprint' && await mark('A preprint itself').count() === 0 && await page.locator('.view-folders .pcard', { hasText: 'A preprint itself' }).first().locator('.badge-preprint.is-link').count() === 1, 'not looked for yet: Find preprint; a preprint has the mark itself');
+  ok(await inWin(L, 'cortex of mice', look) === 'ask Pre' && await inWin(L, 'A preprint itself', (b) => b.count()) === 0, 'not looked for yet: Find; a preprint itself: no button');
   const kinds = await page.evaluate(() => ['10.1101/2024.01.01.111111', '10.1101/123456', '10.64898/2026.01.01.123456', '10.1101/gr.278.1', '10.1101/gad.350.2', '10.5555/x'].map((doi) => TESS.records.isPreprint({ type: 'article', title: 'x', journal: '', doi })));
   ok(kinds.join() === 'true,true,true,false,false,false', 'bioRxiv by both its prefixes; Genome Research and Genes & Development are journals: ' + kinds);
-  const spot = await mark('cortex of mice').evaluate((m) => { const b = m.getBoundingClientRect(), r = m.closest('.pcard').getBoundingClientRect(); return Math.round(b.top - r.top) + ',' + Math.round(r.right - b.right) + ',' + Math.round(b.width) + 'x' + Math.round(b.height); });
-  ok(spot === at[0], 'in the same corner: ' + spot + ' / ' + at[0]);
-  await tap(mark('cortex of mice')); await tap(mark('quiet of the evening')); await wait(2000);
-  ok(await page.locator('.view-folders .pcard', { hasText: 'cortex of mice' }).first().locator('.badge-preprint.is-link').count() === 1 && await mark('cortex of mice').count() === 0, 'found: the mark that opens it');
+  const find = (v, t) => inWin(v, t, async (b) => { await b.click(); const a = await look(b); await wait(1500); return a + ' > ' + (await b.isVisible() ? await look(b) : 'folded'); });
+  const got = await find(L, 'cortex of mice'); ok(/^(busy|have) Pre > have Pre$/.test(got), 'found, the window open: ' + got);
   ok((await links())['10.5555/slow2'] === '10.1101/2024.01.01.111111', 'and kept with the paper');
-  ok(await mark('quiet of the evening').getAttribute('data-word') === 'No preprint' && !(await page.$('.view-folders .pcard.is-open')), 'none: said, the papers stay shut');
+  const not = await find(L, 'quiet of the evening'); ok(/> none Pre$/.test(not) && !(await page.$('.view-folders .pcard.is-open')), 'none: said, the papers stay shut: ' + not);
   await page.click('.tab[data-root=feed]'); await page.click('.tab[data-root=folders]'); await wait(500);
-  ok(await mark('quiet of the evening').getAttribute('data-word') === 'No preprint', 'still said at the next look');
+  ok(await inWin(L, 'quiet of the evening', look) === 'none Pre', 'still said at the next look');
 
   // ---- the institution once, the first and last author both at it
   await page.evaluate(() => {
@@ -88,27 +84,15 @@ const ppr = (title, last, doi) => ({ source: 'PPR', title, doi, pubYear: '2024',
     window.Android.checkFeed(true);
   });
   await page.click('.tab[data-root=folders]'); await page.click('.tab[data-root=feed]'); await wait(1500);
-  const pub = (t) => page.locator('.view-feed .pcard', { hasText: t }).first();
-  await pub('Ras-MAPK').locator(':scope > .pcard-dots').click(); await wait(200);
-  ok(await pub('Ras-MAPK').locator('.pcard-toolwin .pcard-read, .pcard-toolwin .pcard-edit').count() > 0 && await pub('Ras-MAPK').locator('.pcard-pre').count() === 0, 'a preprint: no such button');
-  await page.mouse.click(200, 5); await wait(150);
-  for (const t of ['ageing cortex in old mice', 'Bats hear']) {
-    ok(!(await pub(t).locator('.badge-findpre').count()), 'nothing in the corner yet: ' + t);
-    await pub(t).locator(':scope > .pcard-dots').click(); await wait(200);
-    const sizes = await pub(t).evaluate((c) => [...c.querySelectorAll('.pcard-toolwin button')].filter((b) => b.offsetWidth).map((b) => b.offsetWidth + 'x' + b.offsetHeight));
-    ok(new Set(sizes).size === 1 && sizes.length >= 4, 'its box as the others: ' + sizes);
-    await pub(t).locator('.pcard-pre').click(); ok(await pub(t).locator('.badge-findpre.is-busy .pdf-bar').count() === 1 || await pub(t).locator('.badge-findpre, .badge-preprint').count() === 1, 'the search shows in the corner'); await wait(1500); await page.mouse.click(200, 5); await wait(150);
-  }
-  ok(await pub('ageing cortex in old mice').locator('.badge-preprint.is-link').count() === 1, 'found: the purple mark');
-  ok(await pub('Bats hear').locator('.badge-findpre').getAttribute('data-word') === 'No preprint', 'none: said in its place');
+  const P = '.view-feed';
+  ok(await inWin(P, 'Ras-MAPK', async (b, c) => await b.count() === 0 && await c.locator('.pcard-toolwin .pcard-edit').isVisible()), 'a preprint: no such button');
+  const g1 = await find(P, 'ageing cortex in old mice'), g2 = await find(P, 'Bats hear'); ok(/> have Pre$/.test(g1) && /> none Pre$/.test(g2), 'looked for in the Public library: ' + g1 + ' | ' + g2);
   await page.click('.tab[data-root=folders]'); await page.click('.tab[data-root=feed]'); await wait(800);
-  ok(await pub('ageing cortex in old mice').locator('.badge-preprint.is-link').count() === 1 && await pub('Bats hear').locator('.badge-findpre').count() === 1, 'both kept');
-
-  // the rest of the papers on its screen, in the background: nothing shown while it looks
-  ok(!(await pub('Moths fly').locator('.badge-findpre').count()), 'not looked for yet');
-  await page.evaluate(() => { window.__noPreprintScan = false; TESS.views.scanPreprints(); }); await wait(2500);
-  if (!(await pub('Moths fly').locator('.badge-findpre').count())) { await page.evaluate(() => TESS.views.scanPreprints()); await wait(2500); }
-  ok(await pub('Moths fly').locator('.badge-findpre').getAttribute('data-word') === 'No preprint' && !(await page.$('.toast')), 'then looked for by itself');
+  ok(await inWin(P, 'ageing cortex in old mice', look) === 'have Pre' && await inWin(P, 'Bats hear', look) === 'none Pre', 'both kept');
+  // the rest of the papers on its screen, in the background
+  ok(await inWin(P, 'Moths fly', look) === 'ask Pre', 'not looked for yet');
+  await wait(5000); await page.evaluate(() => { window.__noPreprintScan = false; TESS.views.scanPreprints(); }); await wait(2500); await page.evaluate(() => TESS.views.scanPreprints()); await wait(2500);
+  ok(!(await page.$('.toast')) && await inWin(P, 'Moths fly', look) === 'none Pre', 'then looked for by itself');
 
   // ---- names longer than the screen
   await page.evaluate(() => { const T = ['Genome-wide association study of late-onset neurodegenerative disease', 'Glymphaticclearanceandparavascularcerebrospinalfluidtransportofamyloid'];

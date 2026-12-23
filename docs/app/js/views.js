@@ -5563,11 +5563,6 @@
     if (lowHere) markLow(card, true);
     var rk = TESS.records && TESS.records.known(r);
     if (retractedRef(r) || (rk && rk.retracted)) markRetracted(card, true);
-    // a journal paper with a preprint beside it: the purple mark (a preprint itself shows its server as its journal)
-    // (none beside it: its three dots have a button that looks for one)
-    var preTool = null;
-    if (r._pair && !(TESS.records && TESS.records.isPreprint(r))) preprintBadge(card, M.bestUrl(r._pair));
-    else preTool = preprintTool(card, r, x);
     // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
     var repos = repoChips(r, 'span'), head = card.querySelector('.pcard-head'), tags = card.querySelector('.pcard-tags');
     if (repos && head) head.insertBefore(repos, tags);
@@ -5579,7 +5574,7 @@
       var id = S.checkDuplicates([r])[0];
       if (id !== null && id !== undefined && S.get(Number(id))) openEdit(Number(id)); else openEdit(null, r);
     }) }, icon('edit', 16));
-    var acts = [pen, readPdfButton(r), preTool, publisherLink(r)].filter(Boolean);
+    var acts = [pen, readPdfButton(r), preprintTool(card, r, null, x), publisherLink(r)].filter(Boolean);
     if (tags) {
       tags.classList.add('has-acts'); tags.appendChild(h('span.pcard-acts.is-public', acts));
       // no line under the citation (nothing to say about what brought it): on a row of their own at the right
@@ -5760,8 +5755,7 @@
       if (e.button !== 0 || e.target.closest('.swipe-under')) return;
       if (isRed()) return;   // red: no swiping
       if (!e.target.closest('.pcard-head') && !e.target.closest('.pcard-panel') && !(card.classList.contains('is-open') && e.target.closest('.pcard-fold'))) return;
-      // (but on the preprint's mark in its corner it may: that is where a thumb starts a swipe to the left)
-      if (e.target.closest('button:not(.badge-findpre):not(.badge-preprint), a, input, textarea, select') || ctx.off && ctx.off()) return;
+      if (e.target.closest('button, a, input, textarea, select') || ctx.off && ctx.off()) return;
       if (panelCard) return;   // a panel open: no swiping (its tick, or a tap elsewhere, closes it)
       st = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, dx: 0, level: 0 };
     });
@@ -6368,44 +6362,10 @@
   }
 
   /**
-   * The preprint's mark: a small purple icon in the box's top right corner. A tap opens it out for a few seconds to say
-   * what it is (Preprint, Find preprint, No preprint); a tap on it then does it: opens the preprint, or looks for it. A
-   * full icon: there is one; a glass: not looked for yet; struck through: none. word: drawn by the style sheet (no part
-   * of the title's text).
-   */
-  function justSwiped(card) { return !!card.swipedAt && Date.now() - card.swipedAt < 400; }   // (the click that ends a swipe)
-  function cornerMark(card, cls, word, label, ic, act) {
-    var title = card.querySelector('.pcard-title');
-    if (!title) return;
-    var was = title.querySelector(':scope > .pre-mark'), timer = 0;
-    var mark = h('button.pre-mark' + cls, { type: 'button', 'data-word': word, 'aria-label': label, title: label, onclick: guard(function (e) {
-      e.stopPropagation(); e.preventDefault();
-      if (!act || justSwiped(card)) return;
-      if (e.detail && !mark.classList.contains('is-long')) { long(); return; }   // (from the keyboard or a screen reader: at once)
-      act();
-    }) }, act ? icon(ic, 12) : h('span.pdf-bar', { 'aria-hidden': 'true' }));
-    function long() {
-      mark.classList.add('is-long');
-      root.clearTimeout(timer);
-      timer = root.setTimeout(function () { mark.classList.remove('is-long'); }, 3500);
-    }
-    if (!act) mark.classList.add('is-long');                              // looking: open until it is done
-    else if (was && was.classList.contains('is-busy')) long();            // done: what came of it, for a moment
-    if (was) was.remove();
-    card.classList.add('has-mark');
-    title.insertBefore(mark, title.firstChild);
-  }
-  /** A paper with a preprint (or one that is a preprint): the mark that opens it. */
-  function preprintBadge(card, url) {
-    if (card.querySelector('.pcard-title > .badge-preprint')) return;
-    cornerMark(card, '.badge-preprint.is-link', 'Preprint', 'Open the preprint', 'file', function () { bridge.openUrl(url); });
-  }
-
-  /**
-   * Looking for one paper's preprint, by its button. In the Personal library the button is in the mark's place: Find
-   * preprint; while it looks a bar runs in it, as in Find PDF; then the mark itself, which opens the preprint, or No
-   * preprint (kept, and shown from then on; tapped, it looks again). In the Public library the button is in the
-   * paper's three-dot window (which folds after a tap): the search and what came of it show in the mark's place.
+   * Looking for one paper's preprint, by its button in the paper's three-dot window (both libraries; none on a paper that
+   * is a preprint itself: its PDF and link are the preprint's). While it looks a bar runs in it, as in Find PDF; found,
+   * it is full purple and opens the preprint; none found, struck through (kept so; tapped, it looks again). The window
+   * stays open while it looks.
    * What came of it is kept with the paper in your library, else in the setting preprint_feed: { paper: its preprint, or
    * the day none was found }.
    */
@@ -6462,64 +6422,45 @@
     if (loud) a.quiet = false;
     if (!a.quiet) a.forEach(function (f) { f({ busy: true }); });
   }
-  /** The mark of a paper without one: not looked for yet, being looked for, or none found. */
-  function findPreprintMark(card, state, ask) {
-    if (state.busy) cornerMark(card, '.badge-findpre.is-busy', 'Searching\u2026', 'Looking for a preprint', '', null);
-    else if (state.none) cornerMark(card, '.badge-findpre.is-none', 'No preprint', 'No preprint found. Look again', 'file-off', ask);
-    else cornerMark(card, '.badge-findpre', 'Find preprint', 'Find a preprint of this paper', 'search', ask);
-  }
-  /** A paper that is itself a preprint: the mark too, opening it. */
-  function ownPreprint(card, r) {
-    if (demo || !TESS.records || !TESS.records.isPreprint(r)) return false;
-    var url = M.bestUrl(r);
-    if (url) preprintBadge(card, url);
-    return true;
-  }
-  /** A Personal library paper: its preprint's mark, or the button that finds it. id null: someone else's library. */
-  function preprintMark(card, r, id) {
-    if (ownPreprint(card, r) || !mayHavePreprint(r)) return;
-    function ask() { askPreprint(r, id, paint); }
-    function paint(state) { if (state.url) preprintBadge(card, state.url); else findPreprintMark(card, state, ask); }
-    card.preprintPaint = paint;   // (the background search tells it too)
-    var key = preprintKey(r, id);
-    paint(preprintState(r, id));
-    if (preprintAsks[key]) joinAsk(key, paint);
-  }
-  /** A Public library paper: the button for its three-dot window (null: it has a preprint already, or is one). */
-  function preprintTool(card, r, x) {
-    if (ownPreprint(card, r) || !mayHavePreprint(r)) return null;
-    var first = preprintState(r, null), now = first;
-    if (first.url) { if (!r.preprint) r.preprint = first.link; preprintBadge(card, first.url); return null; }
+  /**
+   * The button (null: a preprint itself, or nothing that has one). id: the paper in your Personal library (null: a Public
+   * library paper x, or someone else's library).
+   */
+  function preprintTool(card, r, id, x) {
+    if (!mayHavePreprint(r)) return null;
+    var now = {};
     var btn = h('button.pcard-pre', { type: 'button', onclick: guard(function (e) {
       e.stopPropagation(); e.preventDefault();
       if (now.busy) return;
       if (now.url) { bridge.openUrl(now.url); return; }
-      ask();
+      askPreprint(r, id, paint, function (state) {
+        kept(state);
+        if (state.url) D.toast('A preprint was found.', 'Open', function () { bridge.openUrl(state.url); });
+        else D.toast('No preprint found.');
+      });
     }) });
-    function ask() { askPreprint(r, null, paint, kept); }
     function kept(state) {
-        if (!state.url) return;
-        r.preprint = state.link;   // (saved to your library, it goes along)
-        if (x.have !== null && x.have !== undefined && OWN.get(Number(x.have))) OWN.setPreprint(Number(x.have), state.link);
+      if (!state.url) return;
+      r.preprint = state.link;   // (saved to your library, it goes along)
+      if (x && x.have !== null && x.have !== undefined && OWN.get(Number(x.have))) OWN.setPreprint(Number(x.have), state.link);
     }
-    // (asked in the background too, one at a time: scanPublicPreprints)
-    card.preprintQuiet = function (then) { askPreprint(r, null, paint, function (state, asked) { if (asked) kept(state); then(asked); }, true); };
-    card.preprintOpen = function () { return !now.busy && !now.url && !now.none; };
     function paint(state) {
       now = state;
       D.clear(btn);
       btn.classList.toggle('is-busy', !!state.busy); btn.classList.toggle('is-none', !!state.none); btn.classList.toggle('is-have', !!state.url);
-      btn.appendChild(state.busy ? h('span.pdf-bar', { 'aria-hidden': 'true' }) : icon(state.url ? 'file' : 'import', 12));
+      btn.appendChild(state.busy ? h('span.pdf-bar', { 'aria-hidden': 'true' }) : icon(state.url ? 'file' : state.none ? 'file-off' : 'import', 12));
       btn.appendChild(h('span.pre-word', 'Pre'));
       var says = state.busy ? 'Looking for a preprint' : state.url ? 'Open the preprint' : state.none ? 'No preprint found. Look again' : 'Find a preprint';
       btn.setAttribute('aria-label', says); btn.title = says;
-      // (the window folds after a tap: the search and what came of it show in the mark's place)
-      if (state.url) preprintBadge(card, state.url);
-      else if (state.busy || state.none) findPreprintMark(card, state, ask);
-      else { var m = card.querySelector('.pcard-title > .badge-findpre'); if (m) m.remove(); card.classList.remove('has-mark'); }
     }
-    var key = preprintKey(r, null);
+    var first = r._pair ? { url: M.bestUrl(r._pair) } : preprintState(r, id), key = preprintKey(r, id);
+    if (first.link && !r.preprint) r.preprint = first.link;
     paint(first);
+    card.preprintPaint = paint;   // (the background search tells it too)
+    if (id === null && x) {       // (asked in the background too, one at a time: scanPublicPreprints)
+      card.preprintQuiet = function (then) { askPreprint(r, null, paint, function (state, asked) { if (asked) kept(state); then(asked); }, true); };
+      card.preprintOpen = function () { return !now.busy && !now.url && !now.none; };
+    }
     if (preprintAsks[key]) joinAsk(key, paint);
     return btn;
   }
@@ -6527,7 +6468,7 @@
   /**
    * Preprints of the papers in your own library, looked for in the background: each paper without one, a few seconds
    * apart, the newest first; one with none found is asked again after a month. Found: its link is kept with the paper
-   * (its purple mark appears). Not while the app is hidden, offline or in the tour.
+   * (its button turns full purple). Not while the app is hidden, offline or in the tour.
    */
   var preprintBusy = false, preprintGen = null;
   function scanPreprints() {
@@ -8560,7 +8501,7 @@
     var colShare = acts ? acts.querySelector(':scope > .tool-share') : null;
     if (side && !colShare) { var sh = shareLead(card); if (sh) acts.insertBefore(sh, acts.firstChild); }
     else if (!side && colShare) acts.removeChild(colShare);
-    if (corner && acts && corner.parentNode !== acts) acts.insertBefore(corner, acts.querySelector('.pcard-link'));
+    if (corner && acts && corner.parentNode !== acts) acts.insertBefore(corner, acts.querySelector('.pcard-pre, .pcard-link'));
     meta.classList.remove('has-corner', 'has-tools', 'has-acts-up');
     tags.classList.remove('acts-up');
     // the citation as one piece (authors, year, journal, marks)
@@ -8587,12 +8528,13 @@
   var toolsOpen = null, swallowUntil = null;
   function cornerDots(card) {
     if (card.querySelector(':scope > .pcard-dots')) return;
-    var dots = h('button.pcard-dots', { type: 'button', 'aria-label': 'PDF, edit and link', 'aria-expanded': 'false' }, icon('more', 18));
+    var dots = h('button.pcard-dots', { type: 'button', 'aria-label': 'PDF, preprint, edit and link', 'aria-expanded': 'false' }, icon('more', 18));
     dots.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     dots.addEventListener('click', guard(function (e) { e.stopPropagation(); e.preventDefault(); openCornerTools(card, shareLead(card)); }));
     var win = h('div.pcard-toolwin', { role: 'group', 'aria-label': 'Paper tools' });
-    // a tool used: its window folds away (after the tool has heard the tap)
-    win.addEventListener('click', function () { root.setTimeout(closeCornerTools, 0); }, true);   // (the tools stop the tap's way up)
+    // a tool used: its window folds away (after the tool has heard the tap); not while a preprint is looked for: the
+    // button shows it
+    win.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.pcard-pre:not(.is-have)')) return; root.setTimeout(closeCornerTools, 0); }, true);   // (the tools stop the tap's way up)
     win.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     card.appendChild(dots);
     card.appendChild(win);
@@ -10153,8 +10095,9 @@
     };
     function privateCard(r, shelf) {
       var card = paperCard(r);
-      // a journal paper's preprint: the purple mark opens it, or finds it (a preprint itself shows its server as its journal)
-      preprintMark(card, r, S === OWN ? r.id : null);
+      // its preprint, among its tools: after the PDF, before the link
+      var pre = preprintTool(card, r, S === OWN ? r.id : null, null), acts = card.querySelector('.pcard-acts');
+      if (pre && acts) acts.insertBefore(pre, acts.querySelector('.pcard-link'));
       // where else it is kept (Zenodo, the NIMH Data Archive ...): purple chips under that line
       var repos = repoChips(r), head = card.querySelector('.pcard-head');
       if (repos && head) head.insertBefore(repos, card.querySelector('.pcard-tags'));
