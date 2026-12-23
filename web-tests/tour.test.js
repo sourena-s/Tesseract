@@ -101,7 +101,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 250));
   ok(await title() === 'Screen split', 'step 6: the fold');
   await splitTap(page, '.view-folders'); await wait(600);
   ok(await tried() === true && !(await page.$('.view-folders .labels-top.is-open')), 'a grip dragged up: folded, and ticked');
-  ok(/Tap a grip.*Drag it/.test(await page.textContent('.tour-card, .tour')), 'the step says what a tap and a drag of a grip do');
+  ok(/Tap the dots.*Drag them/.test(await page.textContent('.tour-card, .tour')), 'the step says what a tap and a drag of a grip do');
 
   // ---- step 7: a paper, tapped and swiped (the Third-person library step is gone)
   await next();

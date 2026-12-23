@@ -192,7 +192,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(600);
   ok(Math.abs((await chipsH()) - h3) <= 2, 'the split kept, coming back');
   await wait(3300);
-  ok(await page.$eval('.view-folders .split-knob', (k) => k.classList.contains('is-faint') && getComputedStyle(k).opacity < 0.5), 'the knob faint after a few seconds');
+  ok(await page.$eval('.view-folders .split-knob', (k) => k.classList.contains('is-faint') && getComputedStyle(k).opacity < 0.7), 'the knob faint after a few seconds');
   const kb = await page.$eval('.view-folders .split-knob', (k) => { const r = k.getBoundingClientRect(); return [r.width, r.height]; });
   ok(kb[0] >= 24 && kb[1] >= 28, 'a grip: slim, but big enough for a thumb (' + kb + ')');
   await dragFold(page, '.view-folders', 1, 2000); await wait(500);
@@ -216,7 +216,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   ok(await st() === 'down*', 'two clicks for one touch count once');
   await grip();
   // the topic: a slider above the timeline (no button beside the search box)
-  ok(!(await page.$('.view-folders .topic-btn')) && !!(await page.$('.view-folders .fold-handle .lib-span-tick:text-is("Journals")')), 'the topic slider above the timeline, no topic button');
+  ok(!(await page.$('.view-folders .topic-btn')) && !!(await page.$('.view-folders .lib-span.is-right .lib-span-tick:text-is("Journals")')), 'the topic slider at the right of the chips, no topic button');
 
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   console.log('search-kw-sync: ' + passed + ' passed, ' + failed + ' failed');

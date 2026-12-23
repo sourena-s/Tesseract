@@ -63,8 +63,6 @@ const ppr = (title, last, doi) => ({ source: 'PPR', title, doi, pubYear: '2024',
   await page.click('.tab[data-root=folders]'); await wait(500); await page.fill('.view-folders .search-input', 'genom'); await wait(900);
   const out = await page.evaluate(() => [...document.querySelectorAll('.view-folders .label-chip, .view-folders .ltag')].filter((e) => { const r = e.getBoundingClientRect(), p = e.closest('.kw-page'); const pr = p && p.getBoundingClientRect(); if (!r.width || (pr && (pr.left > 5 || pr.right < 5))) return false; return r.right > innerWidth; }).map((e) => e.textContent));
   ok(out.length === 0 && await page.$('.view-folders .chip-tree .label-chip'), 'no chip or keyword past the screen: ' + out.join());
-  const edges = await page.$$eval('.view-folders .label-chip:not(.is-on)', (n) => [...new Set(n.map((c) => getComputedStyle(c).borderTopColor))]);
-  ok(edges.length <= 1, 'one colour for every chip\u2019s edge: ' + edges.join(' '));
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('preprints: ' + passed + ' passed, ' + failed + ' failed');

@@ -75,8 +75,7 @@
     function startSpan() { return demo || root.__feedAnyTime ? 0 : 31; }
     var feedSpan = spanSlider(spanAt(startSpan()), function (i) { if (SPANS[i][0] === within) return; within = SPANS[i][0]; draw(lastItems, lastWaiting); body.scrollTop = 0; });
     // the chips on top, then how recent, just above the papers
-    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
-    fold.below(feedSpan.node);
+    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow), feedSpan.node, fold.topics);
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
     emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
     var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
@@ -660,6 +659,10 @@
         if (picked.length || within || (boxView && !feedQuery)) draw(lastItems, lastWaiting, true, true);
       }));
       feedPagesNow = pages;
+      // each chip's colour: how many of these papers have it (No concept stays grey)
+      var used = {};
+      items.forEach(function (x) { for (var i = 0; i < 3; i++) filedUnder(x, i, true).forEach(function (f) { used[f.key] = (used[f.key] || 0) + 1; }); });
+      Array.prototype.forEach.call(pages.children, function (pg) { heatChips([pg], function (k) { return used[k]; }, function (k) { return k === NONE_P; }); });
       // the page dots above the chips, so the swipe is seen before the chips
       cloud.appendChild(pager);
       cloud.appendChild(h('div.feed-filters', h('div.filter-secs', pages)));

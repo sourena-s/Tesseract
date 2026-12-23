@@ -42,9 +42,9 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   const cross = await page.$eval(page1, async (p) => { const b = p.querySelector('.filter-body'), h = p.querySelector('.kw-head'), a = h.getBoundingClientRect().top; b.scrollTop = 40; await new Promise((r) => setTimeout(r, 100)); return [b.scrollTop, a, h.getBoundingClientRect().top]; });
   ok(cross[0] > 0 && Math.abs(cross[1] - cross[2]) < 0.6, 'the cross stays put while the chips scroll (' + cross + ')');
   // every topic: the split in the same place, the cross the same and in the same place
-  const look = () => page.evaluate(() => { const vis = [...document.querySelectorAll('.view-folders .kw-page')].find((p) => { const r = p.getBoundingClientRect(); return r.left >= 0 && r.left < 50; }); const c = vis.querySelector('.filter-all').getBoundingClientRect(); return [Math.round(c.right), Math.round(document.querySelector('.view-folders .fold-handle').getBoundingClientRect().top)].join(); });
+  const look = () => page.evaluate(() => { const vis = [...document.querySelectorAll('.view-folders .kw-page')].find((p) => { const r = p.getBoundingClientRect(); return r.left >= 0 && r.left < 90; }); const c = vis.querySelector('.filter-all').getBoundingClientRect(); return [Math.round(c.right), Math.round(document.querySelector('.view-folders .fold-handle').getBoundingClientRect().top)].join(); });
   const seen = [];
-  for (const t of ['Journals', 'Authors', 'Keywords']) { await page.locator('.view-folders .fold-handle .lib-span-tick', { hasText: t }).click({ force: true }); await wait(500); seen.push(await look()); }
+  for (const t of ['Journals', 'Authors', 'Keywords']) { await page.locator('.view-folders .lib-span-tick', { hasText: t }).click({ force: true }); await wait(500); seen.push(await look()); }
   ok(seen.every((x) => Math.abs(parseInt(x, 10) - parseInt(seen[0], 10)) <= 6 && x.split(',')[1] === seen[0].split(',')[1]), 'every topic: the split fixed, All / None at the same right edge (it moves up or down to a free spot) (' + seen + ')');
   // the toggle: a tap folds the open chips, and opens them again; no grip lines
   ok(!(await page.$('.view-folders .fold-grip-bar')), 'no grip lines');
