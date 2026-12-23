@@ -585,7 +585,7 @@
     var colShare = acts ? acts.querySelector(':scope > .tool-share') : null;
     if (side && !colShare) { var sh = shareLead(card); if (sh) acts.insertBefore(sh, acts.firstChild); }
     else if (!side && colShare) acts.removeChild(colShare);
-    if (corner && acts && corner.parentNode !== acts) acts.insertBefore(corner, acts.querySelector('.pcard-link'));
+    if (corner && acts && corner.parentNode !== acts) acts.insertBefore(corner, acts.querySelector('.pcard-pre, .pcard-link'));
     meta.classList.remove('has-corner', 'has-tools', 'has-acts-up');
     tags.classList.remove('acts-up');
     // the citation as one piece (authors, year, journal, marks)
@@ -612,12 +612,13 @@
   var toolsOpen = null, swallowUntil = null;
   function cornerDots(card) {
     if (card.querySelector(':scope > .pcard-dots')) return;
-    var dots = h('button.pcard-dots', { type: 'button', 'aria-label': 'PDF, edit and link', 'aria-expanded': 'false' }, icon('more', 18));
+    var dots = h('button.pcard-dots', { type: 'button', 'aria-label': 'PDF, preprint, edit and link', 'aria-expanded': 'false' }, icon('more', 18));
     dots.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     dots.addEventListener('click', guard(function (e) { e.stopPropagation(); e.preventDefault(); openCornerTools(card, shareLead(card)); }));
     var win = h('div.pcard-toolwin', { role: 'group', 'aria-label': 'Paper tools' });
-    // a tool used: its window folds away (after the tool has heard the tap)
-    win.addEventListener('click', function () { root.setTimeout(closeCornerTools, 0); }, true);   // (the tools stop the tap's way up)
+    // a tool used: its window folds away (after the tool has heard the tap); not while a preprint is looked for: the
+    // button shows it
+    win.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.pcard-pre:not(.is-have)')) return; root.setTimeout(closeCornerTools, 0); }, true);   // (the tools stop the tap's way up)
     win.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     card.appendChild(dots);
     card.appendChild(win);
