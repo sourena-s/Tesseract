@@ -144,6 +144,20 @@
         h('span.split-knob-grip', { 'aria-hidden': 'true' }, h('span'), h('span'), h('span'), h('span'), h('span'), h('span')));
     }
     var knob = makeKnob('right'), knobL = makeKnob('left'), knobs = [knob, knobL];
+    // on the line, in its middle: the stars (put there by the Personal library), how the papers are shown (put there by
+    // both libraries) and All / None for the chips. Folded up no All / None, at the bottom only that: the others have
+    // nothing to act on there
+    var chipAll = h('button.chip-all', { type: 'button', onclick: guard(function () { var b = allOf && allOf(); if (b) b.click(); }) }), allOf = null;
+    var alls = h('div.split-alls', chipAll);
+    function paintAll() {
+      var b = allOf && allOf();
+      chipAll.hidden = !b;
+      if (!b) return;
+      D.clear(chipAll);
+      chipAll.appendChild(icon('tag', 12)); chipAll.appendChild(doc.createTextNode(b.textContent));
+      chipAll.classList.toggle('is-on', b.textContent !== 'All');
+      chipAll.setAttribute('aria-label', b.getAttribute('aria-label') || b.textContent);
+    }
     var sz = null, drag = null, faintT = 0, cur = null;
     function wake() {
       knobs.forEach(function (k) { k.classList.remove('is-faint'); });
@@ -167,7 +181,6 @@
       if (need) sz.view.style.setProperty('--rails', need + 'px');
       return need || parseInt(sz.view.style.getPropertyValue('--rails'), 10) || 206;
     }
-    function placeAlls() { if (sz) Array.prototype.forEach.call(sz.panel.querySelectorAll('.kw-page'), placeAll); }
     function show(px) {
       cur = px;
       if (!sz) return;
@@ -209,10 +222,12 @@
       if (px === null) return;   // no chips on this page: in between
       S.setMeta(sz.key, String(px));
       show(px);
-      placeAlls();
     }
     function down(e) {
       if (e.button || !sz) return;
+      // (the search box still being typed in: its keyboard goes, the whole screen is there for the split)
+      var a = doc.activeElement;
+      if (a && a.classList && a.classList.contains('search-input')) a.blur();
       wake();
       var start = place === 0 ? 0 : sz.panel.getBoundingClientRect().height;
       drag = { y: e.clientY, id: e.pointerId, start: start, moved: false, max: 0, el: e.currentTarget };
@@ -220,7 +235,7 @@
       e.preventDefault();
     }
     function move(e) {
-      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag || e.pointerId !== drag.id || e.currentTarget !== drag.el) return;
       var dy = e.clientY - drag.y;
       if (!drag.moved) {
         if (Math.abs(dy) < 9) return;   // a thumb's tap is never quite still
@@ -237,7 +252,7 @@
       if (!shut) show(Math.max(min, y));
     }
     function end(e) {
-      if (!drag || (e && e.pointerId !== drag.id)) return;
+      if (!drag || (e && (e.pointerId !== drag.id || e.currentTarget !== drag.el))) return;
       var d = drag; drag = null;
       sz.view.classList.remove('is-split-drag'); d.el.classList.remove('is-dragging');
       wake();
@@ -260,9 +275,15 @@
     // the topic (Keywords, Journals, Authors): a slider like the time slider, on the chips' other side
     var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic', 'right') : null;
     // (no middle button: the knob is tapped to open or fold, and dragged to put the split anywhere)
-    var node = names ? h('div.fold-handle.has-topics', knobL, knob) : h('div.fold-handle', h('span.fold-line'), knobL, knob);
+    var node = names ? h('div.fold-handle.has-topics', knobL, alls, knob) : h('div.fold-handle', h('span.fold-line'), knobL, knob);
+    // at the top or at the bottom the whole line is the grip (all dots), but for the buttons on it
+    node.addEventListener('pointerdown', function (e) { if (place !== 1 && !e.target.closest('button')) down(e); });
+    node.addEventListener('pointermove', move);
+    node.addEventListener('pointerup', end);
+    node.addEventListener('pointercancel', end);
     wake();
-    return { node: node, toggle: tapped, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } },
+    return { node: node, toggle: tapped, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } paintAll(); },
+      alls: alls, allFrom: function (fn) { allOf = fn; },   // fn(): the shown page's own All / None
       topics: slider ? slider.node : null,   // (stands at the right of the chips)
       sizes: function (panel, view, key, setSplit) { sz = { panel: panel, view: view, key: key, setSplit: setSplit }; show(stored()); },
       paint: function (open, active, full) {
@@ -270,6 +291,8 @@
         place = !open ? 0 : full ? 2 : 1;
         node.classList.toggle('is-open', !!open);
         node.classList.toggle('is-full', !!(open && full));
+        node.classList.toggle('is-snapped', place !== 1);
+        paintAll();
         node.classList.toggle('has-filter', !!active && !open);
         knobs.forEach(function (k) {
           k.classList.toggle('is-edge', place !== 1);
@@ -277,9 +300,8 @@
           k.setAttribute('aria-label', 'Split: tap to fit the chips, tap again for the bottom, or drag');
         });
         if (!drag) show(stored()); else show(cur);
-        // once laid out: the sliders' least height (larger letters: more), and All / None to a free place
-        if (sz && open) root.requestAnimationFrame(guard(function () { least(); placeAlls(); }));
-        if (sz && open && was !== place) root.setTimeout(guard(placeAlls), 340);   // (and once it has slid open)
+        // once laid out: the sliders' least height (larger letters: more)
+        if (sz && open) root.requestAnimationFrame(guard(least));
         if (was !== place) wake();
       } };
   }
@@ -583,7 +605,7 @@
   }
 
   // top to bottom: the last week, then ever further back, then all
-  var SPANS = [[7, '1 week', 'last week'], [31, '1 mo', 'last month'], [183, '6 mo', 'last 6 months'],
+  var SPANS = [[7, '1 wk', 'last week'], [31, '1 mo', 'last month'], [183, '6 mo', 'last 6 months'],
     [366, '1 y', 'last year'], [731, '2 y', 'last 2 years'], [0, 'All', 'any time']];
   var SPAN_ALL = SPANS.length - 1;
   /** The place on the slider of a span in days (0: all). */
@@ -630,13 +652,13 @@
       starPick.setAttribute('aria-label', starsOnly ? 'Only papers with ' + plural(starsOnly, 'star') + '; tap for ' + (starsOnly === 3 ? 'all papers' : plural(starsOnly + 1, 'star')) : 'All papers; tap for papers with one star');
     }
     paintStars();
-    fold.node.appendChild(starPick);   // on the thick line, at its left (the grip in its middle)
+    fold.alls.insertBefore(starPick, fold.alls.firstChild);   // on the line, before the chips' All
     // whose library this is (yours, or someone's shared with you) is chosen in the three-stripe menu: My library.
     // Someone else's: the search box names them
     var mineHere = !(visit && S === visit.store);
     var shown = 0, flatIds = [];
     var folderQuery = '';
-    // beside the search, three views in turn: the papers in boxes (the start, compact by author and date), one by one
+    // on the split line, three views in turn: the papers in boxes (the start, compact by author and date), one by one
     // newest published first, one by one newest added first
     var boxView = S.getMeta('private_flat', '') === '';
     var byAddedView = S.getMeta('private_flat', '') === '2';
@@ -659,7 +681,8 @@
     });
     var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0; }, function () {
       openMainMenu();
-    }, 'Menu', [logicBtn, boxBtn]);
+    }, 'Menu', [logicBtn]);
+    fold.alls.insertBefore(boxBtn, fold.alls.lastChild);   // on the split line, between the two All buttons
     // three pages side by side, swiped between: Concepts and keywords (one page: the Concepts first), Journals, then the
     // authors you read or follow. Each page's name switches all its chips off or on. The time strip sits under them.
     var cloudC = h('div.label-cloud', { role: 'group', 'aria-label': 'Concepts' });
@@ -702,6 +725,7 @@
     var pager = h('div.lib-pager', { 'aria-hidden': 'true' }, PAGES.map(function () { return h('span'); }));
     function paintPager() {
       Array.prototype.forEach.call(pager.children, function (d, i) { d.classList.toggle('is-on', i === libPage); });
+      fold.allFrom(function () { return heads[libPage].allBtn; });
       fold.label(PAGES[libPage][1]);
       muteRow();
     }
@@ -1126,13 +1150,15 @@
       ix.concepts.forEach(function (c) { same[c.same] = 1; c.words.forEach(function (w) { inConcept[w] = 1; }); });
       // a keyword spelled exactly as a Concept: merged into it (the Concept's chip stands for both, never a leaf)
       var kws = Object.keys(counts).filter(function (k) { return onPage(k, '') && !same[k]; }).sort(byCount);
+      // (the Concepts on most papers first, as their colours; as many: in the order they were made)
+      function mostFirst(a, b) { return (counts[b.key] || 0) - (counts[a.key] || 0); }
       cloudK.classList.toggle('is-grid', !!q);
       cloudC.classList.toggle('is-grid', !!q);
       cloudC.classList.toggle('is-found', !!q);
       if (!q) {
         // the Concepts only, each one chip (its tree in a window when tapped or held), then No concept: the keywords in
         // none of them
-        ix.concepts.forEach(function (c) { cloudC.appendChild(conceptChip(c)); });
+        ix.concepts.slice().sort(mostFirst).forEach(function (c) { cloudC.appendChild(conceptChip(c)); });
         var none = cmap[NONE];
         if (none && none.words.length) cloudC.appendChild(conceptChip(none));
         if (!ix.concepts.length && !(none && none.words.length)) cloudC.appendChild(h('p.kw-hint', 'No keywords here.'));
@@ -1143,7 +1169,7 @@
       S.tagCounts().forEach(function (t) { var k = kwKey(t.tag); if (!all[k] && !same[k]) { all[k] = t.tag; order.push(k); } });
       function hit(name) { return U.fold(name).indexOf(q) >= 0 || S.aliasesOf(name).some(function (a) { return U.fold(a).indexOf(q) >= 0; }); }
       var shown = {};
-      ix.concepts.forEach(function (c) {
+      ix.concepts.slice().sort(mostFirst).forEach(function (c) {
         if (U.fold(c.name).indexOf(q) < 0 && !c.labels.some(hit)) return;
         var words = c.words.filter(function (k) { return all[k]; });
         var tree = h('div.chip-tree', { role: 'group', 'aria-label': 'Keywords of ' + c.name });
@@ -1164,7 +1190,6 @@
       var headState = path.length ? 'on' : headMemo ? 'off' : '';
       PAGES.forEach(function (pg, i) { heads[i].classList.toggle('has-on', !!path.length); heads[i].box.paint(headState, pg[1]); heads[i].allBtn.paint(activePage() === i && !!path.length); });
       // the chips drawn anew: All / None to a free spot again
-      root.setTimeout(function () { Array.prototype.forEach.call(kwPages.children, placeAll); }, 0);
       var q = U.fold((chipsAway ? chipQuery : folderQuery) || '').trim();   // (side by side: the chips' own search box)
       if (q.length < 3) q = '';
       if (labelsFor === ix && labelsQ === q && labelsOpen === openSig(ix) && path.every(function (k) { return cloudOf[k]; })) {

@@ -1167,7 +1167,13 @@
         S.setConcepts([{ name: made, words: [made] }].concat(S.concepts()));   // (first: where it was added, nothing jumps)
       })]));
       // and a branch of it + keyword: a keyword (in no Concept until it is moved to one)
-      if (editing && !only) out.appendChild(line(1, true, [adder('loose0', 'keyword', 'Keyword', addLoose)]));
+      if (editing && !only) {
+        out.appendChild(line(1, true, [adder('loose0', 'keyword', 'Keyword', addLoose)]));
+        // (and the level under it, only named: an alias is added under its own keyword)
+        lastKw = true;
+        out.appendChild(line(2, true, [h('span.tree-level-name', 'alias')]));
+        lastKw = false;
+      }
       // (moving: up to a Concept of its own, by In no Concept at the bottom: a dashed + New Concept)
       // what the find box keeps
       function kwShown(w) { return !words.length || hit(words, withAliases([w])); }

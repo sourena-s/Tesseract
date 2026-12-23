@@ -78,7 +78,7 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   await page.click(pick); await wait(400);
   ok(await titles() === all && /All/.test(await page.textContent(pick)), 'and back to all');
   ok(!/[\u2605\u2606]/.test(await page.textContent('.view-folders .view-body')), 'no stars on the papers');
-  const pb = await page.$eval(pick, (b) => { const r = b.getBoundingClientRect(), g = b.parentNode.querySelector('.split-knob').getBoundingClientRect(), p = b.parentNode.getBoundingClientRect(); return [r.top, r.bottom, g.top, g.bottom, Math.round((r.left + r.right) / 2 - (p.left + p.right) / 2)]; });
+  const pb = await page.$eval(pick, (b) => { const f = b.closest('.fold-handle'), y = b.getBoundingClientRect(), a = b.parentNode.getBoundingClientRect(), r = { top: y.top, bottom: y.bottom, left: a.left, right: a.right }, g = f.querySelector('.split-knob').getBoundingClientRect(), p = f.getBoundingClientRect(); return [r.top, r.bottom, g.top, g.bottom, Math.round((r.left + r.right) / 2 - (p.left + p.right) / 2)]; });
   ok(Math.abs((pb[0] + pb[1]) / 2 - (pb[2] + pb[3]) / 2) <= 1 && Math.abs(pb[4]) < 3, 'on the line, in its middle, the grips at its two ends: ' + pb);
 
   // ---- the paper's form: its stars, small, to change

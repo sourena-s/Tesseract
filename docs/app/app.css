@@ -1614,7 +1614,7 @@ html[data-theme="day"] .lib-top .label-chip.is-on, html[data-theme="day"] .feed-
 @media (prefers-reduced-motion: reduce) { .pcard.is-swipeable .pcard-fold.is-returning { transition: none; } }
 
 /* the Public library's box toggle, beside refresh */
-.ribbon .feed-boxes[hidden] { display: none; }
+.feed-boxes[hidden] { display: none; }
 .feed-box .pcard { margin-left: 4px; margin-right: 4px; }
 .shelf-cite-journal { color: var(--text-3); }
 
@@ -2575,18 +2575,14 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .pcard.is-red-now .pcard-copied, .pcard.is-red-now .pcard-ago, .pcard.is-red-now .pcard-fold, .pcard.is-red-now .pcard-panel,
 .pcard.is-red-now .pcard-retracted, .pcard.is-red-now .pcard-edit { display: none !important; }
 .pcard.is-red-now .pcard-lowline, .pcard.is-red-now .pcard-doomline { display: block; margin-top: 6px; font-size: var(--fs-s); color: var(--danger); opacity: 1; }
-/* each chip page: All (every chip on), then None (every chip off), in place of the cross; neutral, the chips keep clear of it */
-.filter-head.kw-head.has-all, .filter-panel .filter-head.kw-head.has-all { right: 10px; }
+/* each chip page's own All / None: not shown, the one on the split line presses it (and says the same) */
 .filter-all { padding: 2px 4px; border: 0; background: transparent; color: var(--text-2, var(--text)); opacity: .8; font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; }
 .filter-all:active { opacity: .5; }
-/* the chips use the whole width (small margins); the chips scroll behind All / None, which then moves to a free spot */
+/* the chips use the whole width (small margins); All / None is on the split line */
 .labels-top.filter-panel { padding-left: 4px; padding-right: 4px; }
 .kw-page, .kw-page.kw-page1, .filter-secs .kw-page { flex-basis: 100%; padding-left: 4px; padding-right: 4px; }
 .kw-page .filter-body { padding-left: 0; padding-right: 0; }
 .filter-head.kw-head.has-all + .filter-body { padding-right: 0; }
-.filter-head.kw-head.has-all { transition: top .15s ease; }
-.filter-head.kw-head.has-all .filter-all { background: var(--bg); border-radius: 6px; }
-.filter-head.kw-head.has-all.is-away { visibility: hidden; }
 /* the toggle of the chip window: small, on the middle of the thick line (a tap opens or folds) */
 
 
@@ -2818,7 +2814,7 @@ html[data-theme="day"] .kw-tree .tree-drop { box-sizing: border-box; width: min(
    the chips and timeline over both libraries, their view buttons, a paper's keywords */
 .is-simple .view-folders > .labels-top, .is-simple .view-folders > .fold-handle,
 .is-simple .view-feed > .labels-top, .is-simple .view-feed > .fold-handle,
-.is-simple .ribbon .feed-boxes, .is-simple .ribbon .feed-net-btn { display: none !important; }
+.is-simple .feed-boxes, .is-simple .ribbon .feed-net-btn { display: none !important; }
 .is-simple .view-folders .pcard-tags > .ltag { display: none; }
 /* its link and pen on the citation's row (see placeCorner), as high as that row (the pen's box may stand out of it) */
 .pcard-meta.has-tools { overflow: visible; }
@@ -3262,7 +3258,6 @@ html[data-theme="day"] .segment.net-tabs button.is-on::after, html[data-theme="d
 .view-feed .words-body, .chipcol .words-body { padding-left: 5px; padding-right: 5px; }
 .label-cloud.year-row:empty { display: none !important; }
 /* All / None level with the first row of chips */
-.filter-head.kw-head.has-all, .filter-panel .filter-head.kw-head.has-all, .view-feed .filter-head.kw-head.has-all, .view-feed .filter-panel .filter-head.kw-head.has-all { top: 7px; }
 /* nothing under a line: no line (the Public library's empty group of loose keywords) */
 .words-body > .label-cloud:not(:has(*)), .filter-body > .label-cloud:not(:has(*)) { display: none !important; }
 /* a word is never cut in two unless it is longer than the line */
@@ -3423,10 +3418,10 @@ html[data-theme="day"] { --concept-ink: #111217; --kw-ink: #4a4d59; }
    the left, the topic (its words turned) at the right. They come and go with the chips; the chips' box is never lower
    than the sliders need (--rails, measured), or it is folded away altogether. */
 .labels-top.filter-panel { position: relative; }
-.labels-top.filter-panel.is-open { min-height: var(--rails, 206px) !important; padding: 4px 30px 4px 50px !important; }
+.labels-top.filter-panel.is-open { min-height: min(var(--rails, 216px), calc(100% - 100px)) !important; padding: 4px 30px 4px 50px !important; }
 .view-feed.is-net .labels-top.filter-panel.is-open { padding-right: 8px !important; }
 .view.split-free > .labels-top.filter-panel.is-open { flex-shrink: 1 !important; }
-.lib-span { position: absolute; top: 5px; bottom: 5px; max-height: 340px; touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.lib-span { position: absolute; top: 5px; height: calc(var(--rails, 216px) - 10px); max-height: calc(100% - 10px); touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
 .lib-span.is-left { left: 5px; width: 42px; }
 .lib-span.is-right { right: 3px; width: 24px; }
 .labels-top.filter-panel:not(.is-open) > .lib-span, .view-feed.is-net .lib-span.is-right { display: none; }
@@ -3451,9 +3446,7 @@ html[data-theme="day"] .lib-span-knob { background: #4a4d59; color: #ffffff; }
 .fold-handle.has-topics { position: relative; z-index: 3; flex: none; display: flex; height: 24px; margin: 0; padding: 0; border: 0; overflow: visible; }
 .fold-handle.has-topics[hidden] { display: none; }
 .fold-handle.has-topics::before { content: ''; position: absolute; left: 30px; right: 30px; top: 11px; height: 2px; border-radius: 1px; background: var(--text-3); }
-.fold-handle.has-topics > .star-pick { left: 50%; top: 2px; bottom: auto; height: 20px; line-height: 18px; transform: translateX(-50%); z-index: 3; }
 .view.split-full > .fold-handle.has-topics { flex: none !important; margin-bottom: 8px; }
-.view.split-full:not(.is-net) > .fold-handle.has-topics > .star-pick { display: none; }
 .fold-handle .split-knob { position: absolute; top: -6px; right: 0; z-index: 4; width: 32px; height: 36px; padding: 0; margin: 0;
   display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-2);
   touch-action: none; cursor: ns-resize; -webkit-user-select: none; user-select: none; transition: opacity .6s ease, color .15s ease; }
@@ -3472,5 +3465,40 @@ html[data-theme="day"] .label-chip[style*="--heat-n"] { --heat: var(--heat-d); -
 html[data-theme="day"] .label-chip[style*="--heat-n"]:not(#_) { color: #14161d !important; }
 .label-chip[style*="--heat-n"]:not(.is-on):not(#_) { border-color: var(--heat-e) !important; }
 body.cw-open .label-chip[style*="--heat-n"]:not(.is-linked):not(#_) { background: transparent !important; border-color: transparent !important; }
-/* searching on a very low screen (the keyboard up on a small phone): the papers found, not the chips */
-@media (max-height: 420px) { .view:has(> .ribbon .search-input:focus) > .labels-top.filter-panel, .view:has(> .ribbon .search-input:focus) > .fold-handle { display: none !important; } }
+
+/* the split line never leaves the screen: whatever the chips' height, room is kept for it under them; at the bottom it is
+   held to the foot of the screen */
+.view.has-filter-open > .labels-top.filter-panel.is-open { max-height: calc(100% - 76px) !important; }
+.view.split-full > .labels-top.filter-panel.is-open { margin-bottom: 32px; }
+.view.split-full > .fold-handle.has-topics { position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; }
+
+/* on the line, in its middle: papers by their stars, and every chip on or off */
+.split-alls { position: absolute; left: 50%; top: 2px; transform: translateX(-50%); z-index: 3; display: flex; gap: 8px; padding: 0 8px; background: var(--bg); }
+.split-alls:not(:has(> :not([hidden]))) { display: none; }
+.split-alls > .star-pick, .split-alls > .chip-all { position: relative; left: auto; top: auto; bottom: auto; transform: none; flex: none; box-sizing: border-box; height: 20px; min-width: 52px; margin: 0; padding: 0 8px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text-2); font-size: var(--fs-xs); font-weight: 500; line-height: 18px; white-space: nowrap; cursor: pointer; }
+.split-alls > .chip-all { min-width: 64px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; letter-spacing: .02em; }
+.split-alls > .chip-all[hidden] { display: none; }
+.split-alls > .feed-boxes { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 44px; height: 20px; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text-2); }
+.split-alls > .feed-boxes .icon { width: 16px; height: 16px; }
+.split-alls > .chip-all .icon { color: var(--text-3); }
+.split-alls > .chip-all.is-on { border-color: color-mix(in srgb, var(--amber) 60%, transparent); }
+/* (a finger needs more than 20px: the room around counts too, clear of the search box above) */
+.split-alls > button::after { content: ''; position: absolute; left: -3px; right: -3px; top: -5px; bottom: -11px; }
+.fold-handle.is-snapped:not(.is-full) .chip-all, .fold-handle.is-snapped.is-full .star-pick, .fold-handle.is-snapped.is-full .feed-boxes { display: none; }
+.filter-head.kw-head.has-all { display: none !important; }
+
+/* at the top or the bottom the whole line is dots, all of it the grip */
+.fold-handle.has-topics.is-snapped { touch-action: none; cursor: ns-resize; }
+.fold-handle.has-topics.is-snapped::before { left: 11px; right: 11px; top: 4px; height: 17px; border-radius: 0; background: radial-gradient(circle, var(--text-2) 1.4px, transparent 1.9px) center / 7px 6px; background-repeat: round; opacity: .75; }
+.fold-handle.is-snapped .split-knob-grip { visibility: hidden; }
+
+/* an open paper: a see-through square in its corner closes it; it stays there on the screen as the paper scrolls */
+.pcard.is-open, .pcard.is-open .pcard-fold-inner { overflow: clip; }
+.pcard-shut { position: sticky; top: 8px; z-index: 3; float: right; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: -3px -4px 6px 8px; padding: 0;
+  border: 1px solid color-mix(in srgb, var(--text-3) 70%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--bg) 45%, transparent); color: var(--text-2); cursor: pointer; -webkit-user-select: none; user-select: none; }
+.pcard-shut .icon { transform: rotate(180deg); }
+.pcard-shut:hover { color: var(--text); border-color: var(--text-3); }
+
+/* the Tree, adding: the name of the third level, only to show there is one */
+.tree-level-name { padding: 1px 2px; color: var(--text-3); }

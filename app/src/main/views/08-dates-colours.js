@@ -359,11 +359,11 @@
   }
 
   /**
-   * The view switch beside the search, in both libraries: its icon shows the view (the boxes, compact by author and
+   * The view switch on the split line, in both libraries: its icon shows the view (the boxes, compact by author and
    * date; or the papers one by one, newest first: a stopwatch with an arrow pointing down), not a colour.
    */
   /**
-   * Beside it, how the chips switched on combine, one setting for both libraries: OR (a paper with any of them, the
+   * Beside the search, how the chips switched on combine, one setting for both libraries: OR (a paper with any of them, the
    * start) or AND (a paper with each: at least one switched-on keyword of every Concept on).
    */
   function chipsAnd() { return S.getMeta('chips_and', '') === '1'; }
@@ -488,7 +488,7 @@
     keepInPlace(card, scroller, function () {
       // one open paper at a time: opening another closes the one before (wherever it has been scrolled to)
       if (open) { var list = card.parentNode; while (list && list.parentNode && !/view-body/.test(list.className || '')) list = list.parentNode; snapClose(list ? list.querySelectorAll('.pcard.is-open') : [], card); }
-      if (open && !wrap.firstChild.firstChild) wrap.firstChild.appendChild(cardPreview(id));
+      if (open && !wrap.firstChild.firstChild) { wrap.firstChild.appendChild(cardPreview(id)); foldButton(card, wrap, scroller, function () { togglePreview(card, id); }); }
       if (open) track('open', S.get(id));
       card.classList.toggle('is-open', open);
       card.setAttribute('aria-expanded', open ? 'true' : 'false');

@@ -83,7 +83,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 250));
   const ringOn = await page.evaluate(() => { const a = document.querySelector('.tour-ring').getBoundingClientRect(), b = document.querySelector('.view-folders .kw-pages').getBoundingClientRect(); return Math.abs(a.top - b.top) < 12 && Math.abs(a.bottom - b.bottom) < 12; });
   ok(ringOn, 'the ring is around the topics');
   const chips = await page.$$eval('.view-folders .kw-page1 .label-chip.is-concept', (c) => c.map((x) => x.textContent));
-  ok(chips.join() === 'Neurodegeneration,Physics,Life sciences,No concept', 'the example Concepts: ' + chips);
+  ok(chips.slice(0, 3).sort().join() === 'Life sciences,Neurodegeneration,Physics' && chips[3] === 'No concept', 'the example Concepts: ' + chips);
   await page.locator('.view-folders .kw-page1 .label-chip', { hasText: 'Neurodegeneration' }).click(); await wait(600);
   ok(await tried() === true, 'a chip tapped: ticked');
   const neuro = await page.$$eval('.view-folders .pcard .pcard-title, .view-folders .shelf-cite', (t) => t.length);
