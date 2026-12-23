@@ -14,52 +14,13 @@
     return given + ' ' + p.family + (suffix ? ' ' + suffix[1] : '');
   }
 
-  /** A chip window (a topic page): its chips scroll up and down only, never sideways; the cross stays put. */
+  /** A chip window (a topic page): its chips scroll up and down only, never sideways. */
   function holdHead(page) {
-    // only the chips scroll, inside the window (app.css); never sideways. All / None stays over them while they
-    // scroll; once they stop, it moves up or down to a spot no chip is under (none: it stays away until the next scroll)
     root.setTimeout(function () {
       var inner = page.querySelector('.filter-body') || page;
-      var timer = null;
-      inner.addEventListener('scroll', function () {
-        if (inner.scrollLeft) inner.scrollLeft = 0;
-        var hd = page.querySelector('.kw-head.has-all');
-        if (hd) hd.classList.remove('is-away');
-        if (timer) root.clearTimeout(timer);
-        timer = root.setTimeout(function () { placeAll(page); }, 160);
-      }, { passive: true });
-      placeAll(page);
+      inner.addEventListener('scroll', function () { if (inner.scrollLeft) inner.scrollLeft = 0; }, { passive: true });
     }, 0);
     return page;
-  }
-  /** All / None of a chip page: at the first height (from its place at the top) where it covers no chip. */
-  function placeAll(page) {
-    var hd = page.querySelector('.kw-head.has-all'), inner = page.querySelector('.filter-body');
-    if (!hd || !inner || !hd.offsetParent) return;
-    var btn = hd.querySelector('.filter-all') || hd;
-    if (hd.home === undefined) hd.home = hd.offsetTop;
-    var box = page.getBoundingClientRect(), b = btn.getBoundingClientRect(), hb = hd.getBoundingClientRect();
-    var w = b.width, hgt = b.height, left = b.left, right = b.right;
-    var chips = Array.prototype.map.call(inner.querySelectorAll('.label-chip, .kw-hint'), function (c) { return c.getBoundingClientRect(); })
-      .filter(function (r) { return r.bottom > box.top && r.top < box.bottom && r.right > left - 8 && r.left < right + 8; });
-    var parentTop = hb.top - hd.offsetTop;   // the head's offset parent, on screen
-    var homeY = parentTop + hd.home + (b.top - hb.top);
-    var GAP = 6;   // (well clear of the chips above and below it)
-    function free(y) { return !chips.some(function (r) { return r.bottom > y - GAP && r.top < y + hgt + GAP; }); }
-    var best = null;
-    for (var d = 0; d <= box.height; d += 4) {
-      var tries = [homeY + d, homeY - d];
-      for (var k = 0; k < tries.length; k++) {
-        var y = tries[k];
-        if (y < box.top || y + hgt > box.bottom) continue;
-        if (free(y)) { best = y; break; }
-      }
-      if (best !== null) break;
-    }
-    if (best === null) { hd.classList.add('is-away'); return; }
-    hd.classList.remove('is-away');
-    hd.style.top = (hd.home + (best - homeY)) + 'px';
-    void w;
   }
 
   function prettyPages(p) { return String(p || '').replace(/^(\w+)-(\w+)$/, '$1\u2013$2'); }
@@ -176,7 +137,7 @@
       watch: function () { return String(roots.folders.peek().span); },
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .fold-handle', title: 'Screen split',
-      text: 'Tap the dots at either end of the line to fit the split to the chips, and again for the bottom of the screen. Drag them to put it anywhere else, or up to fold the chips away.',
+      text: 'Tap the dots at either end of the line to fit the split to the chips, and again for the bottom of the screen. Drag them to put it anywhere else, or up to fold the chips away. On the line: papers by stars, how they are shown, and every chip on or off.',
       tryIt: 'Try it now.',
       watch: function () { return String(roots.folders.peek().open); },
       prep: function () { tourLib({ clear: true, open: true }); } },

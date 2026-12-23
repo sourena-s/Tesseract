@@ -220,7 +220,7 @@ function oa(id, title, date, extra) {
   ok(await fOn(3, 'Muller') && await fSq(3) === 'cross', 'All tapped: every author on (Ann Muller too), None again');
   // the timeline narrows what the chips chose, the chips as they are
   const tick = async (t) => { await page.locator('.view-feed .lib-span-tick', { hasText: t }).first().evaluate((b) => b.click()); await wait(500); };
-  await tick('1 week');
+  await tick('1 wk');
   ok(await fOn(3, 'Muller') && await dashed() === 0, 'last week: Ann Muller still on, solid');
   await tick('All');
   await fHead(3);

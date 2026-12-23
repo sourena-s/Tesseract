@@ -49,16 +49,36 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   ok(low > 150 && g.every((x) => x >= 0), 'pushed up: it stops where the sliders still fit: ' + low + ', ' + g.map(Math.round));
   await drag(50); ok(await seen() === '0011', 'further up: chips and sliders gone, the line stays: ' + await seen());
   await drag(420); ok(await seen() === '1111', 'pulled down: all back');
+  // the split's line: both All buttons in between, one at either end, where the whole line is the grip
+  const lineAt = () => page.evaluate(() => { const f = document.querySelector('.view-folders .fold-handle'), b = f.getBoundingClientRect(), v = f.closest('.view').getBoundingClientRect(), on = (q) => f.querySelector(q).offsetHeight ? 1 : 0;
+    return { alls: on('.star-pick') + '' + on('.feed-boxes') + on('.chip-all'), snapped: f.classList.contains('is-snapped'), inside: b.top >= v.top && b.bottom <= v.bottom, spans: [...f.closest('.view').querySelectorAll('.lib-span')].map((x) => x.offsetHeight).join() }; });
+  const lineDrag = async (y) => { const b = await page.locator(F + '.fold-handle').boundingBox(); await page.mouse.move(90, b.y + 12); await page.mouse.down(); await page.mouse.move(90, (b.y + y) / 2, { steps: 5 }); await page.mouse.move(90, y, { steps: 5 }); await page.mouse.up(); await wait(450); };
+  const mid = await lineAt(); ok(mid.alls === '111' && !mid.snapped, 'in between: All for the stars, the view, All for the chips: ' + JSON.stringify(mid));
+  await lineDrag(200); ok((await lineAt()).alls === '111', 'in between the plain line is no grip');
+  await drag(740); const foot = await lineAt(); ok(foot.alls === '001' && foot.snapped && foot.inside, 'at the bottom: only the chips\u2019 All, the line on the screen: ' + JSON.stringify(foot));
+  ok(foot.spans === mid.spans, 'the sliders keep their height: ' + mid.spans + ' / ' + foot.spans);
+  await lineDrag(48); const head = await lineAt(); ok(head.alls === '110' && head.snapped && head.inside, 'the line itself dragged to the top: the stars\u2019 All and the view: ' + JSON.stringify(head));
+  await lineDrag(420); ok((await lineAt()).alls === '111', 'and down again');
+  // (the screen gets lower after the split was put low: an address bar, a keyboard)
+  await drag(600); await page.setViewportSize({ width: 390, height: 560 }); await wait(400); ok((await lineAt()).inside, 'a lower screen: the line is still on it');
+  await page.setViewportSize({ width: 390, height: 760 }); await wait(400); await drag(420);
+  const onNow = () => page.$$eval('.view-folders .kw-page1 .label-chip.is-on', (n) => n.length);
+  await page.click(F + '.chip-all'); await wait(400); ok(await onNow() > 20 && await page.textContent(F + '.chip-all') === 'None', 'All: every chip on, then it says None: ' + await onNow());
+  await page.click(F + '.chip-all'); await wait(400); ok(await onNow() === 0 && await page.textContent(F + '.chip-all') === 'All', 'None: every chip off');
   // slid with a finger; the arrow keys go the way the words stand
   const at = () => page.textContent(F + '.lib-span.is-left .lib-span-knob-word'), sl = await page.locator(F + '.lib-span.is-left').boundingBox();
   await page.mouse.move(sl.x + 20, sl.y + sl.height - 8); await page.mouse.down(); await page.mouse.move(sl.x + 20, sl.y + 8, { steps: 8 }); await page.mouse.up(); await wait(300);
-  ok(await at() === '1 week', 'the timeline slid to its top: ' + await at());
+  ok(await at() === '1 wk', 'the timeline slid to its top: ' + await at());
   await page.focus(F + '.lib-span.is-left .lib-span-input'); await page.keyboard.press('ArrowDown'); await wait(200); ok(await at() === '1 mo', 'arrow down: the next one below: ' + await at());
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown'); await wait(300); ok(await at() === 'All', 'and on to All');
 
   // ---- the chips' colours: the more papers, the brighter (night); alike for as many
   const heat = await page.evaluate(() => { const lum = (t) => { const e = [...document.querySelectorAll('.view-folders .label-chip')].filter((x) => x.textContent === t)[0]; const m = getComputedStyle(e).backgroundColor.match(/\d+/g).map(Number); return Math.round(m[0] * .3 + m[1] * .59 + m[2] * .11); }; return [lum('Sleep'), lum('Theme 3'), lum('Theme 4')]; });
   ok(heat[0] > heat[1] + 25 && heat[1] === heat[2], 'Sleep (20 papers) brighter than Theme 3 and Theme 4 (1 each): ' + heat);
+
+  // ---- the most papers first, No concept last
+  const names = await page.$$eval(F + '.kw-page1 .label-chip', (n) => n.map((c) => c.textContent)), papers = names.map((n) => n === 'Sleep' ? 20 : /^Theme (1?\d)$/.test(n) ? 1 : 0);
+  ok(names[0] === 'Sleep' && papers.every((x, i) => !i || papers[i - 1] >= x), 'the chips with the most papers first: ' + names.slice(0, 4).join());
 
   // ---- names in white and grey
   const inks = await page.$$eval(F + '.label-chip', (n) => [...new Set(n.map((c) => getComputedStyle(c).color))]);
@@ -94,6 +114,19 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await page.click('.view-library .tree-tool-edit'); await wait(400);
   const two = await page.$$eval('.view-library .tree-line', (n) => n.slice(0, 2).map((l) => l.getAttribute('aria-level') + ' ' + l.textContent.trim() + ' ' + Math.round(l.querySelector('button').getBoundingClientRect().left)));
   ok(/^1 Concept/.test(two[0]) && /^2 keyword/.test(two[1]) && +two[1].split(' ').pop() > +two[0].split(' ').pop(), '+ keyword a branch of + Concept: ' + two.join(' | '));
+  const third = await page.$eval('.view-library .tree-line:nth-child(n + 3)', (l) => ({ text: l.textContent.trim(), buttons: l.querySelectorAll('button').length, chip: l.querySelectorAll('.label-chip, .tree-add').length }));
+  ok(third.text === 'alias' && !third.buttons && !third.chip, 'under it the word alias: no chip, nothing to tap: ' + JSON.stringify(third));
+
+  // ---- an open paper: the square in its corner stays there as the paper scrolls, and closes it to its title
+  await page.evaluate(() => { const S = TESS.store; S.all({}).forEach((x) => { const r = S.get(x.id); r.abstract = Array(60).fill('Sleep keeps the brain clean and the days in order.').join(' '); S.update(r.id, r); }); });
+  await page.click('.tab[data-root=folders]'); await wait(500); await drag(50); await page.click(F + '.feed-boxes'); await wait(500);
+  await page.locator(F + '.pcard .pcard-meta').first().click(); await wait(500);
+  const shut = () => page.$eval(F + '.pcard.is-open .pcard-shut', (x) => { const b = x.getBoundingClientRect(); return Math.round(b.top) + ' ' + Math.round(b.right); }), ys = [];
+  for (const y of [260, 380, 500]) { await page.$eval(F + '.view-body', (b, y) => { b.scrollTop = y; }, y); await wait(80); ys.push(await shut()); }
+  ok(new Set(ys).size === 1 && parseInt(ys[0], 10) > 60 && parseInt(ys[0], 10) < 130, 'at one place of the screen: ' + ys.join(' | '));
+  await page.click(F + '.pcard-shut'); await wait(500);
+  const after = await page.evaluate(() => { const c = document.querySelector('.view-folders .pcard'), b = c.getBoundingClientRect(), v = c.closest('.view-body').getBoundingClientRect(); return { open: c.classList.contains('is-open'), title: b.top >= v.top - 1 && b.top < v.top + 60 }; });
+  ok(!after.open && after.title, 'closed, its title in sight: ' + JSON.stringify(after));
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('steady: ' + passed + ' passed, ' + failed + ' failed');

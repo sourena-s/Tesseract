@@ -850,6 +850,23 @@
     return id;
   }
 
+  /**
+   * In an open paper's top right corner, a see-through square: closes it to its title. It stays at that place of the
+   * screen while the paper scrolls under it. Closed from further down: the title comes to the top of the list.
+   */
+  function foldButton(card, wrap, scroller, close) {
+    var box = wrap.firstChild.firstChild;
+    if (!box) return;
+    box.insertBefore(h('button.pcard-shut', { type: 'button', 'aria-label': 'Close the abstract', title: 'Close', onclick: guard(function (e) {
+      e.stopPropagation();
+      if (!card.classList.contains('is-open')) return;
+      lastUp = null;   // (its title stays where it is, not at the finger)
+      close();
+      var up = scroller ? card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6 : 0;
+      if (up < 0) scroller.scrollTop += up;
+    }) }, icon('down', 18)), box.firstChild);
+  }
+
   function toggleFeedPreview(card, x, ctx) {
     var body = ctx.scroller;
     var wrap = card.querySelector('.pcard-fold');
@@ -857,7 +874,7 @@
     keepInPlace(card, body, function () {
       if (open) {
         snapClose(body.querySelectorAll('.pcard.is-open'), card);
-        if (!wrap.firstChild.firstChild) wrap.firstChild.appendChild(feedPreview(x, ctx));
+        if (!wrap.firstChild.firstChild) { wrap.firstChild.appendChild(feedPreview(x, ctx)); foldButton(card, wrap, body, function () { toggleFeedPreview(card, x, ctx); }); }
         track('open', x.ref, { via: feedVia(x) });
       }
       card.classList.toggle('is-open', open);

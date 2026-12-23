@@ -92,7 +92,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await lines())[0] === '0 Concept' && (await lines())[1] === '1 keyword', 'edit mode: + Concept first, + keyword a branch of it');
   ok(await page.getAttribute(TB + '.tree-tool-edit', 'aria-pressed') === 'true' && await page.isVisible(TB + '.tree-tool-rename') && !(await page.$(TB + '.tree-tool-move')), 'the pencil on, the edit tools show (no Move: it is after each name)');
   t = await lines();
-  ok(t.indexOf('2 alias') === t.indexOf('1 Owls 1') + 1 && t.lastIndexOf('1 keyword') === t.indexOf('0 In no Concept') + 1 && t.filter((x) => /alias|keyword/.test(x)).length === 3, '+ alias only under the chosen keyword, + keyword for no Concept first under it: ' + t.join(' / '));
+  ok(t[2] === '2 alias' && t.lastIndexOf('2 alias') === t.indexOf('1 Owls 1') + 1 && t.lastIndexOf('1 keyword') === t.indexOf('0 In no Concept') + 1 && t.filter((x) => /alias|keyword/.test(x)).length === 4, '+ alias only under the chosen keyword, + keyword for no Concept first under it: ' + t.join(' / '));
   ok(!(await page.isDisabled(TB + '.tree-tool-rename')) && !(await page.isDisabled(TB + '.tree-tool-delete')), 'one chosen: Rename, Move, Delete');
   await named('alias', 'MAPT').click(); await wait(200);
   ok((await picked()).join('|') === 'MAPT|Owls' && await page.isDisabled(TB + '.tree-tool-rename') && !(await page.$(TB + '.tree-tool-add')), 'two chosen: no Rename (and no Add tool: a chosen name shows its own + chip)');

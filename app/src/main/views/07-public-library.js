@@ -47,7 +47,7 @@
       // start and its end; while searching it turns on by itself
       if (state === 'busy') cube.spin(); else { cube.stop(); cube.draw(Math.min(1, px / PULL_MAX) * Math.PI / 2); }
     }
-    // beside refresh: the papers one by one, or in boxes by the filter page shown
+    // on the split line: the papers one by one, or in boxes by the filter page shown
     var boxView = S.getMeta('public_boxes', '') === '1', pageTimer = null;
     var boxBtn = D.iconButton('groups', 'Show the papers in boxes', guard(function () {
       boxView = !boxView; S.setMeta('public_boxes', boxView ? '1' : ''); draw(lastItems, lastWaiting); body.scrollTop = 0;
@@ -66,7 +66,8 @@
       render(); body.scrollTop = 0;
     });
     var top = ribbon('Search papers', function (q) { feedQuery = q; kwRow.update(q); render(); }, function () { openMainMenu(); }, 'Menu',
-      [netBtn, logicBtn, boxBtn]);
+      [netBtn, logicBtn]);
+    fold.alls.insertBefore(boxBtn, fold.alls.lastChild);   // on the split line, before the chips' All
     var cloud = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read and follow' });
     var timeRow = h('div.label-cloud.year-row', { role: 'group', 'aria-label': 'How recent' });
     // the filters slide open under the search, pushing the papers down, and slide shut again
@@ -594,6 +595,11 @@
       var cons = conceptsOf(items);
       var authors = groups.published.concat(groups.shared);
       var PAGE_NAMES = ['Keywords', 'Journals', 'Authors'];
+      // how many of these papers have each: the most used first (and see their colours)
+      var used = {};
+      items.forEach(function (x) { for (var i = 0; i < 3; i++) filedUnder(x, i, true).forEach(function (f) { used[f.key] = (used[f.key] || 0) + 1; }); });
+      function mostFirst(a, b) { return (used[b.key] || 0) - (used[a.key] || 0); }
+      cons.sort(mostFirst); tags.sort(mostFirst); groups.journal.sort(mostFirst); authors.sort(mostFirst);
       var lists = [cons.concat(tags), groups.journal, authors];
       var empty = ['No Concepts or keywords on these papers.', 'No journal here.', 'You do not read or follow any author yet. Find them with the search in Search logic.'];
       var secs = lists.map(function (list, i) {
@@ -659,9 +665,8 @@
         if (picked.length || within || (boxView && !feedQuery)) draw(lastItems, lastWaiting, true, true);
       }));
       feedPagesNow = pages;
+      fold.allFrom(function () { var pg = !(netOn && !simple()) && feedPagesNow && feedPagesNow.children[feedPage]; return pg ? pg.querySelector('.filter-all') : null; });
       // each chip's colour: how many of these papers have it (No concept stays grey)
-      var used = {};
-      items.forEach(function (x) { for (var i = 0; i < 3; i++) filedUnder(x, i, true).forEach(function (f) { used[f.key] = (used[f.key] || 0) + 1; }); });
       Array.prototype.forEach.call(pages.children, function (pg) { heatChips([pg], function (k) { return used[k]; }, function (k) { return k === NONE_P; }); });
       // the page dots above the chips, so the swipe is seen before the chips
       cloud.appendChild(pager);
