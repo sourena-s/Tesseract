@@ -14,7 +14,9 @@
   var memory = {}, waiting = {};
 
   /** A preprint by its DOI or server. */
-  var PREPRINT_DOI = /^10\.(1101|48550|21203|31234|20944|22541|31219|26434|36227|31730|2139\/ssrn)\//i;
+  // (bioRxiv and medRxiv: 10.1101 and a number, since December 2025 10.64898; 10.1101 and letters are the Cold Spring
+  // Harbor journals, as Genome Research, 10.1101/gr.123)
+  var PREPRINT_DOI = /^10\.(?:(?:1101|64898)\/(?=\d)|(?:48550|21203|31234|20944|22541|31219|26434|36227|31730|2139\/ssrn)\/)/i;
   var PREPRINT_NAME = /^(biorxiv|medrxiv|arxiv|research square|preprints|ssrn|chemrxiv|psyarxiv|osf preprints|socarxiv|authorea|eartharxiv|techrxiv)\b/i;
   function isPreprint(r) {
     return r.type === 'preprint' || PREPRINT_DOI.test(r.doi || '') || PREPRINT_NAME.test(String(r.journal || '').trim());
@@ -91,7 +93,7 @@
         })[0] || (w.locations || []).filter(function (l) { return l.version === 'submittedVersion' || (l.source && l.source.type === 'repository'); })[0] || {};
       } else if (w && w.best_oa_location && w.best_oa_location.pdf_url) loc = { source: loc.source, pdf_url: w.best_oa_location.pdf_url };
       var name = (loc.source && loc.source.display_name) || '';
-      if (!name && /^10\.1101\//.test(doi)) name = 'bioRxiv or medRxiv';
+      if (!name && /^10\.(?:1101|64898)\/\d/.test(doi)) name = 'bioRxiv or medRxiv';
       cb({ doi: doi, journal: M.cleanJournal ? M.cleanJournal(name) : name, date: (w && w.publication_date) || '',
         pdf: loc.pdf_url || '', url: M.bestUrl({ doi: doi }) });
     });

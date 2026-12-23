@@ -815,7 +815,7 @@
     var journalDoi = /Journal DOI: (10\.\S+)/.exec(ref.notes || '');
     var dois = [];
     if (journalDoi) dois.push(U.cleanDoi(journalDoi[1]));
-    if (ref.doi && !ax && !/^10\.1101\//.test(ref.doi)) dois.push(ref.doi);
+    if (ref.doi && !ax && !/^10\.(?:1101|64898)\/\d/.test(ref.doi)) dois.push(ref.doi);
 
     var email = S.getMeta('unpaywall_email', '');
     // each lookup answers done(found, more): found = [[url, kind], ...]; more = lookups to make after this round
@@ -874,7 +874,7 @@
     var jobs = [];
     dois.forEach(function (d) { jobs = jobs.concat(publisher(d)); });
     if (!ref.pmcid && (ref.doi || ref.pmid)) jobs.push(epmc);
-    if (/^10\.1101\//.test(ref.doi || '')) jobs.push(biorxiv);
+    if (/^10\.(?:1101|64898)\/\d/.test(ref.doi || '')) jobs.push(biorxiv);
 
     /** A round of lookups, all asked at once; their answers taken in the order the lookups were listed. */
     function round(list, then) {

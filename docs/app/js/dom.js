@@ -547,6 +547,7 @@
     send: [['path', { d: 'M4 11.5L20 4l-5.5 16-3-6.5zM11.5 13.5L20 4' }]],
     person: [['circle', { cx: 12, cy: 8.5, r: 3.6 }], ['path', { d: 'M5 20c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8' }]],
     sparkle: [['path', { d: 'M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z' }], ['path', { d: 'M18.5 16v4M16.5 18h4' }]],
+    'file-off': [['path', { d: 'M7 4h6.5L18 8.5V20H7z' }], ['path', { d: 'M3.5 3.5l17 17' }]],   // a page struck through: none
     tag: [['path', { d: 'M4 4.5h7.5l8.5 8.5-7 7-9-8.5z' }], ['circle', { cx: 8.3, cy: 8.6, r: 1.2, fill: 'currentColor' }]]
   };
 

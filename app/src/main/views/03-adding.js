@@ -16,7 +16,7 @@
       var d = U.cleanDoi(t);
       if (d) {
         // bioRxiv and medRxiv links carry the version and the page after the DOI
-        if (/^10\.1101\//.test(d)) d = d.replace(/v\d+(?:[./].*)?$/i, '').replace(/\.(?:full|abstract|pdf).*$/i, '');
+        if (/^10\.(?:1101|64898)\/\d/.test(d)) d = d.replace(/v\d+(?:[./].*)?$/i, '').replace(/\.(?:full|abstract|pdf).*$/i, '');
         dois.push(d.replace(/\.(?:pdf|full|abstract)$/i, ''));
         return;
       }
