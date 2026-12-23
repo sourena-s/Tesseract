@@ -860,7 +860,7 @@
     doi = doi.replace(/[?#].*$/, '');
     doi = doi.replace(/\/(?:full(?:\/html)?|abstract|pdf|epdf|pdfdirect|meta|fulltext|figures|references|html|summary|suppl_file.*)$/i, '');
     doi = doi.replace(/\.(?:pdf|full|abstract|short|long)$/i, '');
-    if (/^10\.1101\//.test(doi)) doi = doi.replace(/v\d+(?:\.full|\.abstract|\.supplementary-material)?(?:\.pdf)?(?:\+html)?$/i, '');
+    if (/^10\.(?:1101|64898)\/\d/.test(doi)) doi = doi.replace(/v\d+(?:\.full|\.abstract|\.supplementary-material)?(?:\.pdf)?(?:\+html)?$/i, '');
     return U.cleanDoi(doi);
   }
 

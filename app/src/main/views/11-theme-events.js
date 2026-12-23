@@ -114,7 +114,7 @@
       if (joinedN) root.setTimeout(function () { D.toast(joinedN === 1 ? 'A preprint joined its journal version' : joinedN + ' preprints joined their journal versions'); }, 1600);
     } catch (e) { /* the library as it is */ }
     root.setTimeout(guard(scanPreprints), root.__preprintPace || 8000);
-    root.setInterval(guard(scanPreprints), 60000);   // papers added since, or the rest after a pause
+    root.setInterval(guard(scanPreprints), 20000);   // papers added since, or the rest after a pause
     loadMode();   // Simple or Advanced, as kept: before anything is drawn
     roots.library = buildLibrary();
     roots.folders = buildFolders();

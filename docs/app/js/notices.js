@@ -70,7 +70,7 @@
         });
       });
     }
-    if (/^10\.1101\//.test(doi)) {
+    if (/^10\.(?:1101|64898)\/\d/.test(doi)) {
       steps.push(function (next) {
         var server = /medrxiv/i.test((ref.journal || '') + (ref.publisher || '')) ? 'medrxiv' : 'biorxiv';
         L.get('https://api.biorxiv.org/details/' + server + '/' + ref.doi, 'application/json', function (ev) {
