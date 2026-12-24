@@ -135,9 +135,16 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   const shut = () => page.$eval(F + '.pcard.is-open .pcard-shut', (x) => { const b = x.getBoundingClientRect(); return Math.round(b.top) + ' ' + Math.round(b.right); }), ys = [];
   for (const y of [260, 380, 500]) { await page.$eval(F + '.view-body', (b, y) => { b.scrollTop = y; }, y); await wait(80); ys.push(await shut()); }
   ok(new Set(ys).size === 1 && parseInt(ys[0], 10) > 60 && parseInt(ys[0], 10) < 130, 'at one place of the screen: ' + ys.join(' | '));
-  await page.click(F + '.pcard-shut'); await wait(500);
+  await page.click(F + '.pcard.is-open .pcard-shut'); await wait(450);
+  const re = () => page.evaluate(() => { const b = document.querySelector('.view-folders .pcard-reopen'); if (!b) return null; const r = b.getBoundingClientRect(), c = b.closest('.pcard').getBoundingClientRect(); return { right: Math.round(r.right), top: Math.round(r.top - c.top), down: getComputedStyle(b.querySelector('.icon')).transform, seen: +getComputedStyle(b).opacity }; });
+  const sq = await re();
+  ok(sq && String(sq.right) === ys[0].split(' ')[1] && sq.top === 7 && /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(sq.down) && sq.seen === 1, 'closed: the square in the title\u2019s corner, as far right as before, its arrow down: ' + JSON.stringify(sq));
   const after = await page.evaluate(() => { const c = document.querySelector('.view-folders .pcard'), b = c.getBoundingClientRect(), v = c.closest('.view-body').getBoundingClientRect(); return { open: c.classList.contains('is-open'), title: b.top >= v.top - 1 && b.top < v.top + 60 }; });
   ok(!after.open && after.title, 'closed, its title in sight: ' + JSON.stringify(after));
+  await page.click(F + '.pcard-reopen'); await wait(450);
+  ok(await page.$eval(F + '.pcard', (c) => c.classList.contains('is-open') && !c.querySelector('.pcard-reopen')), 'a tap on it opens the paper again');
+  await page.click(F + '.pcard.is-open .pcard-shut'); await wait(2400);
+  ok(await re() === null && !(await page.$(F + '.pcard.is-open')), 'left alone, it is gone after a moment');
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('steady: ' + passed + ' passed, ' + failed + ' failed');
