@@ -145,19 +145,17 @@
         h('span.split-knob-grip', { 'aria-hidden': 'true' }, h('span'), h('span'), h('span'), h('span'), h('span'), h('span')));
     }
     var knob = makeKnob('right'), knobL = makeKnob('left'), knobs = [knob, knobL];
-    // on the line, in its middle: the stars (put there by the Personal library), how the papers are shown (put there by
-    // both libraries) and All / None for the chips. Folded up no All / None, at the bottom only that: the others have
-    // nothing to act on there
-    var chipAll = h('button.chip-all', { type: 'button', onclick: guard(function () { var b = allOf && allOf(); if (b) b.click(); }) }), allOf = null;
-    var alls = h('div.split-alls', chipAll);
+    // on the line, in its middle and always at the same place: the stars (put there by the Personal library) and how the
+    // papers are shown (put there by both libraries)
+    var alls = h('div.split-alls');
+    // beside the search and AND / OR (put there by both libraries): every chip on (two ticks), or, with any on, all off (a
+    // cross). It presses the shown page's own All / None; no chips there: it keeps its place, faint
+    var allOf = null, chipAll = D.iconButton('check-all', 'Every chip on', guard(function () { var b = allOf && allOf(); if (b) b.click(); }), 'chip-all');
     function paintAll() {
-      var b = allOf && allOf();
-      chipAll.hidden = !b;
-      if (!b) return;
-      D.clear(chipAll);
-      chipAll.appendChild(icon('tag', 12)); chipAll.appendChild(doc.createTextNode(b.textContent));
-      chipAll.classList.toggle('is-on', b.textContent !== 'All');
-      chipAll.setAttribute('aria-label', b.getAttribute('aria-label') || b.textContent);
+      var b = allOf && allOf(), off = !!b && b.textContent !== 'All', want = off ? 'close' : 'check-all', says = off ? 'Every chip off' : 'Every chip on';
+      if (chipAll.getAttribute('data-icon') !== want) { chipAll.setAttribute('data-icon', want); D.clear(chipAll); chipAll.appendChild(icon(want)); }
+      chipAll.disabled = !b;
+      chipAll.setAttribute('aria-label', says); chipAll.title = says;
     }
     var sz = null, drag = null, faintT = 0;
     function wake() {
@@ -323,15 +321,15 @@
     // the topic (Keywords, Journals, Authors): a slider like the time slider, on the chips' other side
     var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic', 'right') : null;
     // (no middle button: the knob is tapped to open or fold, and dragged to put the split anywhere)
-    var node = names ? h('div.fold-handle.has-topics', knobL, alls, knob) : h('div.fold-handle', h('span.fold-line'), knobL, knob);
-    // at the top or at the bottom the whole line is the grip (all dots), but for the buttons on it
-    node.addEventListener('pointerdown', function (e) { if (place !== 1 && !e.target.closest('button')) down(e); });
+    var node = names ? h('div.fold-handle.has-topics', knobL, h('span.split-dots', { 'aria-hidden': 'true' }), alls, h('span.split-dots', { 'aria-hidden': 'true' }), knob) : h('div.fold-handle', h('span.fold-line'), knobL, knob);
+    // the whole line is the grip (all dots), but for the buttons on it
+    node.addEventListener('pointerdown', function (e) { if (names && !e.target.closest('button')) down(e); });
     node.addEventListener('pointermove', move);
     node.addEventListener('pointerup', end);
     node.addEventListener('pointercancel', end);
     wake();
     return { node: node, toggle: tapped, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } paintAll(); },
-      alls: alls, allFrom: function (fn) { allOf = fn; },   // fn(): the shown page's own All / None
+      alls: alls, chipAll: chipAll, allFrom: function (fn) { allOf = fn; },   // fn(): the shown page's own All / None
       topics: slider ? slider.node : null,   // (stands at the right of the chips)
       sizes: function (panel, view, key, setSplit) { sz = { panel: panel, view: view, key: key, setSplit: setSplit }; show(stored()); },
       paint: function (open, active, full) {
@@ -692,15 +690,15 @@
       starsOnly = (starsOnly + 1) % 4; paintStars(); paintFilter(); render(); body.scrollTop = 0;
     }) });
     function paintStars() {
+      // (the three stars and the word never move: the stars fill, and All is faint while there are fewer)
       D.clear(starPick);
-      for (var i = 1; i <= 3; i++) starPick.appendChild(h('span.star-dot', { 'class': starsOnly && i <= starsOnly ? 'is-on' : '' }, starsOnly && i <= starsOnly ? '\u2605' : '\u2606'));
-      if (!starsOnly) { starPick.classList.add('is-all'); starPick.appendChild(h('span.star-all', 'All')); }
-      else starPick.classList.remove('is-all');
+      for (var i = 1; i <= 3; i++) starPick.appendChild(h('span.star-dot', { 'class': i <= starsOnly ? 'is-on' : '' }, i <= starsOnly ? '\u2605' : '\u2606'));
+      starPick.appendChild(h('span.star-all', 'All'));
       starPick.classList.toggle('is-on', starsOnly > 0);
       starPick.setAttribute('aria-label', starsOnly ? 'Only papers with ' + plural(starsOnly, 'star') + '; tap for ' + (starsOnly === 3 ? 'all papers' : plural(starsOnly + 1, 'star')) : 'All papers; tap for papers with one star');
     }
     paintStars();
-    fold.alls.insertBefore(starPick, fold.alls.firstChild);   // on the line, before the chips' All
+    fold.alls.insertBefore(starPick, fold.alls.firstChild);   // on the line, before the view
     // whose library this is (yours, or someone's shared with you) is chosen in the three-stripe menu: My library.
     // Someone else's: the search box names them
     var mineHere = !(visit && S === visit.store);
@@ -729,8 +727,8 @@
     });
     var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0; }, function () {
       openMainMenu();
-    }, 'Menu', [logicBtn]);
-    fold.alls.insertBefore(boxBtn, fold.alls.lastChild);   // on the split line, between the two All buttons
+    }, 'Menu', [logicBtn, fold.chipAll]);
+    fold.alls.appendChild(boxBtn);   // on the split line, after the stars
     // three pages side by side, swiped between: Concepts and keywords (one page: the Concepts first), Journals, then the
     // authors you read or follow. Each page's name switches all its chips off or on. The time strip sits under them.
     var cloudC = h('div.label-cloud', { role: 'group', 'aria-label': 'Concepts' });
@@ -1446,6 +1444,7 @@
       if (!shelvesOnly) drawLabels(ix, inside);
       if (!inside.length) {
         body.appendChild(h('p.case-status.search-note', folderQuery ? 'Nothing matches \u201c' + folderQuery + '\u201d' + (path.length || SPANS[span][0] ? ' here.' : ', not even in the abstracts.')
+          : starsOnly ? 'No paper with ' + plural(starsOnly, 'star') + (path.length || SPANS[span][0] ? ' among these.' : '.')
           : SPANS[span][0] && !path.length ? 'No paper published in the ' + SPANS[span][2] + '.' : 'No paper with the chips switched on' + (SPANS[span][0] ? ' in this time.' : '.')));
         return;
       }

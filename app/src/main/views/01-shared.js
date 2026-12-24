@@ -137,7 +137,7 @@
       watch: function () { return String(roots.folders.peek().span); },
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .fold-handle', title: 'Screen split',
-      text: 'Tap the dots at either end of the line to fit the split to the chips, and again for the bottom of the screen. Drag them to put it anywhere else, or up to fold the chips away. On the line: papers by stars, how they are shown, and every chip on or off.',
+      text: 'Tap the dots on the line to fit the split to the chips, and again for the bottom of the screen. Drag them to put it anywhere else, or up to fold the chips away. On the line: papers by stars, and how they are shown. Beside the search: every chip on, or all off.',
       tryIt: 'Try it now.',
       watch: function () { return String(roots.folders.peek().open); },
       prep: function () { tourLib({ clear: true, open: true }); } },

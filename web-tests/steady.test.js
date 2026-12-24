@@ -34,9 +34,9 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   const F = '.view-folders ', grip = async () => { await page.click(F + '.split-knob.is-right'); await wait(450); };
   for (let i = 0; i < 3 && !(await page.$('.view-folders.split-full')); i++) await grip();
   const seen = () => page.evaluate(() => { const v = document.querySelector('.view-folders'), g = (q) => { const e = v.querySelector(q); return e.offsetHeight > 0 ? 1 : 0; }; return [g('.lib-span.is-left'), g('.lib-span.is-right'), g('.star-pick'), g('.split-knob')].join(''); });
-  ok(await seen() === '1101', 'at the bottom: the chips with both sliders and the grips, no stars: ' + await seen());
+  ok(await seen() === '1111', 'at the bottom: the chips with both sliders and the grips, as they were: ' + await seen());
   await grip();
-  ok(await seen() === '1111', 'up again: the stars are back');
+  ok(await seen() === '1111', 'up again: all there');
 
   // ---- the sliders beside the chips; the grips at the ends of the line; never so low that the sliders' words touch
   const place = await page.evaluate(() => { const v = document.querySelector('.view-folders'), b = (q) => v.querySelector(q).getBoundingClientRect(), c = b('.kw-page1 .label-chip'), l = b('.lib-span.is-left'), r = b('.lib-span.is-right'), h = b('.fold-handle'), k = b('.split-knob.is-left'), m = b('.split-knob.is-right');
@@ -58,24 +58,24 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   ok(await page.evaluate((y) => { const v = document.querySelector('.view-folders'); return !/is-riding|is-split-drag|is-landing/.test(v.className) && Math.abs(v.querySelector('.fold-handle').getBoundingClientRect().top - y) <= 1; }, rides[4][0]), 'let go: it stays there');
   await drag(50); ok(await seen() === '0011', 'further up: chips and sliders gone, the line stays: ' + await seen());
   await drag(420); ok(await seen() === '1111', 'pulled down: all back');
-  // the split's line: both All buttons in between, one at either end, where the whole line is the grip
+  // the split's line: its two buttons at one place wherever it is, the rest of it dots, all of it the grip
   const lineAt = () => page.evaluate(() => { const f = document.querySelector('.view-folders .fold-handle'), b = f.getBoundingClientRect(), v = f.closest('.view').getBoundingClientRect(), on = (q) => f.querySelector(q).offsetHeight ? 1 : 0;
-    return { alls: on('.star-pick') + '' + on('.feed-boxes') + on('.chip-all'), snapped: f.classList.contains('is-snapped'), inside: b.top >= v.top && b.bottom <= v.bottom, spans: [...f.closest('.view').querySelectorAll('.lib-span')].map((x) => x.offsetHeight).join() }; });
+    return { alls: on('.star-pick') + '' + on('.feed-boxes'), at: [...f.querySelectorAll('.split-alls > button')].map((x) => Math.round(x.getBoundingClientRect().left)).join(), dots: (() => { const d = [...f.querySelectorAll('.split-dots')].map((x) => x.getBoundingClientRect()), a = f.querySelector('.split-alls').getBoundingClientRect(); return d.length === 2 && d[0].left < 15 && Math.abs(d[0].right - a.left) < 1 && Math.abs(d[1].left - a.right) < 1 && innerWidth - d[1].right < 15; })(), snapped: f.classList.contains('is-snapped'), inside: b.top >= v.top && b.bottom <= v.bottom, spans: [...f.closest('.view').querySelectorAll('.lib-span')].map((x) => x.offsetHeight).join() }; });
   const lineDrag = async (y) => { const b = await page.locator(F + '.fold-handle').boundingBox(); await page.mouse.move(90, b.y + 12); await page.mouse.down(); await page.mouse.move(90, (b.y + y) / 2, { steps: 5 }); await page.mouse.move(90, y, { steps: 5 }); await page.mouse.up(); await wait(450); };
   const same = await page.$$eval(F + '.split-alls > button', (n) => n.map((b) => b.offsetWidth + 'x' + b.offsetHeight).join());
-  ok(same === '64x20,64x20,64x20', 'the three buttons of one size: ' + same);
-  const mid = await lineAt(); ok(mid.alls === '111' && !mid.snapped, 'in between: All for the stars, the view, All for the chips: ' + JSON.stringify(mid));
-  await lineDrag(200); ok((await lineAt()).alls === '111', 'in between the plain line is no grip');
-  await drag(740); const foot = await lineAt(); ok(foot.alls === '001' && foot.snapped && foot.inside, 'at the bottom: only the chips\u2019 All, the line on the screen: ' + JSON.stringify(foot));
+  ok(same === '72x20,72x20', 'the two buttons of one size: ' + same);
+  const mid = await lineAt(); ok(mid.alls === '11' && mid.dots && !mid.snapped, 'in between: the stars and the view, dots up to them: ' + JSON.stringify(mid));
+  const y0 = await page.$eval(F + '.fold-handle', (x) => x.getBoundingClientRect().top); await lineDrag(330); ok(Math.abs(await page.$eval(F + '.fold-handle', (x) => x.getBoundingClientRect().top) - y0) > 40, 'in between too the line itself is dragged');
+  await drag(740); const foot = await lineAt(); ok(foot.alls === '11' && foot.at === mid.at && foot.dots && foot.snapped && foot.inside, 'at the bottom: the same two at the same place, the line on the screen: ' + JSON.stringify(foot));
   ok(foot.spans === mid.spans, 'the sliders keep their height: ' + mid.spans + ' / ' + foot.spans);
-  await lineDrag(48); const head = await lineAt(); ok(head.alls === '110' && head.snapped && head.inside, 'the line itself dragged to the top: the stars\u2019 All and the view: ' + JSON.stringify(head));
-  await lineDrag(420); ok((await lineAt()).alls === '111', 'and down again');
+  await lineDrag(48); const head = await lineAt(); ok(head.alls === '11' && head.at === mid.at && head.dots && head.snapped && head.inside, 'dragged to the top: the same: ' + JSON.stringify(head));
+  await lineDrag(420); ok((await lineAt()).at === mid.at, 'and down again');
   // (the screen gets lower after the split was put low: an address bar, a keyboard)
   await drag(600); await page.setViewportSize({ width: 390, height: 560 }); await wait(400); ok((await lineAt()).inside, 'a lower screen: the line is still on it');
   await page.setViewportSize({ width: 390, height: 760 }); await wait(400); await drag(420);
   const onNow = () => page.$$eval('.view-folders .kw-page1 .label-chip.is-on', (n) => n.length);
-  await page.click(F + '.chip-all'); await wait(400); ok(await onNow() > 20 && await page.textContent(F + '.chip-all') === 'None', 'All: every chip on, then it says None: ' + await onNow());
-  await page.click(F + '.chip-all'); await wait(400); ok(await onNow() === 0 && await page.textContent(F + '.chip-all') === 'All', 'None: every chip off');
+  await page.click(F + '.chip-all'); await wait(400); ok(await onNow() > 20 && await page.getAttribute(F + '.ribbon .chip-all', 'data-icon') === 'close', 'beside the search, all: every chip on, then it is a cross: ' + await onNow());
+  await page.click(F + '.chip-all'); await wait(400); ok(await onNow() === 0 && await page.getAttribute(F + '.ribbon .chip-all', 'data-icon') === 'check-all', 'the cross: every chip off');
   // slid with a finger; the arrow keys go the way the words stand
   const at = () => page.textContent(F + '.lib-span.is-left .lib-span-knob-word'), sl = await page.locator(F + '.lib-span.is-left').boundingBox();
   await page.mouse.move(sl.x + 20, sl.y + sl.height - 8); await page.mouse.down(); await page.mouse.move(sl.x + 20, sl.y + 8, { steps: 8 }); await page.mouse.up(); await wait(300);

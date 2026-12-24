@@ -63,7 +63,8 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   if (await page.$('.view-folders .feed-boxes[aria-pressed=true]')) { await page.click('.view-folders .feed-boxes'); await wait(500); }   // one by one
   const pick = '.view-folders .fold-handle .star-pick';
   ok(await page.isVisible(pick), 'a stars button on the split bar');
-  ok(/All/.test(await page.textContent(pick)), 'at first: All');
+  const spots = () => page.$$eval(pick + ' > span', (n) => n.map((x) => Math.round(x.getBoundingClientRect().left * 2)).join()), sp0 = await spots();
+  ok(await page.textContent(pick) === '\u2606\u2606\u2606All', 'at first: three hollow stars, All');
   const titles = () => page.evaluate(() => Array.from(document.querySelectorAll('.view-folders .pcard .pcard-title')).map((n) => n.textContent).sort().join(' | '));
   const all = await titles();
   ok(/Owl sight/.test(all) && /First paper/.test(all), 'all papers: ' + all);
@@ -71,6 +72,7 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   ok(await titles() === 'Second paper on owls', 'one star: ' + await titles());
   ok(await page.$eval(pick, (b) => b.querySelectorAll('.star-dot.is-on').length) === 1, 'one star lit on the button');
   ok(await page.$eval('.view-folders .fold-handle', (n) => n.classList.contains('has-filter') || n.classList.contains('is-open')), 'the bar shows a filter is on');
+  ok(await spots() === sp0 && await page.textContent(pick) === '\u2605\u2606\u2606All', 'nothing on it moves, the star fills');
   await page.click(pick); await wait(400);
   ok(await titles() === 'Third paper on owls', 'two stars');
   await page.click(pick); await wait(400);
