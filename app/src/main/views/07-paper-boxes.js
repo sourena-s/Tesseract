@@ -848,19 +848,64 @@
 
   /**
    * In an open paper's top right corner, a see-through square: closes it to its title. It stays at that place of the
-   * screen while the paper scrolls under it. Closed from further down: the title comes to the top of the list.
+   * screen while the paper scrolls under it. Closed, the list goes back to the title and the square goes with it, to the
+   * title's corner, its arrow turned down (a tap there opens the paper again); a moment later it is gone.
    */
-  function foldButton(card, wrap, scroller, close) {
+  function foldButton(card, wrap, scroller, toggle) {
     var box = wrap.firstChild.firstChild;
     if (!box) return;
-    box.insertBefore(h('button.pcard-shut', { type: 'button', 'aria-label': 'Close the abstract', title: 'Close', onclick: guard(function (e) {
+    var btn = h('button.pcard-shut', { type: 'button', 'aria-label': 'Close the abstract', title: 'Close', onclick: guard(function (e) {
       e.stopPropagation();
       if (!card.classList.contains('is-open')) return;
+      var from = btn.getBoundingClientRect();
       lastUp = null;   // (its title stays where it is, not at the finger)
-      close();
-      var up = scroller ? card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6 : 0;
-      if (up < 0) scroller.scrollTop += up;
-    }) }, icon('down', 18)), box.firstChild);
+      toggle();
+      shutToTitle(card, scroller, from, toggle);
+    }) }, icon('down', 18));
+    box.insertBefore(btn, box.firstChild);
+  }
+  /** from: where the square was on the screen as the paper closed. */
+  function shutToTitle(card, scroller, from, toggle) {
+    var old = card.querySelector(':scope > .pcard-reopen'), edge = card.getBoundingClientRect(), TOP = 6, STAY = 1500, MOVE = 280;
+    if (old) old.remove();
+    var btn = h('button.pcard-shut.pcard-reopen', { type: 'button', 'aria-label': 'Open the abstract', title: 'Open', onclick: guard(function (e) {
+      e.stopPropagation();
+      stop(); btn.remove();
+      if (!card.classList.contains('is-open')) toggle();
+    }) }, icon('down', 18));
+    btn.style.top = TOP + 'px';
+    btn.style.right = Math.round(edge.right - from.right - card.clientLeft) + 'px';   // (as far to the right as it was)
+    card.appendChild(btn);
+    // the title: where it is, or, above the screen's top, in from just over it (not all the way back through the text)
+    var listTop = scroller ? scroller.getBoundingClientRect().top : 0, goal = Math.max(edge.top, listTop + 6), start = Math.max(edge.top, goal - 90);
+    var t0 = 0, frame = 0, calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    function put(k) {
+      if (scroller) { var off = card.getBoundingClientRect().top - (start + (goal - start) * k); if (Math.abs(off) > 0.5) scroller.scrollTop += off; }
+      var at = card.getBoundingClientRect().top, inset = card.clientTop + TOP, to = Math.max(goal, at) + inset;   // (straight to its place, the title still coming in)
+      btn.style.transform = k >= 1 ? '' : 'translateY(' + (from.top + (to - from.top) * k - at - inset) + 'px)';
+    }
+    function step(now) {
+      if (!t0) t0 = now;
+      var k = Math.min(1, (now - t0) / MOVE);
+      put(1 - Math.pow(1 - k, 3));
+      if (k < 1 && card.isConnected) frame = root.requestAnimationFrame(step); else stop();
+    }
+    // (a finger or the wheel on the list takes over)
+    function stop() {
+      root.cancelAnimationFrame(frame);
+      btn.style.transform = '';
+      if (scroller) ['pointerdown', 'wheel'].forEach(function (ev) { scroller.removeEventListener(ev, stop); });
+    }
+    if (calm) { put(1); btn.classList.add('is-down'); }
+    else {
+      if (scroller) ['pointerdown', 'wheel'].forEach(function (ev) { scroller.addEventListener(ev, stop, { passive: true }); });
+      put(0);
+      void btn.offsetWidth;
+      btn.classList.add('is-down');
+      frame = root.requestAnimationFrame(step);
+    }
+    root.setTimeout(function () { btn.classList.add('is-gone'); }, MOVE + STAY);
+    root.setTimeout(function () { btn.remove(); }, MOVE + STAY + 300);
   }
 
   function toggleFeedPreview(card, x, ctx) {

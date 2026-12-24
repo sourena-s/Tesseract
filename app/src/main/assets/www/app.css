@@ -3481,6 +3481,14 @@ body.cw-open .label-chip[style*="--heat-n"]:not(.is-linked):not(#_) { background
   border: 1px solid color-mix(in srgb, var(--text-3) 70%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--bg) 45%, transparent); color: var(--text-2); cursor: pointer; -webkit-user-select: none; user-select: none; }
 .pcard-shut .icon { transform: rotate(180deg); }
 .pcard-shut:hover { color: var(--text); border-color: var(--text-3); }
+/* closed: it moves to the title's corner, its arrow turned down, and fades a moment later */
+.pcard:not(.is-open) .pcard-fold .pcard-shut { visibility: hidden; }
+.pcard-shut.pcard-reopen { position: absolute; float: none; margin: 0; z-index: 6; background: color-mix(in srgb, var(--bg) 78%, transparent); transition: opacity .28s ease; }
+.pcard-reopen .icon { transition: transform .28s ease; }
+.pcard-reopen.is-down .icon { transform: rotate(0deg); }
+.pcard-reopen.is-gone { opacity: 0; pointer-events: none; }
+.pcard.is-open > .pcard-reopen { display: none; }
+@media (prefers-reduced-motion: reduce) { .pcard-shut.pcard-reopen, .pcard-reopen .icon { transition: none; } }
 
 /* the Tree, adding: the name of the third level, only to show there is one */
 .tree-level-name { padding: 0 2px; line-height: var(--tree-h); color: var(--text-3); }
