@@ -42,7 +42,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   ok(await page.$eval(inner, async (p) => { p.scrollTop = 40; await new Promise((r) => setTimeout(r, 100)); return p.scrollTop; }) > 0, 'the chips scroll');
   ok(!(await page.isVisible(page1 + ' .kw-head')), 'nothing hovers over the chips');
   // every topic: the split in the same place, the cross the same and in the same place
-  const look = () => page.evaluate(() => { const c = document.querySelector('.view-folders .fold-handle .chip-all').getBoundingClientRect(); return [Math.round(c.right), Math.round(document.querySelector('.view-folders .fold-handle').getBoundingClientRect().top)].join(); });
+  const look = () => page.evaluate(() => { const c = document.querySelector('.view-folders .ribbon .chip-all').getBoundingClientRect(); return [Math.round(c.right), Math.round(document.querySelector('.view-folders .fold-handle').getBoundingClientRect().top)].join(); });
   const seen = [];
   for (const t of ['Journals', 'Authors', 'Keywords']) { await page.locator('.view-folders .lib-span-tick', { hasText: t }).click({ force: true }); await wait(500); seen.push(await look()); }
   ok(seen.every((x) => Math.abs(parseInt(x, 10) - parseInt(seen[0], 10)) <= 6 && x.split(',')[1] === seen[0].split(',')[1]), 'every topic: the split fixed, All / None in the same place on it (' + seen + ')');
