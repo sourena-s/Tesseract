@@ -403,7 +403,7 @@
   /** How many papers, small in brackets after a name (count: (kind 'keyword' | 'alias', name) -> a number, or none). */
   function paperNote(count, kind, name) {
     var n = count ? count(kind, name) : null;
-    return n === null || n === undefined ? null : h('span.cw-count', { title: n + (n === 1 ? ' paper' : ' papers') }, '(' + n + ')');
+    return !n ? null : h('span.cw-count', { title: n + (n === 1 ? ' paper' : ' papers') }, '(' + n + ')');
   }
   function treeLeaf(box, last, chipEl, name, count) {
     box.appendChild(h('div.chip-tree-line' + (last ? '.is-end' : ''), h('span.chip-tree-cell', { 'aria-hidden': 'true' }), chipEl, paperNote(count, 'keyword', name)));

@@ -3424,13 +3424,12 @@ html[data-theme="day"] .lib-span-knob { background: #4a4d59; color: #ffffff; }
 .chipcol .fold-handle.has-topics::before { top: auto; bottom: 0; background: var(--line); }
 
 /* ================================================================ a chip's colour: how many of this library's papers have
-   it, from deep indigo (few) through blue to sea green (many); views.js sets it for both themes. On: an amber edge. */
-.label-chip[style*="--heat-n"] { --heat: var(--heat-n); --heat-e: var(--edge-n); }
-html[data-theme="day"] .label-chip[style*="--heat-n"] { --heat: var(--heat-d); --heat-e: var(--edge-d); }
-.label-chip[style*="--heat-n"]:not(#_) { background: var(--heat) !important; color: #ffffff !important; }
-html[data-theme="day"] .label-chip[style*="--heat-n"]:not(#_) { color: #14161d !important; }
-.label-chip[style*="--heat-n"]:not(.is-on):not(#_) { border-color: var(--heat-e) !important; }
-body.cw-open .label-chip[style*="--heat-n"]:not(.is-linked):not(#_) { background: transparent !important; border-color: transparent !important; }
+   it, viridis, from dark purple (few) to yellow (many), with the ink that reads on it; views.js sets them. On: an amber edge,
+   with a thin dark line inside it (an edge on a yellow chip would not show else). */
+.label-chip[style*="--heat"]:not(#_) { background: var(--heat) !important; color: var(--heat-ink) !important; }
+.label-chip.is-on[style*="--heat"]:not(#_) { box-shadow: inset 0 0 0 1.5px #0e0f13 !important; }
+.label-chip[style*="--heat"]:not(.is-on):not(#_) { border-color: var(--heat-e) !important; }
+body.cw-open .label-chip[style*="--heat"]:not(.is-linked):not(#_) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; color: var(--kw-ink) !important; }
 
 /* the split line never leaves the screen: whatever the chips' height, room is kept for it under them; at the bottom it is
    held to the foot of the screen */

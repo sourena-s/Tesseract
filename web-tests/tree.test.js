@@ -40,7 +40,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(t.join('|') === '0 Dementia|1 Tau 2|2 MAPT|1 Sleep 1|0 Rest|1 Sleep 1|0 In no Concept|1 Owls 1', 'the tree, with paper counts (no + Concept outside edit mode): ' + t.join(' / '));
   ok(await page.$$eval(T + '.tree-line', (n) => n.slice(3).every((l) => l.getBoundingClientRect().height <= 18.5)), 'the lines close together (18px)');
   ok(await page.$$eval(T + '.tree-line', (n) => n.slice(0, 3).every((l) => l.getBoundingClientRect().height >= 38)), 'the first three, which name the levels, far apart for a finger');
-  ok((await parens()).join('|') === 'Dementia(2)|Tau(2)|MAPT(0)|Sleep(1)|Rest(1)|Sleep(1)|In no Concept|Owls(1)' && await page.$eval(T + '.tree-count.is-paren', (c) => getComputedStyle(c).fontSize) === '10.5px', 'paper counts in brackets, small: ' + (await parens()).join('|'));
+  ok((await parens()).join('|') === 'Dementia(2)|Tau(2)|MAPT|Sleep(1)|Rest(1)|Sleep(1)|In no Concept|Owls(1)' && await page.$eval(T + '.tree-count.is-paren', (c) => getComputedStyle(c).fontSize) === '10.5px', 'paper counts in brackets, small, none for 0: ' + (await parens()).join('|'));
   ok(!(await page.$(T + '.tree-twist')) && !(await page.$(T + '.tree-also')) && await page.$$eval(T + '.tree-cell:not(.is-blank)', (n) => n.every((c) => { const a = c.getBoundingClientRect(), l = c.parentNode.getBoundingClientRect(); return Math.abs(a.height - l.height) < 0.5; })), 'no arrows, no "also in": lines joined from line to line');
   const geo = await page.evaluate((sel) => {
     const c = Array.from(document.querySelectorAll(sel + '.tree-line')).slice(0, 3), root = document.querySelector(sel + '.tree-head-name');

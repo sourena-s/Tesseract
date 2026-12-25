@@ -28,33 +28,34 @@
   var LABEL_COLOURS = ['#3fb2a8', '#e0a63e', '#d56a86', '#9d83e6', '#56a3de', '#76b86f', '#e3804f', '#b8c64e', '#c96cc4', '#8fa1b6', '#e06b6b', '#5cc2d6'];
   var labelMap = null, labelSave = null;
 
-  // a chip's colour by how many papers have it: few, dark and quiet; many, bright (night), or pale to full (day). Lightness
-  // goes one way only, so the order reads without a legend, also for the colour blind
-  var HEAT_N = [[33, 33, 48], [42, 48, 88], [38, 76, 122], [26, 104, 128], [20, 124, 114]];
-  var HEAT_D = [[240, 241, 247], [217, 225, 242], [184, 209, 233], [147, 197, 214], [124, 199, 186]];
+  // a chip's colour by how many papers have it: viridis, from dark purple (few) through blue and green to yellow (many),
+  // the same in both themes. Its lightness only goes up, so the order reads without a legend, also for the colour blind
+  var VIRIDIS = [[68, 1, 84], [72, 40, 120], [62, 73, 137], [49, 104, 142], [38, 130, 142], [31, 158, 137], [53, 183, 121], [110, 206, 88], [181, 222, 43], [253, 231, 37]];
   function heatAt(stops, f) {
     var x = Math.max(0, Math.min(1, f)) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), t = x - i;
     return stops[i].map(function (v, j) { return Math.round(v + (stops[i + 1][j] - v) * t); });
   }
   function rgb(c) { return 'rgb(' + c.join(',') + ')'; }
-  /** The chips in these boxes coloured by countOf(key), each against the most used among them (skip: keys left grey). */
+  /** How light a colour is to the eye (0 to 1). */
+  function lightness(c) {
+    var l = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+  }
+  /** The chips in these boxes coloured by countOf(key), from the least used among them to the most (skip: keys left grey). */
   function heatChips(boxes, countOf, skip) {
-    var chips = [], most = 1;
+    var chips = [];
     boxes.forEach(function (b) {
       Array.prototype.forEach.call(b.querySelectorAll('.label-chip[data-key]'), function (c) {
         var k = c.getAttribute('data-key');
-        if (skip && skip(k)) return;
-        var n = countOf(k) || 0;
-        chips.push([c, n]); if (n > most) most = n;
+        if (!skip || !skip(k)) chips.push([c, Math.log(1 + (countOf(k) || 0))]);   // (by the logarithm: one keyword on most papers does not leave all the others alike)
       });
     });
+    var all = chips.map(function (x) { return x[1]; }), low = Math.min.apply(null, all), span = Math.max.apply(null, all) - low;
     chips.forEach(function (x) {
-      // (by the logarithm: one keyword on most papers does not leave all the others alike)
-      var f = Math.log(1 + x[1]) / Math.log(1 + most), n = heatAt(HEAT_N, f), d = heatAt(HEAT_D, f);
-      x[0].style.setProperty('--heat-n', rgb(n));
-      x[0].style.setProperty('--edge-n', rgb(n.map(function (v) { return Math.round(v + (255 - v) * 0.24); })));
-      x[0].style.setProperty('--heat-d', rgb(d));
-      x[0].style.setProperty('--edge-d', rgb(d.map(function (v) { return Math.round(v * 0.82); })));
+      var c = heatAt(VIRIDIS, span ? (x[1] - low) / span : 0.4);   // (all alike: one quiet blue)
+      x[0].style.setProperty('--heat', rgb(c));
+      x[0].style.setProperty('--heat-ink', lightness(c) > 0.19 ? '#14161d' : '#ffffff');   // (whichever reads better on it)
+      x[0].style.setProperty('--heat-e', rgb(c.map(function (v) { return Math.round(v + (255 - v) * 0.24); })));
     });
   }
 

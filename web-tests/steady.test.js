@@ -85,6 +85,9 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
 
   // ---- the chips' colours: the more papers, the brighter (night); alike for as many
   const heat = await page.evaluate(() => { const lum = (t) => { const e = [...document.querySelectorAll('.view-folders .label-chip')].filter((x) => x.textContent === t)[0]; const m = getComputedStyle(e).backgroundColor.match(/\d+/g).map(Number); return Math.round(m[0] * .3 + m[1] * .59 + m[2] * .11); }; return [lum('Sleep'), lum('Theme 3'), lum('Theme 4')]; });
+  const seenOn = await page.$$eval('.view-folders .kw-page1 .label-chip[style*="--heat"]', (n) => n.map((c) => { const s = getComputedStyle(c), L = (t) => { const l = t.match(/\d+/g).slice(0, 3).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; }, a = L(s.backgroundColor), b = L(s.color); return [c.textContent, s.backgroundColor, (Math.max(a, b) + .05) / (Math.min(a, b) + .05)]; }));
+  ok(seenOn.some((x) => x[0] === 'Sleep' && x[1] === 'rgb(253, 231, 37)') && seenOn.some((x) => x[1] === 'rgb(68, 1, 84)'), 'viridis: the most papers yellow, the fewest dark purple');
+  ok(seenOn.every((x) => x[2] >= 4.4), 'every name reads well on its colour (contrast at least ' + Math.min(...seenOn.map((x) => x[2])).toFixed(1) + ')');
   ok(heat[0] > heat[1] + 25 && heat[1] === heat[2], 'Sleep (20 papers) brighter than Theme 3 and Theme 4 (1 each): ' + heat);
 
   // ---- the most papers first, No concept last
