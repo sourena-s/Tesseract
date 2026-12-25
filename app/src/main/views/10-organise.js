@@ -1107,7 +1107,7 @@
      * words: what is typed in the find box (shown: only what has it, unless what it hangs under has it: all).
      */
     /** How many papers, small, in brackets (in edit mode too: nothing changes but the + chips) (a Concept: with any of its keywords; an alias: that say it). */
-    function countNote(n) { return h('span.tree-count.is-paren', { title: plural(n, 'paper') }, '(' + n + ')'); }
+    function countNote(n) { return !n ? null : h('span.tree-count.is-paren', { title: plural(n, 'paper') }, '(' + n + ')'); }
     function keywordLines(path, w, key, info, words, all) {
       var al = S.aliasesOf(w);
       var shownAl = words.length && !all && !hit(words, [fk(w)]) ? al.filter(function (a) { return hit(words, [fk(a)]); }) : al;
