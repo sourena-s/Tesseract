@@ -215,8 +215,7 @@ const NET = `window.__netFn = { status: function (b, net) { var m = net.members[
   await page.evaluate(() => { const k = document.querySelector('.view-folders .split-knob.is-right'); k.click(); k.click(); }); await wait(450);
   ok(await st() === 'down*', 'two clicks for one touch count once');
   await grip();
-  // the topic: a slider above the timeline (no button beside the search box)
-  ok(!(await page.$('.view-folders .topic-btn')) && !!(await page.$('.view-folders .lib-span.is-right .lib-span-tick:text-is("Journals")')), 'the topic slider at the right of the chips, no topic button');
+  ok(!(await page.$('.view-folders .topic-btn')) && (await page.$$('.view-folders .topic-dot')).length === 3, 'a dot for each topic above the chips, no topic button');
 
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   console.log('search-kw-sync: ' + passed + ' passed, ' + failed + ' failed');

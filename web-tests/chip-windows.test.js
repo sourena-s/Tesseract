@@ -1,5 +1,5 @@
 /*
- * The chip windows at the top of the Personal library: up and down only (no sideways give), the cross held in place
+ * The chip windows at the top of the Personal library: the list up and down only (sideways: the next topic), the cross held in place
  * while the chips scroll, chips 5px apart side by side and row to row, compact with no letter touching the border, the same size on and off, and
  * the label no bolder when on. Run: node web-tests/chip-windows.test.js
  */
@@ -35,16 +35,16 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   ok(on[0].w === off[0].w, 'the label no bolder when on (' + off[0].w + ' -> ' + on[0].w + ')');
   const page1 = '.view-folders .kw-page1';
   const inner = page1 + ' .filter-body';
-  ok(await page.$eval(inner, (p) => getComputedStyle(p).touchAction) === 'pan-y', 'the chips move up and down only');
+  ok(await page.$eval(inner, (p) => getComputedStyle(p).touchAction) === 'pan-x pan-y', 'the chips scroll up and down; sideways the finger takes the topics');
   const side = await page.$eval(inner, async (p) => { p.scrollLeft = 20; await new Promise((r) => setTimeout(r, 50)); return p.scrollLeft; });
-  ok(side === 0, 'never sideways (' + side + ')');
+  ok(side === 0, 'the list itself never sideways (' + side + ')');
   ok(await page.$eval(page1, (p) => getComputedStyle(p).overflowY) === 'hidden' && await page.$eval(inner, (p) => p.offsetWidth === p.clientWidth && getComputedStyle(p).scrollbarWidth === 'none'), 'no scroll bars');
   ok(await page.$eval(inner, async (p) => { p.scrollTop = 40; await new Promise((r) => setTimeout(r, 100)); return p.scrollTop; }) > 0, 'the chips scroll');
   ok(!(await page.isVisible(page1 + ' .kw-head')), 'nothing hovers over the chips');
   // every topic: the split in the same place, the cross the same and in the same place
   const look = () => page.evaluate(() => { const c = document.querySelector('.view-folders .ribbon .chip-all').getBoundingClientRect(); return [Math.round(c.right), Math.round(document.querySelector('.view-folders .fold-handle').getBoundingClientRect().top)].join(); });
   const seen = [];
-  for (const t of ['Journals', 'Authors', 'Keywords']) { await page.locator('.view-folders .lib-span-tick', { hasText: t }).click({ force: true }); await wait(500); seen.push(await look()); }
+  for (const t of ['Journals', 'Authors', 'Keywords']) { await page.click('.view-folders .topic-dot[aria-label=' + t + ']'); await wait(500); seen.push(await look()); }
   ok(seen.every((x) => Math.abs(parseInt(x, 10) - parseInt(seen[0], 10)) <= 6 && x.split(',')[1] === seen[0].split(',')[1]), 'every topic: the split fixed, All / None in the same place on it (' + seen + ')');
   // the toggle: a tap folds the open chips, and opens them again; no grip lines
   ok(!(await page.$('.view-folders .fold-grip-bar')), 'no grip lines');
