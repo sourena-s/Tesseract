@@ -654,6 +654,8 @@
       nodes.forEach(function (x) { if (x) row.appendChild(x); });
       return row;
     }
+    /** One of the first lines, which name the levels: far enough apart for a finger. */
+    function levelLine(depth, last, nodes) { var row = line(depth, last, nodes); row.classList.add('is-level'); return row; }
     /**
      * In edit mode, after a Concept, a keyword or an alias: the move icon. Tapped: a green Move here at each place it can
      * go, at its own level or one above or below (tapped again: not moving).
@@ -1159,7 +1161,7 @@
       // the first lines name the levels; in edit mode they are + Concept and + keyword
       lastTop = false;
       var levels = !only && (editing || !words.length);
-      if (levels) out.appendChild(line(0, false, [!editing ? levelChip('Concept', 1) : adder('concept', 'Concept', 'Concept name', function (v) {
+      if (levels) out.appendChild(levelLine(0, false, [!editing ? levelChip('Concept', 1) : adder('concept', 'Concept', 'Concept name', function (v) {
         var n = clean(v);
         if (!n) return false;
         if (S.concepts().some(function (x) { return sameName(x.name, n); })) { D.toast('There is a Concept with that name'); return false; }
@@ -1169,10 +1171,10 @@
       })]));
       // and a branch of it + keyword: a keyword (in no Concept until it is moved to one)
       if (levels) {
-        out.appendChild(line(1, true, [!editing ? levelChip('keyword', 2) : adder('loose0', 'keyword', 'Keyword', addLoose)]));
+        out.appendChild(levelLine(1, true, [!editing ? levelChip('keyword', 2) : adder('loose0', 'keyword', 'Keyword', addLoose)]));
         // (and the level under it, only named: an alias is added under its own keyword)
         lastKw = true;
-        out.appendChild(line(2, true, [h('span.tree-level-name', 'alias')]));
+        out.appendChild(levelLine(2, true, [h('span.tree-level-name', 'alias')]));
         lastKw = false;
       }
       // (moving: up to a Concept of its own, by In no Concept at the bottom: a dashed + New Concept)

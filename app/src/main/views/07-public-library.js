@@ -17,7 +17,7 @@
     }
     // a tap: folded up opens to the middle; the middle folds up; all the way down comes back to the middle
     var fold = foldHandle(function () { setSplit(!filterOpen || splitFull, false); }, ['Keywords', 'Journals', 'Authors'], guard(function (i) {
-      // the topic slider: that page's chips, and the boxes by it
+      // a topic's dot: that page's chips, and the boxes by it
       if (i === feedPage) return;
       var pg = feedPagesNow;
       if (pg && pg.isConnected && pg.clientWidth && pg.slideTo) { pg.slideTo(i); return; }
@@ -52,7 +52,7 @@
     var boxBtn = D.iconButton('groups', 'Show the papers in boxes', guard(function () {
       boxView = !boxView; S.setMeta('public_boxes', boxView ? '1' : ''); draw(lastItems, lastWaiting); body.scrollTop = 0;
     }), 'feed-boxes');
-    // beside it: the network chosen in the reading network (if any), shown in place of the chips and the topic slider
+    // beside it: the network chosen in the reading network (if any), shown in place of the chips and their topics
     var netOn = S.getMeta('public_net_on', '') === '1', netPick = null;
     var netBtn = D.iconButton('network', 'Show the network', guard(function () {
       netOn = !netOn; netPick = null; S.setMeta('public_net_on', netOn ? '1' : '');
@@ -76,7 +76,7 @@
     function startSpan() { return demo || root.__feedAnyTime ? 0 : 31; }
     var feedSpan = spanSlider(spanAt(startSpan()), function (i) { if (SPANS[i][0] === within) return; within = SPANS[i][0]; draw(lastItems, lastWaiting); body.scrollTop = 0; });
     // the chips on top, then how recent, just above the papers
-    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow), feedSpan.node, fold.topics);
+    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', fold.pager, cloud, timeRow), feedSpan.node);
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
     emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
     var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
@@ -646,14 +646,12 @@
       var pages = h('div.kw-pages.feed-pages', secs.map(function (sec, i) { return holdHead(h('div.kw-page' + (i ? '.kw-page' + (i + 1) : '.kw-page1'), sec)); }));
       if (feedPage < 0) feedPage = 0;
       fold.label(PAGE_NAMES[feedPage]);
-      var pager = h('div.lib-pager', { 'aria-hidden': 'true' }, secs.map(function (x, i) { return h('span', { 'class': i === feedPage ? 'is-on' : '' }); }));
       pages.addEventListener('scroll', function () {
         var i = Math.round(pages.scrollLeft / (pages.clientWidth || 1));
         if (i === feedPage || i < 0 || i >= secs.length) return;
         feedPage = i;
         kwRow.node.classList.toggle('is-muted', (filterOpen || chipsAway) && i === 0 && !simple());
         fold.label(PAGE_NAMES[i]);
-        Array.prototype.forEach.call(pager.children, function (d, j) { d.classList.toggle('is-on', j === i); });
       }, { passive: true });
       // once the strip has stopped (drawing mid-swipe would stop it): the papers below follow the page; the chips
       // stay as they are (they do not change with the page), so nothing flashes
@@ -668,8 +666,6 @@
       fold.allFrom(function () { var pg = !(netOn && !simple()) && feedPagesNow && feedPagesNow.children[feedPage]; return pg ? pg.querySelector('.filter-all') : null; });
       // each chip's colour: how many of these papers have it (No concept stays grey)
       Array.prototype.forEach.call(pages.children, function (pg) { heatChips([pg], function (k) { return used[k]; }, function (k) { return k === NONE_P; }); });
-      // the page dots above the chips, so the swipe is seen before the chips
-      cloud.appendChild(pager);
       cloud.appendChild(h('div.feed-filters', h('div.filter-secs', pages)));
       // drawn again on the page shown, at once and without animating there (else a tap shows Concepts for a moment,
       // then a fast swipe back); again a moment later if it was not laid out yet (the tab hidden)

@@ -33,15 +33,15 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await page.click('.tab[data-root=feed]'); await page.click('.tab[data-root=folders]'); await wait(500);
   const F = '.view-folders ', grip = async () => { await page.click(F + '.split-knob.is-right'); await wait(450); };
   for (let i = 0; i < 3 && !(await page.$('.view-folders.split-full')); i++) await grip();
-  const seen = () => page.evaluate(() => { const v = document.querySelector('.view-folders'), g = (q) => { const e = v.querySelector(q); return e.offsetHeight > 0 ? 1 : 0; }; return [g('.lib-span.is-left'), g('.lib-span.is-right'), g('.star-pick'), g('.split-knob')].join(''); });
-  ok(await seen() === '1111', 'at the bottom: the chips with both sliders and the grips, as they were: ' + await seen());
+  const seen = () => page.evaluate(() => { const v = document.querySelector('.view-folders'), g = (q) => { const e = v.querySelector(q); return e.offsetHeight > 0 && !e.closest('.labels-top:not(.is-open)') ? 1 : 0; }; return [g('.lib-span.is-left'), g('.topic-dot'), g('.star-pick'), g('.split-knob')].join(''); });
+  ok(await seen() === '1111', 'at the bottom: the chips with the time slider, the dots and the grips, as they were: ' + await seen());
   await grip();
   ok(await seen() === '1111', 'up again: all there');
 
   // ---- the sliders beside the chips; the grips at the ends of the line; never so low that the sliders' words touch
-  const place = await page.evaluate(() => { const v = document.querySelector('.view-folders'), b = (q) => v.querySelector(q).getBoundingClientRect(), c = b('.kw-page1 .label-chip'), l = b('.lib-span.is-left'), r = b('.lib-span.is-right'), h = b('.fold-handle'), k = b('.split-knob.is-left'), m = b('.split-knob.is-right');
-    return l.right <= c.left && r.left >= c.right && l.left < 20 && r.right > innerWidth - 20 && k.left < 5 && m.right > innerWidth - 5 && Math.abs((k.top + k.bottom) / 2 - (h.top + h.bottom) / 2) < 2; });
-  ok(place, 'how recent at the left, the topic at the right, a grip at each end of the line');
+  const place = await page.evaluate(() => { const v = document.querySelector('.view-folders'), b = (q) => v.querySelector(q).getBoundingClientRect(), c = b('.kw-page1 .label-chip'), l = b('.lib-span.is-left'), h = b('.fold-handle'), k = b('.split-knob.is-left'), m = b('.split-knob.is-right');
+    return l.right <= c.left && l.left < 20 && b('.kw-pages').right > innerWidth - 20 && b('.topic-dot').bottom <= c.top && k.left < 5 && m.right > innerWidth - 5 && Math.abs((k.top + k.bottom) / 2 - (h.top + h.bottom) / 2) < 2; });
+  ok(place, 'how recent at the left, the dots above the chips, which go to the right edge, a grip at each end of the line');
   const drag = async (y) => { const k = await page.locator(F + '.split-knob.is-right').boundingBox(); await page.mouse.move(k.x + 16, k.y + 18); await page.mouse.down(); await page.mouse.move(k.x + 16, (k.y + y) / 2, { steps: 5 }); await page.mouse.move(k.x + 16, y, { steps: 5 }); await page.mouse.up(); await wait(400); };
   const gaps = () => page.evaluate(() => [...document.querySelectorAll('.view-folders .lib-span')].map((s) => { const b = [...s.querySelectorAll('.lib-span-tick:not(.is-on), .lib-span-knob')].map((x) => x.getBoundingClientRect()).sort((x, y) => x.top - y.top); return Math.min.apply(null, b.slice(1).map((r, i) => r.top - b[i].bottom)); }));
   await drag(400); await drag(130);

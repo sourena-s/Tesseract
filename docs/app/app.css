@@ -1502,9 +1502,6 @@ button.badge-preprint.is-link { background: color-mix(in srgb, #9B8CFF 16%, tran
 .kw-page { padding-left: 10px; }
 .kw-page.kw-page1 { flex-basis: calc(100% - 10px); padding-right: 8px; }
 /* the page dots sit above the chips */
-.lib-pager { display: flex; justify-content: center; gap: 5px; margin: 2px 0 5px; }
-.lib-pager span { width: 5px; height: 5px; border-radius: 50%; background: var(--text-3); opacity: .35; }
-.lib-pager span.is-on { opacity: 1; background: var(--amber); }
 
 /* Concepts: drawn as keyword chips (no @) */
 .kw-chip.kw-concept { background: color-mix(in srgb, var(--c) 16%, transparent); color: color-mix(in srgb, var(--c) 85%, white); font-weight: inherit; }
@@ -2003,7 +2000,6 @@ html[data-theme="day"] .panel-buttons .panel-other, html[data-theme="day"] .pane
 .panel-note-x[hidden] { display: none; }
 .panel-note-x:active { opacity: .6; }
 /* the topic window: its name on the row of the page dots, the chips right under */
-.lib-pager { display: none; }
 .kw-page, .filter-secs .kw-page { padding-top: 0; }
 .filter-panel .kw-page .filter-head.is-toggle { padding-top: 0; padding-bottom: 1px; }
 /* the panel open (sharing): a bright yellow outline in both libraries; the green line's hint hides */
@@ -2203,10 +2199,7 @@ html[data-theme="day"] .year-chip { --on: #55555c; }
 .filter-head.kw-head .filter-box { color: var(--text); opacity: 1; }
 .filter-head.kw-head .filter-box.is-idle { opacity: .7; }
 /* the topics: one page at a time, chosen with the slider (no swiping); the new page's chips come in from a little above */
-.kw-pages { overflow-x: hidden; scroll-snap-type: none; touch-action: pan-y; transition: none; }
-.kw-page.is-entering > * { animation: topic-in .22s ease-out; }
-@keyframes topic-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .kw-page.is-entering > * { animation: none; } }
+.kw-pages { transition: none; }
 /* the separator: the topic slider, then one wide arrow under it (the whole width), then (topics open) a thick line */
 
 
@@ -2266,7 +2259,7 @@ html[data-theme="day"] .rg-ring { stroke: #1e8e3e; }
 
 /* the chip windows at the top of both libraries: up and down only (no sideways give), the cross held in place (views.js
    holdHead); a label is not bolder when on */
-.kw-page { touch-action: pan-y; overscroll-behavior-x: none; }
+.kw-page { touch-action: pan-x pan-y; }
 .lib-top .label-cloud, .view-feed .label-cloud.filter-body { column-gap: 2.5px !important; row-gap: 2.5px !important; }
 .lib-top .label-chip.is-on, .feed-filters .label-chip.is-on, .label-chip.is-on, .chip.is-on { font-weight: inherit !important; }
 /* compact chips: the text's own line and 1px round it, nothing more; on, the border is 1px thicker and the padding 1px
@@ -2307,7 +2300,7 @@ html[data-theme="day"] .rg-ring { stroke: #1e8e3e; }
    help; no scroll bars, neither down the side nor across */
 .kw-page { overflow: hidden !important; display: flex; flex-direction: column; }
 .kw-page > .filter-sec { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.kw-page .filter-sec > .filter-body, .kw-page .filter-sec > .label-cloud { flex: 0 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; }
+.kw-page .filter-sec > .filter-body, .kw-page .filter-sec > .label-cloud { flex: 0 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: auto contain; touch-action: pan-x pan-y; }
 .kw-pages, .kw-page, .kw-page .filter-body, .kw-page .label-cloud { scrollbar-width: none; -ms-overflow-style: none; }
 .kw-pages::-webkit-scrollbar, .kw-page::-webkit-scrollbar, .kw-page .filter-body::-webkit-scrollbar, .kw-page .label-cloud::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
@@ -2316,9 +2309,6 @@ html[data-theme="day"] .rg-ring { stroke: #1e8e3e; }
 .kw-pages { height: calc((100vh - 150px) / 3 - 40px) !important; height: calc((100dvh - 150px) / 3 - 40px) !important; min-height: 44px; align-items: stretch !important; }
 .kw-page { height: 100%; max-height: none !important; }
 .kw-page1 { flex-basis: 100% !important; padding-right: 0 !important; }
-.kw-page.is-entering > * { animation: none !important; }
-.kw-page.is-entering .filter-body { animation: topic-in .22s ease-out; }
-@media (prefers-reduced-motion: reduce) { .kw-page.is-entering .filter-body { animation: none; } }
 
 .read-warn { margin: 2px 0 10px; font-size: var(--fs-m); color: var(--danger); }
 
@@ -3399,26 +3389,21 @@ html[data-theme="day"] { --concept-ink: #111217; --kw-ink: #4a4d59; }
    the left, the topic (its words turned) at the right. They come and go with the chips; their height is their own
    (--rails, measured): the split, dragged up, goes over them. */
 .labels-top.filter-panel { position: relative; }
-.labels-top.filter-panel.is-open { min-height: min(var(--rails, 216px), calc(100% - 100px)) !important; padding: 4px 30px 0 50px !important; }
+.labels-top.filter-panel.is-open { min-height: min(var(--rails, 216px), calc(100% - 100px)) !important; padding: 0 8px 0 50px !important; }
 .view.split-free > .labels-top.filter-panel.is-open { min-height: 0 !important; }
 .view-feed.is-net .labels-top.filter-panel.is-open { padding-right: 8px !important; }
 .view.split-free > .labels-top.filter-panel.is-open { flex-shrink: 1 !important; }
 .lib-span { position: absolute; top: 5px; height: calc(var(--rails, 216px) - 10px); touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
 .lib-span.is-left { left: 5px; width: 42px; }
-.lib-span.is-right { right: 3px; width: 24px; }
-.labels-top.filter-panel:not(.is-open) > .lib-span, .view-feed.is-net .lib-span.is-right { display: none; }
+.labels-top.filter-panel:not(.is-open) > .lib-span { display: none; }
 .lib-span-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: color-mix(in srgb, var(--text-3) 26%, transparent); pointer-events: none; }
 .lib-span-ticks { position: absolute; left: 0; right: 0; top: 9px; bottom: 9px; }
-.lib-span.is-right .lib-span-ticks { top: 10px; bottom: 10px; }
 .lib-span-tick { position: absolute; left: 50%; padding: 1px 0; border: 0; background: var(--bg); color: var(--text-3); font: inherit; font-size: var(--fs-xs); line-height: 16px; white-space: nowrap; cursor: pointer; }
-.lib-span.is-right .lib-span-tick, .lib-span.is-right .lib-span-knob { writing-mode: vertical-rl; }
-.lib-span.is-right .lib-span-tick { padding: 0 1px; }
 .lib-span-tick:hover { color: var(--text); }
 .lib-span-tick.is-on { visibility: hidden; }
 .lib-span-knob { position: absolute; left: 50%; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 9px; background: #aeb0ba; color: #0e0f13;
   font-size: var(--fs-xs); font-weight: 600; line-height: 18px; white-space: nowrap; pointer-events: none; transition: top .18s ease, transform .18s ease; }
 .lib-span.is-left .lib-span-knob { width: 42px; height: 18px; }
-.lib-span.is-right .lib-span-knob { width: 18px; padding: 7px 0; font-weight: 500; }
 html[data-theme="day"] .lib-span-knob { background: #4a4d59; color: #ffffff; }
 .lib-span-input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 .lib-span:has(.lib-span-input:focus-visible) .lib-span-knob { outline: 2px solid var(--text-2); outline-offset: 1px; }
@@ -3518,3 +3503,27 @@ html[data-theme="day"] .pcard-toolwin .pcard-pre:not(.is-none) { color: #5B49C9;
 html[data-theme="day"] .pcard-toolwin .pcard-pre.is-have { background: #6A58D6; color: #fff; }
 .pcard-head .pcard-pre { display: none; }
 @media (prefers-reduced-motion: reduce) { .pcard-pre .pdf-bar { animation: none; width: 100%; opacity: .5; } }
+
+/* the topics (Keywords, Journals, Authors): the chips are swiped to the left or the right; a dot for each says which shows */
+.lib-pager { display: flex; justify-content: center; flex: none; height: 13px; margin: 0; }
+.topic-dot { position: relative; flex: none; width: 18px; height: 13px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.topic-dot::before { content: ''; position: absolute; left: 6px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); opacity: .45; transition: opacity .15s ease, background .15s ease; }
+.topic-dot::after { content: ''; position: absolute; left: 0; right: 0; top: -6px; bottom: -4px; }
+.topic-dot.is-on::before { background: var(--text); opacity: 1; }
+.topic-dot:hover::before { opacity: 1; }
+.view-feed.is-net .lib-pager { display: none; }
+
+/* the Tree's first lines (Concept, keyword, alias): far apart, each easily tapped */
+.kw-tree .tree-line.is-level { --tree-h: 40px; align-items: center; }
+.kw-tree .tree-line.is-level > .label-chip.tree-add { position: relative; height: 24px; padding: 0 10px; line-height: 22px; border-radius: 6px; }
+.kw-tree .tree-line.is-level > .label-chip.tree-add::before { content: ''; position: absolute; left: -8px; right: -14px; top: -8px; bottom: -8px; }
+.kw-tree .tree-line.is-level > .tree-add-box { align-self: center; height: 24px; display: inline-flex; align-items: center; }
+.kw-tree .tree-line.is-level > .tree-add-box .org-chip-edit { height: 24px !important; padding: 0 10px !important; line-height: 22px !important; border-radius: 6px !important; }
+.kw-tree .tree-line.is-level > .tree-add-box .org-kw-ok, .kw-tree .tree-line.is-level > .tree-add-box .org-kw-no { width: 28px !important; height: 28px !important; }
+
+/* a chip's window: its scrollbar at the very edge, the buttons left of it (they do not scroll) */
+.concept-window .cw-body { margin-right: -46px; padding-right: 46px; scrollbar-gutter: auto; }
+.concept-window .cw-tools, .concept-window .tree-toolbox { z-index: 2; right: 11px !important; }
+.concept-window .cw-body::-webkit-scrollbar { width: 6px; }
+.concept-window .cw-body::-webkit-scrollbar-thumb { border-radius: 3px; background: color-mix(in srgb, var(--text-3) 60%, transparent); }
+.concept-window .cw-body::-webkit-scrollbar-track { background: transparent; }

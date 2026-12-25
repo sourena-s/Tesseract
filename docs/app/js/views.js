@@ -430,7 +430,7 @@
       watch: function () { var p = roots.folders.peek(); return String(p.boxes) + String(p.added); },
       prep: function () { tourLib({ clear: true }); } },
     { tab: 'folders', sel: '.view-folders .kw-pages', title: 'Topics',
-      text: 'Create keywords to sort and find papers faster. "Concepts" are meta-keywords that group several keywords; for example, the Concept "Neurodegeneration" can include Alzheimer\u2019s, Parkinson\u2019s and ALS. Tap a keyword to toggle. Use the slider at the right of the chips for other topics, including journals and authors. The brighter a chip, the more papers have it.',
+      text: 'Create keywords to sort and find papers faster. "Concepts" are meta-keywords that group several keywords; for example, the Concept "Neurodegeneration" can include Alzheimer\u2019s, Parkinson\u2019s and ALS. Tap a keyword to toggle. Swipe the chips to the left for other topics: journals, then authors (or tap a dot above them). The brighter a chip, the more papers have it.',
       tryIt: 'Try it: tap Neurodegeneration, then swipe sideways here to see the keywords.',
       watch: function () { var p = roots.folders.peek(); return p.path + '/' + p.page; },
       prep: function () { tourLib({ clear: true, open: true, page: 0 }); } },
@@ -6650,7 +6650,7 @@
     }
     // a tap: folded up opens to the middle; the middle folds up; all the way down comes back to the middle
     var fold = foldHandle(function () { setSplit(!filterOpen || splitFull, false); }, ['Keywords', 'Journals', 'Authors'], guard(function (i) {
-      // the topic slider: that page's chips, and the boxes by it
+      // a topic's dot: that page's chips, and the boxes by it
       if (i === feedPage) return;
       var pg = feedPagesNow;
       if (pg && pg.isConnected && pg.clientWidth && pg.slideTo) { pg.slideTo(i); return; }
@@ -6685,7 +6685,7 @@
     var boxBtn = D.iconButton('groups', 'Show the papers in boxes', guard(function () {
       boxView = !boxView; S.setMeta('public_boxes', boxView ? '1' : ''); draw(lastItems, lastWaiting); body.scrollTop = 0;
     }), 'feed-boxes');
-    // beside it: the network chosen in the reading network (if any), shown in place of the chips and the topic slider
+    // beside it: the network chosen in the reading network (if any), shown in place of the chips and their topics
     var netOn = S.getMeta('public_net_on', '') === '1', netPick = null;
     var netBtn = D.iconButton('network', 'Show the network', guard(function () {
       netOn = !netOn; netPick = null; S.setMeta('public_net_on', netOn ? '1' : '');
@@ -6709,7 +6709,7 @@
     function startSpan() { return demo || root.__feedAnyTime ? 0 : 31; }
     var feedSpan = spanSlider(spanAt(startSpan()), function (i) { if (SPANS[i][0] === within) return; within = SPANS[i][0]; draw(lastItems, lastWaiting); body.scrollTop = 0; });
     // the chips on top, then how recent, just above the papers
-    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow), feedSpan.node, fold.topics);
+    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', fold.pager, cloud, timeRow), feedSpan.node);
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
     emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
     var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
@@ -7279,14 +7279,12 @@
       var pages = h('div.kw-pages.feed-pages', secs.map(function (sec, i) { return holdHead(h('div.kw-page' + (i ? '.kw-page' + (i + 1) : '.kw-page1'), sec)); }));
       if (feedPage < 0) feedPage = 0;
       fold.label(PAGE_NAMES[feedPage]);
-      var pager = h('div.lib-pager', { 'aria-hidden': 'true' }, secs.map(function (x, i) { return h('span', { 'class': i === feedPage ? 'is-on' : '' }); }));
       pages.addEventListener('scroll', function () {
         var i = Math.round(pages.scrollLeft / (pages.clientWidth || 1));
         if (i === feedPage || i < 0 || i >= secs.length) return;
         feedPage = i;
         kwRow.node.classList.toggle('is-muted', (filterOpen || chipsAway) && i === 0 && !simple());
         fold.label(PAGE_NAMES[i]);
-        Array.prototype.forEach.call(pager.children, function (d, j) { d.classList.toggle('is-on', j === i); });
       }, { passive: true });
       // once the strip has stopped (drawing mid-swipe would stop it): the papers below follow the page; the chips
       // stay as they are (they do not change with the page), so nothing flashes
@@ -7301,8 +7299,6 @@
       fold.allFrom(function () { var pg = !(netOn && !simple()) && feedPagesNow && feedPagesNow.children[feedPage]; return pg ? pg.querySelector('.filter-all') : null; });
       // each chip's colour: how many of these papers have it (No concept stays grey)
       Array.prototype.forEach.call(pages.children, function (pg) { heatChips([pg], function (k) { return used[k]; }, function (k) { return k === NONE_P; }); });
-      // the page dots above the chips, so the swipe is seen before the chips
-      cloud.appendChild(pager);
       cloud.appendChild(h('div.feed-filters', h('div.filter-secs', pages)));
       // drawn again on the page shown, at once and without animating there (else a tap shows Concepts for a moment,
       // then a fast swipe back); again a moment later if it was not laid out yet (the tab hidden)
@@ -8790,57 +8786,71 @@
   function cancelPaced(key) { pacedSeq[key] = (pacedSeq[key] || 0) + 1; }
 
   /**
-   * The strip of topic pages, one shown at a time: chosen with the topic slider or its names (not swiped). As high as
-   * the page shown. pages.slideTo(i): that page at once, its chips coming in from a little above (a short fade);
-   * pages.onSettle(cb): cb once the page has changed (the papers below follow then).
+   * The strip of topic pages (Keywords, Journals, Authors) side by side, one shown at a time: swiped to the left or the
+   * right. It follows the finger by the browser's own scrolling; let go, it goes on to the next page (a sixth of the way
+   * is enough, or a flick) or back. pages.slideTo(i): to that page (a dot tapped), as quick; pages.onSettle(cb): cb once it stands still on another page (the papers below follow then, not
+   * while it moves).
    */
   function fitPages(pages) {
-    var settled = [];
-    function shown() {
-      var kids = pages.children, x0 = kids[0].offsetLeft, at = pages.scrollLeft, i = 0;
-      while (i < kids.length - 1 && kids[i + 1].offsetLeft - x0 <= at + 1) i++;
-      return i;
+    var settled = [], lastShown = 0, timer = 0, frame = 0, touching = false, startAt = 0, trail = [];
+    function placeOf(i) { return pages.children[i].offsetLeft - pages.children[0].offsetLeft; }
+    function shown() { return Math.max(0, Math.min(pages.children.length - 1, Math.round(pages.scrollLeft / (pages.clientWidth || 1)))); }
+    function settle() {
+      root.clearTimeout(timer);
+      if (touching || frame || !pages.children.length || !pages.clientWidth || shown() === lastShown) return;
+      lastShown = shown();
+      settled.forEach(function (cb) { cb(); });
     }
-    function fit() {
-      var kids = pages.children;
-      if (!kids.length || !pages.clientWidth) return;   // not laid out (the tab hidden): measured when it is
-      // as high as an open chip window always is, whichever topic and however few chips (app.css): the split stays put
-      if (pages.style.height) pages.style.height = '';
-    }
+    function soon() { root.clearTimeout(timer); timer = root.setTimeout(settle, 110); }
     pages.onSettle = function (cb) { settled.push(cb); };
     pages.slideTo = function (i) {
-      var kids = pages.children;
-      if (!kids.length) return;
-      i = Math.max(0, Math.min(kids.length - 1, i));
-      var to = kids[i].offsetLeft - kids[0].offsetLeft;
-      if (Math.abs(pages.scrollLeft - to) < 1) return;
-      pages.scrollLeft = to;
-      // the new chips come in: from a little above, fading in (once, each time the page changes)
-      var page = kids[i];
-      page.classList.remove('is-entering');
-      void page.offsetWidth;   // so the animation starts again
-      page.classList.add('is-entering');
-      root.setTimeout(function () { page.classList.remove('is-entering'); }, 260);
-    };
-    // the page changed (the scroll event names it to the library first): the height, then the papers below
-    var lastShown = 0, due = false;
-    pages.addEventListener('scroll', function () {
-      fit();
-      if (!pages.children.length || shown() === lastShown || due) return;
-      due = true;
-      (root.requestAnimationFrame || root.setTimeout)(function () {
-        due = false;
-        lastShown = shown();
-        settled.forEach(function (cb) { cb(); });
+      if (!pages.children.length) return;
+      var to = placeOf(Math.max(0, Math.min(pages.children.length - 1, i))), from = pages.scrollLeft, t0 = 0;
+      root.cancelAnimationFrame(frame); frame = 0;
+      if (Math.abs(from - to) < 1) return;
+      if (root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) { pages.scrollLeft = to; return; }
+      pages.style.scrollSnapType = 'none';   // (else it snaps back at every step; and no scrolling of its own meanwhile)
+      pages.style.overflowX = 'hidden';
+      frame = root.requestAnimationFrame(function step(now) {
+        if (!t0) t0 = now;
+        var k = Math.min(1, (now - t0) / 220);
+        pages.scrollLeft = from + (to - from) * (1 - Math.pow(1 - k, 3));
+        if (k < 1) { frame = root.requestAnimationFrame(step); return; }
+        free(); soon();
       });
+    };
+    function free() { root.cancelAnimationFrame(frame); frame = 0; pages.style.scrollSnapType = ''; pages.style.overflowX = ''; }
+    pages.addEventListener('scroll', soon, { passive: true });
+    pages.addEventListener('scrollend', settle);
+    function note(e) { trail.push([e.timeStamp, e.touches[0].clientX]); if (trail.length > 6) trail.shift(); }
+    pages.addEventListener('touchstart', function (e) {
+      touching = true;
+      if (frame) { var i = shown(); free(); startAt = i; } else startAt = shown();   // (the finger takes over)
+      trail = []; note(e);
     }, { passive: true });
+    pages.addEventListener('touchmove', note, { passive: true });
+    pages.addEventListener('touchend', function (e) {
+      touching = !!(e.touches && e.touches.length);
+      if (touching) return;
+      var w = pages.clientWidth || 1, gone = pages.scrollLeft - startAt * w;
+      if (Math.abs(gone) < 2) { soon(); return; }   // (a tap, or the chips scrolled up or down)
+      // how fast the finger went at the end (px in a millisecond), the way the pages go
+      var a = trail.filter(function (t) { return e.timeStamp - t[0] < 120; })[0], b = trail[trail.length - 1];
+      var v = a && b && b[0] > a[0] ? (a[1] - b[1]) / (b[0] - a[0]) : 0;
+      var on = Math.abs(v) > 0.25 ? (v * gone > 0) : Math.abs(gone) > w / 6;
+      pages.slideTo(startAt + (on ? (gone > 0 ? 1 : -1) : 0));
+    }, { passive: true });
+    pages.addEventListener('touchcancel', function () { touching = false; soon(); }, { passive: true });
+    // turned round, or the window made wider: still on its page
     if (root.ResizeObserver) {
-      var watch = new root.ResizeObserver(function () { if (!pages.isConnected) { watch.disconnect(); return; } fit(); });   // drawn anew: let go of the old pages
-      // the pages only (their chips, or the phone turned): the strip itself changes height here, which is not watched
-      Array.prototype.forEach.call(pages.children, function (k) { watch.observe(k); });
+      var wide = 0, watch = new root.ResizeObserver(function () {
+        if (!pages.isConnected) { watch.disconnect(); return; }   // drawn anew: let go of the old pages
+        var w = pages.clientWidth;
+        if (w && wide && w !== wide && !touching && pages.children[lastShown]) pages.scrollLeft = placeOf(lastShown);
+        if (w) wide = w;
+      });
+      watch.observe(pages);
     }
-    root.setTimeout(fit, 0);
-    return fit;
   }
 
   /**
@@ -8865,11 +8875,6 @@
     };
     return b;
   }
-  /**
-   * The line between the filters and the papers. With topics (names, onPick(i)): a slider like the time slider, its
-   * stops the topics (Concepts, Keywords, Journals, Authors); sliding or tapping it picks the topic, and the wide arrow
-   * under it folds the filters away or opens them. label(name) moves the knob to that topic.
-   */
   // the chip window's height: a third of the tallest the screen has been this way round, not of what the keyboard
   // leaves (the keyboard used to shrink it, and the split moved each time it came and went)
   var tallest = 0, wideAs = 0;
@@ -8891,7 +8896,7 @@
    * folds, near the bottom the chips alone. A tap on a grip (or on an empty place among the chips) has two places only:
    * just under the last chip (no empty space), and the bottom of the screen; each tap goes to the other one.
    * The knob goes faint a few seconds after it was last touched. names: the topics (Keywords, Journals, Authors), on
-   * a slider at the right of the chips. sizes(panel, view, key, setSplit): the chips' box it sizes, its screen, the
+   * swiped between; pager: a dot for each above the chips (tapped, or the arrow keys: that one). sizes(panel, view, key, setSplit): the chips' box it sizes, its screen, the
    * setting that keeps the height, and how to open, fold or go all the way down.
    */
   function foldHandle(onTap, names, onPick) {
@@ -8922,13 +8927,13 @@
       faintT = root.setTimeout(function () { if (!drag) knobs.forEach(function (k) { k.classList.add('is-faint'); }); }, 3000);
     }
     function stored() { var v = sz ? parseInt(S.getMeta(sz.key, ''), 10) : NaN; return v > 0 ? v : null; }
-    /** The height the two sliders need for all their words (larger letters: more): theirs always, and the least a tap leaves. */
+    /** The height the time slider needs for all its words (larger letters: more): its own always, and the least a tap leaves. */
     function least() {
-      var need = 0;
+      var need = 0;   // (at least 190: its words well apart for a finger)
       Array.prototype.forEach.call(sz.panel.querySelectorAll('.lib-span'), function (sp) {
-        var sum = sp.classList.contains('is-right') ? 58 : 36;   // (the turned pill needs room round its word)
+        var sum = 36;
         Array.prototype.forEach.call(sp.querySelectorAll('.lib-span-tick'), function (t) { sum += t.offsetHeight + 3; });
-        if (sp.offsetHeight) need = Math.max(need, sum);
+        if (sp.offsetHeight) need = Math.max(need, sum, 190);
       });
       if (need) sz.view.style.setProperty('--rails', need + 'px');
       return need || parseInt(sz.view.style.getPropertyValue('--rails'), 10) || 206;
@@ -9076,8 +9081,14 @@
       k.addEventListener('pointercancel', end);
       k.addEventListener('click', function (e) { e.preventDefault(); if (!e.detail && sz) tapped(); });   // (Enter or Space; a finger's tap is in end)
     });
-    // the topic (Keywords, Journals, Authors): a slider like the time slider, on the chips' other side
-    var slider = names ? stepSlider(names.map(function (n) { return [n, n]; }), 0, function (i) { slider.paint(i); onPick(i); }, 'Topic', 'right') : null;
+    // the topics (Keywords, Journals, Authors): swiped between; a dot for each says which one shows
+    var pager = names ? h('div.lib-pager', { role: 'group', 'aria-label': 'Topic' }, names.map(function (n, i) {
+      return h('button.topic-dot', { type: 'button', 'aria-label': n, title: n, onclick: guard(function () { onPick(i); }) });
+    })) : null;
+    if (pager) pager.addEventListener('keydown', function (e) {
+      var go = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, at = Array.prototype.indexOf.call(pager.children, e.target), to = pager.children[at + go];
+      if (go && to) { e.preventDefault(); to.focus(); onPick(at + go); }
+    });
     // (no middle button: the knob is tapped to open or fold, and dragged to put the split anywhere)
     var node = names ? h('div.fold-handle.has-topics', knobL, h('span.split-dots', { 'aria-hidden': 'true' }), alls, h('span.split-dots', { 'aria-hidden': 'true' }), knob) : h('div.fold-handle', h('span.fold-line'), knobL, knob);
     // the whole line is the grip (all dots), but for the buttons on it
@@ -9086,9 +9097,12 @@
     node.addEventListener('pointerup', end);
     node.addEventListener('pointercancel', end);
     wake();
-    return { node: node, toggle: tapped, label: function (t) { if (slider) { var i = names.indexOf(t); if (i >= 0) slider.paint(i); } paintAll(); },
+    return { node: node, toggle: tapped, label: function (t) {
+        if (pager) names.forEach(function (n, i) { var d = pager.children[i]; d.classList.toggle('is-on', n === t); d.setAttribute('aria-pressed', n === t ? 'true' : 'false'); });
+        paintAll();
+      },
       alls: alls, chipAll: chipAll, allFrom: function (fn) { allOf = fn; },   // fn(): the shown page's own All / None
-      topics: slider ? slider.node : null,   // (stands at the right of the chips)
+      pager: pager,
       sizes: function (panel, view, key, setSplit) { sz = { panel: panel, view: view, key: key, setSplit: setSplit }; show(stored()); },
       paint: function (open, active, full) {
         var was = place;
@@ -9355,7 +9369,6 @@
   /**
    * A slider of steps, standing beside the chips: items [[word, its label, its value text]] from top to bottom, on a
    * faint line; the knob, a pill, slides over them and takes in the word it is on. onSet(i) when slid or tapped.
-   * side: 'left' (words across) or 'right' (words turned, to be narrow).
    */
   function stepSlider(items, at, onSet, ariaLabel, side) {
     var last = Math.max(1, items.length - 1), now = at;
@@ -9435,7 +9448,7 @@
       // a tap: folded up opens to the middle; the middle folds up; all the way down comes back to the middle
       setSplit(!filterOpen || splitFull, false);
     }, ['Keywords', 'Journals', 'Authors'], guard(function (i) {
-      // the topic slider: that page's chips slide in (the swipe's own way), and the shelves follow
+      // a topic's dot: that page's chips slide in, as with a swipe, and the shelves follow
       if (i === libPage) return;
       var to = kwPages.children[i].offsetLeft - kwPages.children[0].offsetLeft;
       if (kwPages.clientWidth) { kwPages.slideTo(i); return; }   // the scroll does the rest
@@ -9526,9 +9539,7 @@
     }));
     fitPages(kwPages);
     var libPage = 0, pageTimer = null;   // the page shown, which also decides the shelves: Concepts and keywords to begin with
-    var pager = h('div.lib-pager', { 'aria-hidden': 'true' }, PAGES.map(function () { return h('span'); }));
     function paintPager() {
-      Array.prototype.forEach.call(pager.children, function (d, i) { d.classList.toggle('is-on', i === libPage); });
       fold.allFrom(function () { return heads[libPage].allBtn; });
       fold.label(PAGES[libPage][1]);
       muteRow();
@@ -9544,7 +9555,7 @@
     // how recent on top, then the page dots and the chips
     var slider = spanSlider(span, function (i) { setSpan(i); });
     var labelsBox = h('div.labels-top.filter-panel.lib-top',
-      h('div.labels-inner', pager, h('div.feed-filters', h('div.filter-secs', kwPages))), slider.node, fold.topics);
+      h('div.labels-inner', fold.pager, h('div.feed-filters', h('div.filter-secs', kwPages))), slider.node);
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
     emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
     var body = h('div.view-body.paper-list', { role: 'list' });
@@ -10957,6 +10968,8 @@
       nodes.forEach(function (x) { if (x) row.appendChild(x); });
       return row;
     }
+    /** One of the first lines, which name the levels: far enough apart for a finger. */
+    function levelLine(depth, last, nodes) { var row = line(depth, last, nodes); row.classList.add('is-level'); return row; }
     /**
      * In edit mode, after a Concept, a keyword or an alias: the move icon. Tapped: a green Move here at each place it can
      * go, at its own level or one above or below (tapped again: not moving).
@@ -11462,7 +11475,7 @@
       // the first lines name the levels; in edit mode they are + Concept and + keyword
       lastTop = false;
       var levels = !only && (editing || !words.length);
-      if (levels) out.appendChild(line(0, false, [!editing ? levelChip('Concept', 1) : adder('concept', 'Concept', 'Concept name', function (v) {
+      if (levels) out.appendChild(levelLine(0, false, [!editing ? levelChip('Concept', 1) : adder('concept', 'Concept', 'Concept name', function (v) {
         var n = clean(v);
         if (!n) return false;
         if (S.concepts().some(function (x) { return sameName(x.name, n); })) { D.toast('There is a Concept with that name'); return false; }
@@ -11472,10 +11485,10 @@
       })]));
       // and a branch of it + keyword: a keyword (in no Concept until it is moved to one)
       if (levels) {
-        out.appendChild(line(1, true, [!editing ? levelChip('keyword', 2) : adder('loose0', 'keyword', 'Keyword', addLoose)]));
+        out.appendChild(levelLine(1, true, [!editing ? levelChip('keyword', 2) : adder('loose0', 'keyword', 'Keyword', addLoose)]));
         // (and the level under it, only named: an alias is added under its own keyword)
         lastKw = true;
-        out.appendChild(line(2, true, [h('span.tree-level-name', 'alias')]));
+        out.appendChild(levelLine(2, true, [h('span.tree-level-name', 'alias')]));
         lastKw = false;
       }
       // (moving: up to a Concept of its own, by In no Concept at the bottom: a dashed + New Concept)

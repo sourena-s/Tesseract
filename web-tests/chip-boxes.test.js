@@ -41,6 +41,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   const leaves = await page.$$eval('.concept-window .tree-kw', (n) => n.map((c) => c.textContent + (c.classList.contains('is-picked') ? '+' : '')).sort());
   ok(leaves.join() === 'Amyloid+,Tau+', 'Dementia on: its tree in a window, its leaves on: ' + leaves.join());
   ok(await page.$eval('.concept-window', (t) => t.getAttribute('aria-label')) === 'Keywords of Dementia' && !(await page.$('.view-folders .kw-page1 .chip-tree-box')), 'only its window (not Proteins, which shares Tau); nothing opens among the chips');
+  ok(await page.evaluate(() => { const w = document.querySelector('.concept-window'), a = w.getBoundingClientRect(), b = w.querySelector('.cw-body').getBoundingClientRect(), t = w.querySelector('.cw-tools').getBoundingClientRect(); return Math.abs(a.right - w.clientLeft - b.right) < 1 && t.right <= b.right - 8; }), 'its list goes to the window\u2019s edge: the scrollbar there, right of the buttons');
   await page.locator('.concept-window .tree-kw', { hasText: /^Amyloid$/ }).evaluate((c) => c.click()); await wait(500);
   ok(await page.$eval('.view-folders .kw-page1 .label-chip.is-concept[data-key="c:dementia"]', (c) => c.classList.contains('is-part')), 'some of its keywords off: Dementia dashed');
   await tap('Eyes');
@@ -73,22 +74,20 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   for (const k of ['Dementia', 'Eyes']) { await page.locator('.view-feed .feed-pages > :nth-child(1) .label-chip', { hasText: new RegExp('^' + k) }).first().evaluate((c) => c.click()); await wait(500); }
   b = await names('.view-feed');
   ok(JSON.stringify(b) === '["Dementia","Eyes"]', 'Public, Concepts Dementia and Eyes: their two boxes, no Uncategorized (' + b + ')');
-  const at = (v) => page.textContent(v + ' .lib-span.is-right .lib-span-knob');
-  async function tapTopic(v, name) {
-    const t = await page.locator(v + ' .lib-span-tick', { hasText: name }).boundingBox();
-    await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2);
-  }  // the topic is a button beside the search box: tapped through Keywords, Journals, Authors; Journals: chips and boxes by journal
-  ok(!(await page.$('.view-feed .topic-btn')) && !!(await page.$('.view-feed .lib-span.is-right .lib-span-tick:text-is("Journals")')), 'the topic: a slider at the right of the chips, no button beside the search');
+  const at = (v) => page.getAttribute(v + ' .topic-dot.is-on', 'aria-label');
+  const tapTopic = (v, name) => page.click(v + ' .topic-dot[aria-label=' + name + ']');
+  ok(!(await page.$('.lib-span.is-right')) && (await page.$$('.view-feed .topic-dot')).length === 3, 'the topics: no slider, a dot for each');
   if (!(await page.$('.view-feed .fold-handle.is-open'))) { await dragFold(page, '.view-feed', 1); await wait(600); }
   await tapTopic('.view-feed', 'Journals'); await wait(900);
-  ok(await at('.view-feed') === 'Journals' && (await names('.view-feed')).join() === 'Brain', 'the topic slider: Journals, and the boxes by journal');
-  // topics are chosen with the slider, not swiped: a finger swipe on the chips leaves the page as it is; a tap on a
-  // topic shows its page at once, its chips coming in from a little above, the chips not drawn again (no flash)
+  ok(await at('.view-feed') === 'Journals' && (await names('.view-feed')).join() === 'Brain', 'the Journals dot: its chips, and the boxes by journal');
+  // the chips are swiped to the next topic and back (the browser's own scrolling, which snaps to a page): the chips stay,
+  // not drawn again; up and down they scroll as ever
   const cdp = await page.context().newCDPSession(page);
-  async function flick(v, dx) {
+  async function flick(v, dx, slow) {
     const b = await page.locator(v + ' .kw-pages').boundingBox(), x = b.x + b.width / 2, y = b.y + Math.min(20, b.height / 2);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    for (let i = 1; i <= 5; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 5, y }] }); await page.waitForTimeout(16); }
+    for (let i = 1; i <= 5; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 5, y }] }); await page.waitForTimeout(slow || 16); }
+    if (slow) await page.waitForTimeout(200);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   }
 
@@ -97,14 +96,19 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
     if (!(await page.$(v + ' .fold-handle.is-open'))) { await dragFold(page, v, 1); await wait(600); }
     ok(await page.$$eval(v + ' .fold-handle .split-knob', (n) => n.map((k) => k.classList.contains('is-left') ? 'L' : 'R').join('')) === 'LR', v + ': a knob at each end of the line');
     await tapTopic(v, 'Keywords'); await wait(600);
-    const before = await at(v);
-    await flick(v, -120); await wait(600);
-    ok(await at(v) === before, v + ': a swipe on the chips: no page change (' + await at(v) + ')');
-    const chip = await page.$(v + ' .kw-pages .label-chip');
-    await tapTopic(v, 'Journals'); await wait(40);
-    ok(await page.$(v + ' .kw-page.is-entering'), v + ': the new chips come in (an animation)');
-    await wait(700);
-    ok(await at(v) === 'Journals' && await chip.evaluate((c) => c.isConnected), v + ': tapped Journals: its page, the chips not drawn again');
+    const chip = await page.$(v + ' .kw-pages .label-chip'), still = () => page.$eval(v + ' .kw-pages', (p) => Math.abs(p.scrollLeft / p.clientWidth % 1) < .01);
+    await flick(v, -150); await wait(900);
+    ok(await at(v) === 'Journals' && await still(), v + ': swiped to the left: Journals (' + await at(v) + ')');
+    await flick(v, -150); await wait(900); ok(await at(v) === 'Authors' && await still(), v + ': again: Authors');
+    await flick(v, -150); await wait(900); ok(await at(v) === 'Authors', v + ': the last one stays');
+    await flick(v, 150); await wait(900); await flick(v, 150); await wait(900);
+    ok(await at(v) === 'Keywords' && await still() && await chip.evaluate((c) => c.isConnected), v + ': back to the right: Keywords, the chips not drawn again');
+    await flick(v, -30, 60); await wait(500); ok(await at(v) === 'Keywords' && await still(), v + ': hardly moved: back to Keywords');
+    await flick(v, -90, 60); await wait(450); ok(await at(v) === 'Journals' && await still(), v + ': slowly, a quarter of the way: on to Journals');
+    await flick(v, 90, 60); await wait(600);
+    await tapTopic(v, 'Journals'); await wait(330);
+    ok(await at(v) === 'Journals' && await still(), v + ': a dot tapped: there in a third of a second');
+    await wait(400);
   }
   // your own reading logic (Search logic): each author with the quill, each journal with the open book
   await page.evaluate(() => { TESS.store.addFollow({ kind: 'journal', label: 'Brain', oa: 'filter=primary_location.source.id:S1', keywords: [] }); });
