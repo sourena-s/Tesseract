@@ -1,5 +1,7 @@
 # Tesseract
 
+> **Provided as is, without warranty; use at your own risk.** See the [legal notice](#legal-notice).
+
 A reference manager for Android. It takes citation exports from Google Scholar, PubMed, journal sites and other
 reference managers, keeps them in a searchable library on the phone, and stores the article PDFs alongside.
 
@@ -812,3 +814,35 @@ Hidden for now (December 2026): notifications that only confirm what happened, e
 
 Text is set in [STIX Two](https://github.com/stipub/stixfonts) (SIL Open Font License, see
 `app/src/main/assets/www/fonts/STIX-Two-OFL.txt`).
+
+## Legal notice
+
+The app, the web version and the network are covered by the
+[Terms of Use and Privacy Notice](https://sourena-s.github.io/Tesseract/terms.html). If this summary and those terms
+differ, the terms apply. The source code can be read publicly, but that does not grant a licence to it (section 7 of the
+terms); fonts and libraries by others stay under their own licences.
+
+### No warranty
+
+Tesseract, with its source code and documentation, is provided **"as is" and "as available", without warranty of any kind**, express, implied or statutory,
+including any warranty of merchantability, fitness for a particular purpose, accuracy, completeness, title or
+non-infringement. There is no promise that it is free of errors, will keep working, or will be supported or updated.
+You use it at your own risk.
+
+### Limitation of liability
+
+To the fullest extent permitted by applicable law, the author and contributors are not liable for any claim, damages
+or other liability, whether in contract, tort (including negligence) or otherwise, arising from or connected with
+Tesseract or its use. This includes direct, indirect, incidental, special and consequential damages, and loss of data,
+profits, time or research results, even if the possibility of such damage was known.
+
+Nothing in this notice excludes or limits liability that cannot be excluded or limited by law, such as liability for
+intent or gross negligence, or takes away mandatory consumer rights. If part of this notice is found invalid, the rest
+stays in force.
+
+### Content and advice
+
+References, keyword and AI suggestions, retraction notices and other information may be incomplete or wrong: check them
+against the original sources. Tesseract does not give medical, legal or other professional advice. Keep your own backups,
+because data can be lost. You are responsible for having the right to download, store and share papers and PDFs. Services
+that Tesseract looks up or links to are run by others under their own terms, and do not endorse it.
