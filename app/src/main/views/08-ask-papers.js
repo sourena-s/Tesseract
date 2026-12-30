@@ -152,6 +152,7 @@
           var note = ['Answered by ' + ans.name + ' from ' + plural(records.length - ans.failed, 'paper')];
           if (list.length) note.push(found + ' of ' + plural(list.length, 'PDF') + ' found online');
           if (ans.byAbstract && !WEB) note.push(plural(ans.byAbstract, 'paper') + ' read by the abstract only');
+          if (ans.pdfError) note.push('a PDF was not accepted, its text was used instead where it could be read (' + ans.pdfError.replace(/\.$/, '') + ')');
           if (ans.failed) note.push(plural(ans.failed, 'paper') + ' could not be read' + (ans.error ? ' (' + ans.error + ')' : ''));
           a.turns.push({ q: q, a: ans.text, note: note.join('; ') + '. Check it against the papers.' });
           again();

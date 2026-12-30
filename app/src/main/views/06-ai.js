@@ -350,7 +350,7 @@
         h('p.ai-note', 'The paper and the keywords you already use are added after it.'),
         h('button.btn.btn-quiet.btn-small', { type: 'button', onclick: function () { promptBox.value = T.KEYWORD_PROMPT; } }, 'Back to the original')),
       h('details.ai-more', h('summary', 'What is sent'),
-        h('p.ai-note', 'For the one reference: title, journal, year, keywords and abstract, plus your list of keywords; for a summary, Gemini gets the PDF itself and the others the text of its first pages (summaries never use the abstract). When you ask for papers (a library search that starts with : or \\): the title, authors, journal, year and abstract of the papers shown there, or their PDFs if you choose Full texts. Never your notes, and nothing else from the library. Keys are never in exports or backups.'))));
+        h('p.ai-note', 'For the one reference: title, journal, year, keywords and abstract, plus your list of keywords; for a summary, Claude and Gemini get the PDF itself and the others the text of its first pages (summaries never use the abstract). When you ask for papers (a library search that starts with /api): the title, authors, journal, year and abstract of the papers shown there, or their PDFs if you choose Full texts. When you ask about chosen papers: the same, with their PDFs. Never your notes, and nothing else from the library. Keys are never in exports or backups.'))));
     paintRows();
     var view = frame('AI services', null, form,
       h('div.ai-foot', h('button.btn.btn-outline', { type: 'button', onclick: guard(test) }, 'Test'),
