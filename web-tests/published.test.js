@@ -28,7 +28,7 @@ const med = (title, last, doi) => ({ source: 'MED', id: '99', title, doi, pubYea
   page.setDefaultTimeout(5000);
   const add = (o) => page.evaluate((x) => { const id = TESS.store.insert(TESS.model.normalizeRef(Object.assign({ type: 'preprint', authors: ['Smith, Ann'], year: 2024, journal: 'bioRxiv', abstract: 'Words.' }, x)), { priority: x.stars || 0 }); if (x.pdf) TESS.store.setPdf(id, 'pre.pdf', 'pre.pdf', 5); return id; }, o);
   const slow = await add({ title: T.slow, doi: '10.1101/2024.01.01.111111', tags: ['Sleep'], notes: 'Read this', stars: 2, pdf: true });
-  const owl = await add({ title: T.owl, doi: '10.1101/2024.01.01.222222', tags: ['Birds'], pdf: true });
+  const owl = await add({ title: T.owl, doi: '10.1101/2024.01.01.222222', tags: ['Birds'], notes: 'Mine on the preprint', stars: 3, pdf: true });
   const tau = await add({ title: T.tau, doi: '', url: 'https://example.org/tau', tags: ['Tau'] });
   const none = await add({ title: 'Nobody ever published these quiet findings', doi: '10.1101/2024.01.01.999999', tags: ['Tau'] });
   const get = (id) => page.evaluate((i) => TESS.store.get(i), id);
@@ -64,10 +64,15 @@ const med = (title, last, doi) => ({ source: 'MED', id: '99', title, doi, pubYea
   ok(await card(T.owl).locator('.pv-get-published').count() === 1, 'its button is there');
   await card(T.owl).locator('.pv-get-published').click(); d = await dialog(); ok(/Owls hear/.test(d), 'the button asks: ' + d);
   // its published version already in the library: the preprint joins it
-  const other = await page.evaluate((t) => TESS.store.insert({ type: 'article', title: t + ', twice', authors: ['Smith, Ann'], year: 2025, journal: 'Nature Neuroscience', doi: '10.5555/OWL', tags: ['Night'] }, {}), T.owl);
+  const other = await page.evaluate((t) => TESS.store.insert({ type: 'article', title: t + ', twice', authors: ['Smith, Ann'], year: 2025, journal: 'Nature Neuroscience', doi: '10.5555/OWL', tags: ['Night', 'birds'], notes: 'Mine on the paper' }, { priority: 1, pdf: 'own.pdf', pdfName: 'own.pdf', pdfSize: 7 }), T.owl);
+  await page.evaluate((i) => TESS.store.setMeta('public_shares', JSON.stringify({ 'doi:10.1101/2024.01.01.222222': Date.now() })), owl);
+  const day0 = (await get(owl)).added;
   await button('Download and merge'); await wait(700);
   r = await get(other);
-  ok(r && !(await get(owl)) && r.tags.slice().sort().join() === 'Birds,Night' && r.pdf === 'pre.pdf', 'joined to the one in the library: ' + JSON.stringify(r && r.tags));
+  ok(r && !(await get(owl)) && r.tags.slice().sort().join() === 'Birds,Night' || r.tags.slice().sort().join() === 'Night,birds', 'joined to the one in the library, keywords of both: ' + JSON.stringify(r && r.tags));
+  ok(/Mine on the paper/.test(r.notes) && /Mine on the preprint/.test(r.notes) && r.priority === 3 && r.added === day0, 'both notes, the higher stars, the earlier day added: ' + JSON.stringify([r.notes, r.priority]));
+  ok(r.pdf === 'own.pdf' && await calls('deleteFile', 'pre.pdf') === 2, 'its own PDF stays, the preprint\'s goes');
+  ok(await page.evaluate(() => { const o = JSON.parse(TESS.store.getMeta('public_shares')); return Object.keys(o).some((k) => /10.5555.owl/i.test(k)); }), 'shared publicly: still so');
 
   // ---- the edit form of one with no DOI: found by title and author; what was typed is kept
   await again(); await card(T.tau).locator(':scope > .pcard-dots').click(); await wait(200); await card(T.tau).locator('.pcard-edit').first().click();
@@ -77,6 +82,15 @@ const med = (title, last, doi) => ({ source: 'MED', id: '99', title, doi, pubYea
   ok(r.doi === '10.5555/tau' && r.tags.join() === 'Tau', 'the right paper, not the reply nor the stranger\'s: ' + r.doi);
   ok(/Edit reference/.test(await page.evaluate(() => [...document.querySelectorAll('.view:not(.is-hidden) .bar-title')].map((n) => n.textContent).join())), 'the form shows it');
   await page.evaluate(() => TESS.views.back()); await wait(400);
+
+  // ---- the published one kept without a DOI: known by its title and first author
+  const nd = await page.evaluate((t) => { const S = TESS.store, P = (o) => S.insert(TESS.model.normalizeRef(o), {});
+    const a = P({ type: 'preprint', title: 'Fish sleep near the reef at night', authors: ['Smith, Ann'], year: 2024, journal: 'bioRxiv', doi: '10.1101/2024.01.01.555555', tags: ['Fish'], affil: { first: 'Sea College', corr: '', corrAt: -1 } });
+    const b = P({ type: 'article', title: 'Fish sleep near the reef at night', authors: ['Smith, Ann'], year: 2025, tags: ['Reef'] });
+    const c = P({ type: 'article', title: 'Fish sleep near the reef at night', authors: ['Other, Bo'], year: 2025 });
+    const out = S.intoPublished(a, TESS.model.normalizeRef({ type: 'article', title: 'Fish sleep near the reef at night', authors: ['Smith, Ann'], year: 2025, journal: 'Brain', doi: '10.5555/fish' }));
+    const r = S.get(b); return { out: out.id === b, gone: !S.get(a), other: !!S.get(c), doi: r.doi, tags: r.tags.slice().sort().join(), at: r.affil && r.affil.first }; });
+  ok(nd.out && nd.gone && nd.other && nd.doi === '10.5555/fish' && nd.tags === 'Fish,Reef' && nd.at === 'Sea College', 'joined without a DOI: ' + JSON.stringify(nd));
 
   // ---- none found: nothing said, and not looked for again the same day
   await page.evaluate((i) => window.__openDetailForTest(i), none); await wait(1800);
