@@ -73,6 +73,12 @@
     return U.fold(n.indexOf(',') >= 0 ? n.split(',')[0] : n.trim().split(/\s+/).pop() || '');
   }
 
+  /** The same surname and first initial (two Wangs on one paper are two people). */
+  function samePerson(a, b) {
+    function initial(n) { var p = String(n || '').split(','); return U.fold((p.length > 1 ? p[1] : p[0]).trim().split(/\s+/)[0] || '').charAt(0); }
+    return surname(a) === surname(b) && initial(a) === initial(b);
+  }
+
   function getJson(url, cb) {
     L.get(url, 'application/json', function (ev) {
       var o = null;
@@ -118,7 +124,7 @@
     function orcid(name, id) {
       id = cleanOrcid(id);
       if (!id || !name) return;
-      if (!rec.orcids.some(function (o) { return o.orcid === id || surname(o.name) === surname(name); })) rec.orcids.push({ name: name, orcid: id });
+      if (!rec.orcids.some(function (o) { return o.orcid === id || samePerson(o.name, name); })) rec.orcids.push({ name: name, orcid: id });
     }
     function from(name) { if (rec.sources.indexOf(name) < 0) rec.sources.push(name); }
 
@@ -149,6 +155,7 @@
           (rel['is-preprint-of'] || []).forEach(function (r) { if (r['id-type'] === 'doi' && r.id && !otherDoi.published) otherDoi.published = U.cleanDoi(r.id); });
           (rel['has-preprint'] || []).forEach(function (r) { if (r['id-type'] === 'doi' && r.id && !otherDoi.preprint) otherDoi.preprint = U.cleanDoi(r.id); });
         }
+        if (w || m) rec.people = ends(w && w.authorships, m && m.author);
         next();
       }
       getJson(oa('works/doi:' + doiPath(doi) + '?select=' + OA_SELECT), function (w) { oaW = w; done(); });
@@ -211,6 +218,88 @@
       delete waiting[k];
       list.forEach(function (f) { try { f(rec); } catch (e) { /* one listener failing leaves the others */ } });
     })();
+  }
+
+  /** The first and last author as OpenAlex and Crossref give them: { first, last: { name, inst, orcid } } (one author: no last). */
+  function ends(oaList, crList) {
+    var a = (oaList || []).map(function (x) {
+      var i = (x.institutions || [])[0];
+      return { name: (x.author && x.author.display_name) || x.raw_author_name || '', inst: (i && i.display_name) || (x.raw_affiliation_strings || [])[0] || '', orcid: cleanOrcid(x.author && x.author.orcid) };
+    }), c = (crList || []).map(function (x) {
+      return { name: [x.given, x.family].filter(Boolean).join(' ') || x.name || '', inst: ((x.affiliation || [])[0] || {}).name || '', orcid: cleanOrcid(x.ORCID) };
+    });
+    function at(which) {
+      var x = a.length ? a[which(a)] : null, y = c.length ? c[which(c)] : null;
+      if (x && y && surname(x.name) === surname(y.name)) return { name: x.name, inst: x.inst || y.inst, orcid: x.orcid || y.orcid };
+      return x || y;
+    }
+    var out = { first: at(function () { return 0; }) };
+    if (Math.max(a.length, c.length) > 1) out.last = at(function (l) { return l.length - 1; });
+    return out;
+  }
+
+  /** Where the person with this ORCID works now: the latest job without an end on their ORCID record, else the last one OpenAlex knows. cb(name or '', failed). */
+  function worksNow(orcid, cb) {
+    getJson('https://pub.orcid.org/v3.0/' + orcid + '/employments', function (o, status) {
+      var best = null, failed = status !== 200 && status !== 404;
+      ((o && o['affiliation-group']) || []).forEach(function (g) {
+        (g.summaries || []).forEach(function (s) {
+          var e = s['employment-summary'] || {}, from = e['start-date'] || {}, name = (e.organization && e.organization.name) || '';
+          if (!name || e['end-date']) return;
+          var when = Number((from.year && from.year.value) || 0) * 100 + Number((from.month && from.month.value) || 0);
+          if (!best || when > best.when) best = { when: when, name: name };
+        });
+      });
+      if (best) { cb(best.name, false); return; }
+      if (!TESS.online || !TESS.online.authorByOrcid) { cb('', failed); return; }
+      TESS.online.authorByOrcid(orcid, function (res) { cb((res && res.author && res.author.institution) || '', failed || !!(res && res.error)); });
+    });
+  }
+
+  /**
+   * The institutions of a paper's first and last author, for a record gathered by full(): from the paper; when it gives
+   * none, where they work now, by their ORCID. cb(rec) with rec.affils = { first, last: { name, inst, now } } (now: not
+   * from the paper). ref.affil: what the paper is already known to say. Kept with the record; asked again when a service
+   * did not answer.
+   */
+  function affils(ref, rec, cb) {
+    if (!rec || rec.affils) { cb(rec); return; }
+    var had = ref.affil || {}, count = (ref.authors || []).length, failed = false;
+    function look() {
+      var p = rec.people || {}, out = {}, roles = count > 1 ? ['first', 'last'] : ['first'], left = roles.length;
+      function done() {
+        if (--left) return;
+        rec.found = out;
+        if (!failed) { rec.affils = out; delete rec.found; if (rec.sources.length) keep(keyOf(ref), rec); }
+        cb(rec);
+      }
+      roles.forEach(function (role) {
+        var i = role === 'first' ? 0 : count - 1, name = (ref.authors || [])[i] || '', x = p[role];
+        if (x && surname(x.name) !== surname(name)) x = null;   // (a list cut short, or in another order)
+        var known = role === 'first' ? had.first || (had.corrAt === 0 ? had.corr : '') : had.corrAt === i ? had.corr : '';
+        var inst = known || (x && x.inst) || '', id = (x && x.orcid) || orcidOf(rec, name);
+        if (inst) { out[role] = { name: name, inst: U.cleanLine(inst).slice(0, 200), now: false }; done(); return; }
+        if (!name || !id) { done(); return; }
+        worksNow(id, function (now, bad) {
+          if (now) out[role] = { name: name, inst: U.cleanLine(now).slice(0, 200), now: true };
+          else if (bad) failed = true;
+          done();
+        });
+      });
+    }
+    // a record kept from before, or a paper with a PubMed ID alone: its authors are asked for first
+    if (rec.people || !count) { look(); return; }
+    var doi = U.cleanDoi(ref.doi || '');
+    getJson(oa('works/' + (doi ? 'doi:' + doiPath(doi) : 'pmid:' + ref.pmid) + '?select=authorships'), function (w, status) {
+      if (w) {
+        rec.people = ends(w.authorships, null);
+        (w.authorships || []).forEach(function (a) {
+          var n = a.author && a.author.display_name, id = cleanOrcid(a.author && a.author.orcid);
+          if (n && id && !rec.orcids.some(function (o) { return o.orcid === id || samePerson(o.name, n); })) rec.orcids.push({ name: n, orcid: id });
+        });
+      } else if (status !== 404) failed = true;
+      look();
+    });
   }
 
   /** A record's ORCID for an author name (matched by surname and first initial), or ''. */
@@ -348,5 +437,5 @@
     })('');
   }
 
-  TESS.records = { findPreprint: findPreprint, isPreprintOf: isPreprintOf, full: full, known: known, orcidOf: orcidOf, mergeByDoi: mergeByDoi, joinRepos: joinRepos, isPreprint: isPreprint, versionKey: versionKey, keyOf: keyOf, jatsText: jatsText };
+  TESS.records = { findPreprint: findPreprint, isPreprintOf: isPreprintOf, full: full, affils: affils, known: known, orcidOf: orcidOf, mergeByDoi: mergeByDoi, joinRepos: joinRepos, isPreprint: isPreprint, versionKey: versionKey, keyOf: keyOf, jatsText: jatsText };
 })(typeof window !== 'undefined' ? window : global);

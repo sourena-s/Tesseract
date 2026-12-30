@@ -140,15 +140,20 @@
     // (and once more for the known acronyms: Dna and Mri, as earlier versions capitalised them, are DNA and MRI)
     if (!getMeta('keyword_capitals', '') || !getMeta('keyword_acronyms', '')) { capitalsOnce(); setMeta('keyword_acronyms', '1'); }
     if (!getMeta('priority_levels', '')) { exec('UPDATE refs SET starred = 3 WHERE starred = 1'); setMeta('priority_levels', '1'); }
-    // preprint servers without their host's name: bioRxiv, not bioRxiv (Cold Spring Harbor Laboratory)
-    if (!getMeta('preprint_names', '')) {
-      query("SELECT id, journal FROM refs WHERE journal LIKE '%Cold Spring Harbor%'").forEach(function (r) {
-        exec('UPDATE refs SET journal = ? WHERE id = ?', [M.cleanJournal(r.journal), Number(r.id)]);
+    // preprint servers by their name alone: bioRxiv, not bioRxiv (Cold Spring Harbor Laboratory), nor
+    // bioRxiv : the preprint server for biology
+    if (getMeta('preprint_names', '') !== '2') {
+      var servers = function (c) { return '(' + ['rxiv', 'research square', 'preprints'].map(function (n) { return c + " LIKE '%" + n + "%'"; }).join(' OR ') + ')'; };
+      query('SELECT id, journal, journal_abbr FROM refs WHERE ' + servers('journal') + ' OR ' + servers('journal_abbr')).forEach(function (r) {
+        var j = M.cleanJournal(r.journal), a = M.cleanJournal(r.journal_abbr);
+        if (a === j) a = '';
+        if (j !== String(r.journal || '') || a !== String(r.journal_abbr || '')) exec('UPDATE refs SET journal = ?, journal_abbr = ? WHERE id = ?', [j, a, Number(r.id)]);
       });
-      query("SELECT id, label FROM follows WHERE label LIKE '%Cold Spring Harbor%'").forEach(function (r) {
-        exec('UPDATE follows SET label = ? WHERE id = ?', [M.cleanJournal(r.label), Number(r.id)]);
+      query("SELECT id, label FROM follows WHERE kind = 'journal' AND " + servers('label')).forEach(function (r) {
+        var l = M.cleanJournal(r.label);
+        if (l !== r.label) exec('UPDATE follows SET label = ? WHERE id = ?', [l, Number(r.id)]);
       });
-      setMeta('preprint_names', '1');
+      setMeta('preprint_names', '2');
     }
   }
 
@@ -1094,6 +1099,7 @@
   }
 
   function addFollow(f) {
+    if (f.kind === 'journal' && M.cleanJournal(f.label) !== f.label) f = Object.assign({}, f, { label: M.cleanJournal(f.label) });   // (from a backup or someone's logic: bioRxiv alone)
     var id = findFollow(f.kind, f.label, f.oa);
     if (id !== null) return id;
     id = Number(exec('INSERT INTO follows (kind, label, q_epmc, q_arxiv, q_openalex, keywords, created) VALUES (?, ?, ?, ?, ?, ?, ?)',

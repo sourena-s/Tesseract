@@ -13,6 +13,8 @@ const ppr = (title, last, doi) => ({ source: 'PPR', title, doi, pubYear: '2024',
 (async () => {
   const app = await openApp({ stayHome: true, preprints: true, http: {
     'works/doi:10.5555/merged': json({ doi: 'https://doi.org/10.5555/merged', locations: [{ landing_page_url: 'https://doi.org/10.5555/merged' }, { landing_page_url: 'https://arxiv.org/abs/2401.00001v2' }] }),
+    'works/doi:10.5555/inst': json({ doi: 'x', locations: [], authorships: [{ author: { display_name: 'Ann Smith', orcid: 'https://orcid.org/0000-0001-0000-0001' } }, { author: { display_name: 'Mo Mid' } }, { author: { display_name: 'Lee Last', orcid: 'https://orcid.org/0000-0001-0000-0009' } }] }),
+    'pub.orcid.org/v3.0/0000-0001-0000-0009': json({ 'affiliation-group': [{ summaries: [{ 'employment-summary': { organization: { name: 'Night University' }, 'start-date': { year: { value: '2020' } }, 'end-date': null } }] }] }),
     'works/doi:': json({ doi: 'x', locations: [], authorships: [{ author: { display_name: 'Sattar Khoshkhoo', orcid: 'https://orcid.org/0000-0001-2345-6789' } }] }),
     'europepmc': json({ resultList: { result: [ppr('Slow waves clear amyloid from the ageing cortex in mice.', 'Smith', '10.1101/2024.01.01.111111'), ppr('Tau spreads along connected neurons in the human brain', 'Stranger', '10.1101/2024.02.02.222222')] } }),
     'export.arxiv.org': { status: 200, body: '<feed xmlns="http://www.w3.org/2005/Atom"></feed>' }
@@ -75,6 +77,16 @@ const ppr = (title, last, doi) => ({ source: 'PPR', title, doi, pubYear: '2024',
   ok(await page.$$eval('.view-feed .orcid-mark', (n) => n.length) >= 1, 'its record came (the ORCID mark)');
   const aff = await page.$$eval('.view-feed .pv-affil', (n) => n.map((x) => x.textContent));
   ok(aff.length === 1 && aff[0] === '1 Broad Institute', 'the institution once: ' + aff.join(' | '));
+
+  // ---- a paper of your library: its first author's institution stays when the record comes; the last author's, which the paper lacks, by ORCID
+  await page.evaluate(() => TESS.store.insert(TESS.model.normalizeRef({ type: 'article', title: 'Where owls work', authors: ['Smith, Ann', 'Mid, Mo', 'Last, Lee'], year: 2025, journal: 'Brain', doi: '10.5555/inst', tags: ['Sleep'], affil: { first: 'Day College', corr: '', corrAt: -1 } })));
+  await page.click('.tab[data-root=feed]'); await page.click('.tab[data-root=folders]'); await wait(500);
+  await page.locator('.view-folders .pcard', { hasText: 'Where owls work' }).first().locator('.pcard-title').click(); await wait(1800);
+  const own = await page.$$eval('.view-folders .pcard.is-open .pv-affil', (n) => n.map((x) => x.textContent));
+  ok(own.join(' | ') === '1 Day College | 2 Night University (now, by ORCID)', 'both institutions: ' + own.join(' | '));
+  ok(await page.$eval('.view-folders .pcard.is-open .pv-authors', (n) => /Smith1/.test(n.textContent) && /Last2/.test(n.textContent) && !/Mid\d/.test(n.textContent)), 'numbered at the first and last author');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/affil.png' });
+  await page.locator('.view-folders .pcard.is-open .pcard-title').click(); await page.click('.tab[data-root=feed]'); await wait(500);
 
   // ---- the Public library: a button in the three-dot window, not on a preprint
   await page.evaluate(() => { window.__noPreprintScan = true; });

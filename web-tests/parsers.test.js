@@ -56,6 +56,9 @@ eq(M.shortName('Dupont, Jean-Pierre'), 'Dupont JP', 'short hyphen');
 eq(M.shortName('Watson, J.D.'), 'Watson JD', 'short dotted');
 eq(M.shortName("O'Neil, Patrick J 3rd"), "O'Neil PJ", 'short suffix');
 eq(M.shortName('World Health Organization'), 'World Health Organization', 'short corporate');
+eq(['bioRxiv : the preprint server for biology', 'medRxiv : the preprint server for health sciences', 'bioRxiv (Cold Spring Harbor Laboratory)', 'Cold Spring Harbor Laboratory - medRxiv', 'arXiv (Cornell University)', 'ArXiv', 'arXiv.org', 'arXiv preprint arXiv:2101.00001', 'bioRxivorg', 'Preprint at bioRxiv', 'Research Square (Research Square)', 'Nature', 'Biology'].map(M.cleanJournal),
+  ['bioRxiv', 'medRxiv', 'bioRxiv', 'medRxiv', 'arXiv', 'arXiv', 'arXiv', 'arXiv', 'bioRxiv', 'bioRxiv', 'Research Square', 'Nature', 'Biology'], 'a preprint server by its name alone');
+eq(M.normalizeRef({ title: 'T', journal: 'arXiv preprint arXiv:2101.00001' }).url, 'https://arxiv.org/abs/2101.00001', 'its arXiv number still makes the link');
 eq(['nature', 'Nature communications', 'The New England journal of medicine', 'eLife', 'npj Genomic medicine', 'PloS one', 'Proceedings of the National Academy of Sciences of the United States of America', 'bioRxiv : the preprint server for biology'].map(M.journalCase),
   ['Nature', 'Nature Communications', 'The New England Journal of Medicine', 'eLife', 'npj Genomic Medicine', 'PloS One', 'Proceedings of the National Academy of Sciences of the United States of America', 'bioRxiv : the preprint server for biology'], 'journal capitals');
 eq(M.authorsLine(['A, B', 'C, D', 'E, F', 'G, H']), 'A B, C D, E F, et al.', 'authorsLine');
@@ -70,7 +73,7 @@ eq([r.type, r.title, r.journal, r.year, r.volume, r.issue, r.pages], ['article',
 eq(r.authors, ['LeCun, Yann', 'Bengio, Yoshua', 'Hinton, Geoffrey'], 'scholar.bib authors');
 eq(r.citekey, 'lecun2015deep', 'scholar.bib key');
 r = res.refs[1];
-eq([r.type, r.journal, r.url, r.year], ['preprint', 'arXiv preprint arXiv:1412.6980', 'https://arxiv.org/abs/1412.6980', 2014], 'scholar.bib arxiv');
+eq([r.type, r.journal, r.url, r.year], ['preprint', 'arXiv', 'https://arxiv.org/abs/1412.6980', 2014], 'scholar.bib arxiv');
 eq(r.authors, ['Kingma, Diederik P', 'Ba, Jimmy'], 'scholar.bib arxiv authors');
 r = res.refs[2];
 eq([r.type, r.journal, r.pages], ['conference', 'Proceedings of the IEEE conference on computer vision and pattern recognition', '770-778'], 'scholar.bib inproceedings');

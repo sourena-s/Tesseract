@@ -1,11 +1,13 @@
   // =====================================================================
-  // Asking the AI for papers: a search in either library that starts with : or \
+  // Asking the AI for papers: a search in either library that starts with /api
   // =====================================================================
 
-  /** What is asked, when a search starts with : or \ (else null: an ordinary search). Advanced only. */
+  /** What is asked, when a search starts with /api (else null: an ordinary search); '' while it is being typed. Advanced only. */
   function askText(q) {
     if (demo || simple() || visit) return null;
-    var m = /^\s*[:\\]\s*([\s\S]*)$/.exec(String(q || ''));
+    q = String(q || '');
+    if (/^\s*\/(a|ap)?$/i.test(q)) return '';
+    var m = /^\s*\/api(?![^\s:])[\s:]*([\s\S]*)$/i.exec(q);
     return m ? m[1].trim() : null;
   }
 
@@ -23,7 +25,7 @@
   }
 
   /**
-   * The box under a library's search while it starts with : or \ . o: scope(): the papers now shown there (by the chips
+   * The box under a library's search while it starts with /api. o: scope(): the papers now shown there (by the chips
    * and the time), [{ key, id (in your Personal library, or null), pdf, find (a PDF can be looked for) }]; load(p):
    * its full record; keep(p, file, size): its PDF fetched, kept in the Personal library; where: how that place is
    * called; changed(): answers came or went. Returns { node, input(text), go(text), refresh(), hits(), clear() }; hits():
@@ -82,7 +84,8 @@
     function say(r, text) { r.text = text; if (r.line) r.line.textContent = text; }
 
     function go(text) {
-      var q = askText(text) || text;
+      var q = askText(text);
+      if (q === null) q = text;
       if (run || !q || !String(q).trim()) return;
       question = String(q).trim();
       if (!T.configured()) { openTagSetup(); return; }

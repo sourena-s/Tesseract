@@ -600,7 +600,7 @@
     }));
     group('Papers you shared', (lastShares || []).filter(function (sh) { return has([sh.title, sh.journal, sh.year, sh.note].join(' ')); }).map(function (sh) {
       return h('button.share-row', { type: 'button', role: 'listitem', onclick: ui.guard(function () { section = 'shared'; setSearch(''); render(); }) },
-        h('span.share-text.flush', h('span.share-title', sh.title), h('span.share-sub', [sh.journal, sh.year].filter(function (x) { return x; }).join(', '))));
+        h('span.share-text.flush', h('span.share-title', sh.title), h('span.share-sub', [TESS.model.cleanJournal(sh.journal), sh.year].filter(function (x) { return x; }).join(', '))));
     }));
     if (!any) finder.results.appendChild(h('p.note-line', simple() ? 'Nothing in your network or shares matches. To find new people and papers, use Search.'
       : 'Nothing in your network, reading or shares matches. To find new authors, journals and papers, use Search.'));
@@ -914,7 +914,7 @@
     });
     return list;
   }
-  function paperLine(p) { return [p.journal, p.year, p.pmid ? 'PMID ' + p.pmid : ''].filter(Boolean).join(' \u00b7 '); }
+  function paperLine(p) { return [TESS.model.cleanJournal(p.journal), p.year, p.pmid ? 'PMID ' + p.pmid : ''].filter(Boolean).join(' \u00b7 '); }
 
   function renderAuthorPapers(body) {
     var box = h('div.join', h('h2.join-title', 'Your papers as corresponding author'));
@@ -1297,7 +1297,7 @@
       var at = p.domain || home;
       D.clear(papersBox);
       papersBox.appendChild(h('div.pcard.invite-paper', h('div.pcard-head', h('span.pcard-title', p.title),
-        h('span.pcard-meta', p.year ? '(' + p.year + ') ' : '', p.journal ? h('i', p.journal) : null))));
+        h('span.pcard-meta', p.year ? '(' + p.year + ') ' : '', p.journal ? h('i', TESS.model.cleanJournal(p.journal)) : null))));
       papersBox.appendChild(h('p.invite-ok', icon('check', 16), at === home
         ? h('span', 'Your address ', h('b', email || ('@' + at)), ' is on this paper as corresponding author')
         : h('span', 'You are on this paper as corresponding author, at ', h('b', '@' + at))));
@@ -1374,7 +1374,7 @@
         r.papers.forEach(function (p) {
           papersBox.appendChild(h('button.pcard.invite-choice', { type: 'button', onclick: ui.guard(function () { showPaper(p); }) },
             h('span.pcard-head', h('span.pcard-title', p.title),
-              h('span.pcard-meta', (p.year ? '(' + p.year + ') ' : ''), p.journal ? h('i', p.journal) : null,
+              h('span.pcard-meta', (p.year ? '(' + p.year + ') ' : ''), p.journal ? h('i', TESS.model.cleanJournal(p.journal)) : null,
                 p.domain && p.domain !== home ? ' \u2013 @' + p.domain : '', ' \u2013 ' + p.authors.length + ' co-authors'))));
         });
       };
@@ -2383,7 +2383,7 @@
           face(sh.by, 32),
           h('span.share-text',
             h('span.share-title', sh.title),
-            h('span.share-sub', [sh.journal, sh.year].filter(function (x) { return x; }).join(', ')),
+            h('span.share-sub', [TESS.model.cleanJournal(sh.journal), sh.year].filter(function (x) { return x; }).join(', ')),
             h('span.share-by', 'Shared by ' + sh.by.name + ', ' + when(sh.at) + (have[i] !== null ? ' \u2013 in your library' : '')))));
       });
       S.setMeta('shares_seen', list[0].at);

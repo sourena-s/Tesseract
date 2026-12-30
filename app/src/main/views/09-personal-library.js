@@ -743,13 +743,13 @@
       go([kind === 'c' ? 'c:' + U.fold(name) : kwKey(name)]);
     });
     var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) {
-      if (ask.input(q)) { kwRow.update(''); if (folderQuery) { folderQuery = ''; render(); } return; }   // : or \ first: a question to the AI
+      if (ask.input(q)) { kwRow.update(''); if (folderQuery) { folderQuery = ''; render(); } return; }   // /api first: a question to the AI
       folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0;
     }, function () {
       openMainMenu();
     }, 'Menu', [logicBtn, fold.chipAll]);
     fold.alls.appendChild(boxBtn);   // on the split line, after the stars
-    // a search that starts with : or \ : the AI is asked which of the papers shown here fit
+    // a search that starts with /api: the AI is asked which of the papers shown here fit
     var ask = askBox({
       where: function () { return 'your library' + (path.length || SPANS[span][0] || starsOnly ? ', as filtered now' : ''); },
       scope: function () {

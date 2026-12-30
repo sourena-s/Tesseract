@@ -97,7 +97,7 @@
       });
       words.sort(function (a, b) { return a.replace(/^@/, '').length - b.replace(/^@/, '').length; });
       if (simple()) words = [];   // (the Simple version shows no keywords: only who shared or sent a paper, or the search that found it)
-      function tags(l) { return l.map(function (src) { return h('span.ltag', { style: '--c:' + labelColour(src.name) }, src.name); }); }
+      function tags(l) { return l.map(function (src) { return h('span.ltag.is-who', { style: '--c:' + labelColour(src.name) }, src.name); }); }
       // names joined as in a sentence: A, B and C
       function joined(l) {
         var out = [];
@@ -150,7 +150,7 @@
     pool('search', srcs.filter(function (s) { return s.role === 'search'; }));
     srcs.filter(function (s) { return s.role === 'shared' || s.role === 'sent'; }).forEach(function (src) {
       var withNote = noteFor(src);
-      lines.push(h('span.pcard-src', h('span.ltag', { style: '--c:' + labelColour(src.name) }, src.name), ' ' + ROLE[src.role] + (withNote ? ' ' : ''),
+      lines.push(h('span.pcard-src', h('span.ltag.is-who', { style: '--c:' + labelColour(src.name) }, src.name), ' ' + ROLE[src.role] + (withNote ? ' ' : ''),
         withNote ? quiet(h('button.feed-note', { type: 'button', 'aria-label': 'Open their note', onclick: openNote }, 'with a note', icon('quill', 14))) : null));
     });
     return lines;
@@ -957,8 +957,9 @@
    */
   var MAX_AUTHORS = 12;
   /**
-   * The open paper's authors. paper (when it carries them): the first author marked 1 and the corresponding author 2,
-   * their institutions in lines under the authors, the marks in colour.
+   * The open paper's authors. paper (when it carries them) and rec.affils: the first author, the corresponding author and
+   * the last one marked with a number each, their institutions in lines under the authors, the marks in colour. One not
+   * given by the paper is where the person works now, by their ORCID, and says so.
    */
   function authorLine(authors, mark, rec, paper) {
     var list = authors || [];
@@ -975,6 +976,23 @@
         else { sups[af.corrAt] = [String(insts.length + 1)]; insts.push(af.corr); }
       } else if (af.corr && !af.first && af.corrAt === 0) { sups[0] = ['1']; insts.push(af.corr); }
     }
+    var more = (rec && (rec.affils || rec.found)) || {};
+    [['first', 0], ['last', list.length - 1]].forEach(function (x) {
+      var m = more[x[0]];
+      if (!m || !m.inst || sups[x[1]] || x[1] < 0 || (x[0] === 'last' && !x[1])) return;
+      var text = m.inst + (m.now ? ' (now, by ORCID)' : ''), at = -1;
+      insts.forEach(function (t, i) { if (U.fold(t) === U.fold(text)) at = i; });
+      if (at < 0) at = insts.push(text) - 1;
+      sups[x[1]] = [String(at + 1)];
+    });
+    // numbered in the order of the names
+    var order = [];
+    Object.keys(sups).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) {
+      var i = Number(sups[k][0]) - 1;
+      if (order.indexOf(i) < 0) order.push(i);
+      sups[k] = [String(order.indexOf(i) + 1)];
+    });
+    insts = order.map(function (i) { return insts[i]; });
     var known = list.map(function (a) { return knownAuthor(a); });
     var keep = list.map(function (a, i) { return list.length <= MAX_AUTHORS || i === list.length - 1 || known[i]; });
     // fill up with the first authors, as many as fit
@@ -1047,11 +1065,14 @@
           none.parentNode.replaceChild(h('div.pv-abstract.selectable', h('p', rec.summary), h('p.pv-from-src', 'No abstract is public; this one-line summary is from Semantic Scholar.')), none);
         } else none.textContent = 'No abstract came with this paper, and none was found online.';
       }
-      var al = box.querySelector('.pv-authors');
-      if (al && rec.orcids && rec.orcids.length) {
+      function names() {
+        var al = box.querySelector('.pv-authors');
+        if (!al) return;
         var old = al.closest('.pv-authors-block') || al;   // the names with the institutions under them, so these are not there twice
         old.parentNode.replaceChild(authorLine(r.authors, true, rec, r), old);
       }
+      if ((rec.orcids && rec.orcids.length) || rec.affils) names();
+      if (!rec.affils) R.affils(r, rec, guard(names));   // the first and last author's institutions, when the paper lacks them
       if (rec.retracted) { r.retracted = true; markRetracted(card, true); }
       var shown = box.querySelector('.pv-notices');
       if (!shown) {

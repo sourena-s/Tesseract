@@ -44,14 +44,14 @@ const HTTP = {
   const titles = (v) => page.$$eval((v || V) + ' .view-body .pcard .pcard-title', (n) => n.map((x) => x.textContent));
 
   // ---- not set up
-  await page.fill(input, ':which use two-photon imaging'); await wait(400);
+  await page.fill(input, '/api which use two-photon imaging'); await wait(400);
   ok(/needs an AI service/.test(await page.textContent(V + ' .ask-box')), 'no AI service: it says so');
   await page.fill(input, ''); await wait(400);
   ok(await page.isHidden(V + ' .ask-box'), 'the box goes with the question');
 
   // ---- titles and abstracts
   await page.evaluate(() => window.Android.secretSet('gemini_key', 'K'));
-  await page.type(input, ':which use two-photon imaging'); await wait(500);
+  await page.type(input, '/api which use two-photon imaging'); await wait(500);
   ok(await page.isVisible(V + ' .ask-mode') && /3 papers in your library/.test(await page.textContent(V + ' .ask-box')), 'the box: how many papers are searched');
   ok((await page.evaluate(() => window.__sent.length)) === 0, 'nothing is sent while typing');
   if (SHOTS) await page.screenshot({ path: SHOTS + '/ask-abstract.png' });
@@ -67,8 +67,14 @@ const HTTP = {
 
   // ---- the chips narrow what is asked
   await page.fill(input, ''); await wait(400);
-  await page.fill(input, '\\two-photon'); await wait(400);
-  ok(await page.isVisible(V + ' .ask-box'), 'a backslash does the same');
+  await page.fill(input, '/API two-photon'); await wait(400);
+  ok(await page.isVisible(V + ' .ask-box'), '/API does the same');
+  const box = async (t) => { await page.fill(input, t); await wait(250); return page.isVisible(V + ' .ask-box'); };
+  ok(await box('/') && await box('/ap') && await box('/api') && await page.isDisabled(V + ' .ask-go'), 'while the command is typed: the box, nothing to ask yet');
+  await page.press(input, 'Enter'); await wait(200);
+  ok(await page.$(V + ' .ask-run') === null, 'Enter on the command alone asks nothing');
+  ok(!(await box('/apiary')) && !(await box(':owl')) && !(await box('\\owl')), 'other words, : and \\ are an ordinary search');
+  await page.fill(input, '/api two-photon'); await wait(400);
 
   // ---- full texts: said in advance, fetched, attached
   await page.evaluate(() => { TESS.store.setPdf(window.__ids[0], 'owl.pdf', 'Owl', 1000); window.Android.__files && 0; window.Android.__pdfUrls = ['https://pub.example/bat.pdf', 'https://pub.example/fox.pdf']; window.__sent = []; });
@@ -103,7 +109,7 @@ const HTTP = {
   await page.click('.tab[data-root=feed]'); await wait(900);
   const F = '.view-feed', fin = F + ' .ribbon .search-input';
   await page.evaluate(() => TESS.store.setMeta('ask_full', ''));
-  await page.fill(fin, ':two-photon'); await wait(500);
+  await page.fill(fin, '/api two-photon'); await wait(500);
   await page.press(fin, 'Enter'); await page.waitForSelector(F + ' .ask-note', { timeout: 5000 });
   ok((await titles(F)).join('|') === 'Fox smell with imaging', 'Public library: ' + await titles(F));
   const n0 = await page.evaluate(() => TESS.store.stats().count);
@@ -118,7 +124,7 @@ const HTTP = {
 
   // ---- stopped, and Simple
   await page.evaluate(() => { TESS.store.setMeta('ask_full', ''); window.Android.__aiDelay = 1500; });
-  await page.fill(fin, ':two-photon'); await wait(400); await page.press(fin, 'Enter'); await wait(150);
+  await page.fill(fin, '/api two-photon'); await wait(400); await page.press(fin, 'Enter'); await wait(150);
   await page.click(F + ' .ask-stop'); await wait(1800);
   ok(!(await page.$(F + ' .ask-note')) && await page.isVisible(F + ' .ask-go'), 'stopped: no answer comes after');
   ok(!app.errors.length, 'no errors: ' + app.errors.join('; '));
