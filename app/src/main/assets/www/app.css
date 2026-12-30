@@ -3559,3 +3559,29 @@ html[data-theme="day"] .ask-why { color: #8A5A00; }
    in its own colour, the one its box has (the chips above stay calm; the names of people and searches too) */
 .pcard .ltag[style*="--c:"]:not(.is-who):not(.is-missing):not(#_) { color: var(--c) !important; }
 html[data-theme="day"] .pcard .ltag[style*="--c:"]:not(.is-who):not(.is-missing):not(#_) { color: color-mix(in srgb, var(--c) 50%, black) !important; }
+
+/* asking the AI about chosen papers: the question mark in the choosing bar, and its window */
+.pick-ask { color: var(--amber); }
+.pick-bar .pick-ask:disabled { opacity: .4; }
+html[data-theme="day"] .pick-ask { color: #8A5A00; }
+.askp { display: flex; flex-direction: column; gap: 10px; }
+.askp-q { padding: 8px 12px; border-radius: 12px; background: var(--raised); font-size: var(--fs-m); line-height: 1.4; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; scroll-margin-top: 8px; }
+.askp-a { font-size: var(--fs-m); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.askp-a p + p, .askp-a ul + p, .askp-a p + ul { margin-top: 8px; }
+.askp-cite { display: inline-block; min-width: 20px; margin: 0 1px; padding: 0 5px; border-radius: 6px; background: var(--raised); color: var(--amber); font-size: var(--fs-xs); font-weight: 600; line-height: 18px; vertical-align: 1px; }
+html[data-theme="day"] .askp-cite { color: #8A5A00; }
+.askp-note { font-size: var(--fs-s); line-height: 1.4; color: var(--text-2); }
+.askp-papers { display: flex; flex-direction: column; margin-top: 4px; border-top: 1px solid var(--line); }
+.askp-paper { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+.askp-paper.is-on { background: var(--raised); }
+.askp-n { flex: none; min-width: 20px; font-size: var(--fs-s); font-weight: 600; line-height: 1.4; color: var(--amber); }
+html[data-theme="day"] .askp-n { color: #8A5A00; }
+.askp-main { flex: 1 1 auto; min-width: 0; }
+.askp-title { display: block; font-size: var(--fs-s); line-height: 1.4; color: var(--text); }
+.askp-sub { display: block; font-size: var(--fs-xs); line-height: 1.4; color: var(--text-2); }
+/* on a phone the choosing bar's buttons are their signs alone (their names are read out) */
+@media (max-width: 520px) {
+  .pick-bar .btn > span { display: none; }
+  .pick-bar .btn { min-width: 44px; padding-left: 8px; padding-right: 8px; }
+  .pick-bar .btn > .icon { margin-right: 0; }
+}

@@ -750,10 +750,11 @@
     }, 'Menu', [logicBtn, fold.chipAll]);
     fold.alls.appendChild(boxBtn);   // on the split line, after the stars
     // a search that starts with /api: the AI is asked which of the papers shown here fit
-    var ask = askBox({
+    function askItem(r) { return { key: r.id, id: r.id, pdf: r.pdf, find: !!(r.doi || r.pmid || r.pmcid || r.url) }; }
+    var askOf = {
       where: function () { return 'your library' + (path.length || SPANS[span][0] || starsOnly ? ', as filtered now' : ''); },
       scope: function () {
-        return OWN.rowsFor(scopeIds).map(function (r) { return { key: r.id, id: r.id, pdf: r.pdf, find: !!(r.doi || r.pmid || r.pmcid || r.url) }; });
+        return OWN.rowsFor(scopeIds).map(askItem);
       },
       load: function (p) { var r = OWN.get(p.id); if (r && r.pdf) p.size = r.pdfSize; return r; },
       keep: function (p, file, size) {
@@ -764,7 +765,8 @@
         return true;
       },
       changed: function () { render(); body.scrollTop = 0; }
-    });
+    };
+    var ask = askBox(askOf);
     askOnEnter(top, ask);
     // three pages side by side, swiped between: Concepts and keywords (one page: the Concepts first), Journals, then the
     // authors you read or follow. Each page's name switches all its chips off or on. The time strip sits under them.
@@ -838,7 +840,7 @@
       return p;
     });
     // held papers are chosen to be deleted together (not dragged onto a label); leaving, papers swiped left are removed
-    var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed), bulkEdit: mineHere, allIds: function () { return shownIds; } };
+    var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed), bulkEdit: mineHere, askAbout: mineHere ? function (ids) { openAskPapers(askOf, OWN.rowsFor(ids.map(Number)).map(askItem)); } : null, allIds: function () { return shownIds; } };
     var scopeIds = [], shownIds = [];   // the papers the chips, the stars and the time leave; and those of them now shown
     // a note being written: the chips fold away (for now; the setting stays)
     // (folds the chips away; gives back what brings them back as they were, or null)

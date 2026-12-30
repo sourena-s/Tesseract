@@ -339,7 +339,7 @@
     if (visiting) items.push({ icon: 'back', label: 'Back to my library', hint: 'Leave ' + visit.name + '\u2019s library', action: guard(function () { endVisit(); }) }, sep);
     if (!visiting) items.push(
       { icon: 'import', label: 'Add papers', hint: 'A file, links or DOIs, PDFs, a backup', action: guard(openAddSheet) },
-      { icon: 'check-all', label: 'Choose several papers', hint: simple() ? 'Stars or delete, all at once' : 'Keywords, Concepts and stars, all at once', action: guard(chooseSeveral) });
+      { icon: 'check-all', label: 'Choose several papers', hint: simple() ? 'Stars or delete, all at once' : rootName === 'feed' ? 'Ask the AI about them' : 'Ask the AI, or change keywords, Concepts and stars', action: guard(chooseSeveral) });
     // the Simple version: adding papers, the settings, your account, the tour and the way to Advanced; no other
     // people's libraries, AI or reading network
     if (simple()) items.push(sep, { icon: 'settings', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
@@ -647,7 +647,7 @@
   function selecting(node, view) { return node.classList.contains('is-open') && !picking(view); }
   function choosable(node, id, view, open, shelf) {
     var timer = null, dragTimer = null, from = null, held = false, armed = false, moved = false;
-    node.setAttribute('data-ref', String(id));
+    node.setAttribute(view.pickAttr || 'data-ref', String(id));
     if (picking(view) && pick.ids[id]) node.classList.add('is-picked');
     function cancel() { if (timer) { root.clearTimeout(timer); timer = null; } }
     function cancelArm() { if (dragTimer) { root.clearTimeout(dragTimer); dragTimer = null; } }
@@ -770,8 +770,9 @@
     mark(drag.x, drag.y);
   }
 
-  /** From the menu: the Personal library, with choosing started and none chosen yet (a paper held does the same). */
+  /** From the menu: choosing started in the library shown (else the Personal library), none chosen yet (a paper held does the same). */
   function chooseSeveral() {
+    if (rootName === 'feed' && mayAsk() && roots.feed) { if (!picking(roots.feed)) startPick(roots.feed, null); return; }
     if (rootName !== 'folders') showRoot('folders');
     var v = roots.folders;
     if (v && !picking(v)) startPick(v, null);
@@ -814,12 +815,14 @@
       D.iconButton('close', 'Stop choosing', guard(endPick)),
       label, all,
       // two chosen, a preprint and a paper that is not: joined as one
-      pick.join = h('button.btn.btn-quiet.pick-join', { type: 'button', hidden: true, onclick: guard(joinPicked) }, icon('merge', 20), h('span', 'Join')),
+      pick.join = h('button.btn.btn-quiet.pick-join', { type: 'button', hidden: true, 'aria-label': 'Join', title: 'Join', onclick: guard(joinPicked) }, icon('merge', 20), h('span', 'Join')),
       // keywords, Concepts and stars of all of them (your own library only)
       pick.edit = view.bulkEdit ? h('button.btn.btn-quiet.pick-edit', { type: 'button', 'aria-label': simple() ? 'Stars of the chosen papers' : 'Keywords, Concepts and stars of the chosen papers', onclick: guard(function () {
         openBulkEdit(Object.keys(pick.ids).map(Number), endPick);
       }) }, icon(simple() ? 'star' : 'tag', 20), h('span', 'Edit')) : null,
-      pick.del = h('button.btn.btn-quiet.pick-delete', { type: 'button', onclick: guard(deletePicked) }, icon('trash', 20), h('span', 'Delete')));
+      // a question to the AI about them, answered from their full texts
+      pick.ask = view.askAbout && mayAsk() ? D.iconButton('help', 'Ask the AI about the chosen papers', guard(function () { view.askAbout(Object.keys(pick.ids)); }), 'pick-ask') : null,
+      pick.del = view.noDelete ? null : h('button.btn.btn-quiet.pick-delete', { type: 'button', 'aria-label': 'Delete the chosen papers', title: 'Delete', onclick: guard(deletePicked) }, icon('trash', 20), h('span', 'Delete')));
     view.el.appendChild(pick.bar);
     view.el.classList.add('is-picking');
     if (view.canMove && S.getMeta('drag_hint', '') !== '1') { S.setMeta('drag_hint', '1'); D.toast('Drag a chosen paper onto a label, or tap Edit to change its keywords.'); }
@@ -831,7 +834,7 @@
   function setPicked(id, on) {
     if (!pick || !!pick.ids[id] === on) return;
     if (on) { pick.ids[id] = true; pick.n++; } else { delete pick.ids[id]; pick.n--; }
-    var nodes = pick.view.el.querySelectorAll('[data-ref="' + id + '"]');   // a paper can stand on several shelves
+    var nodes = pick.view.el.querySelectorAll('[' + (pick.view.pickAttr || 'data-ref') + '="' + String(id).replace(/["\\]/g, '\\$&') + '"]');   // a paper can stand on several shelves
     for (var i = 0; i < nodes.length; i++) nodes[i].classList.toggle('is-picked', on);
   }
 
@@ -844,12 +847,12 @@
 
   function showCount() {
     pick.label.textContent = pick.n ? pick.n + ' selected' : 'Tap papers';
-    [pick.edit, pick.del].forEach(function (b) { if (b) b.disabled = !pick.n; });
+    [pick.edit, pick.ask, pick.del].forEach(function (b) { if (b) b.disabled = !pick.n; });
     if (pick.join) pick.join.hidden = !joinPair();
   }
   /** The two chosen papers when one is a preprint and the other is not (the preprint second), else null. */
   function joinPair() {
-    if (!pick || pick.n !== 2 || demo) return null;
+    if (!pick || pick.n !== 2 || demo || pick.view.noDelete) return null;
     var refs = Object.keys(pick.ids).map(function (id) { return S.get(Number(id)); });
     if (!refs[0] || !refs[1]) return null;
     var a = S.isPreprint(refs[0]), b = S.isPreprint(refs[1]);

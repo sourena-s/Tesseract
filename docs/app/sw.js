@@ -3,7 +3,7 @@
  * a new version replaces the old copies. Everything else (lookups, the network, AI services) goes to the internet.
  */
 'use strict';
-var VERSION = "4aa3701ba861";
+var VERSION = "0416ae01a66a";
 var FILES = [
   "./",
   "app.css",
