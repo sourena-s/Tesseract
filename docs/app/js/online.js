@@ -807,7 +807,7 @@
       buckets[kind === undefined ? kindOf(u) : kind].push(u);
     }
     (ref._pdf || []).forEach(function (u) { add(u); });
-    var ax = arxivId(ref);
+    var ax = arxivId(ref), only = !!ref._published;   // (only the published version: no preprint's copy)
     if (ax) add('https://arxiv.org/pdf/' + ax, 2);
     if (ref.pmcid) add('https://europepmc.org/articles/' + ref.pmcid + '?pdf=render', 1);
 
@@ -825,7 +825,7 @@
           var found = [];
           try {
             (JSON.parse(ev.body).oa_locations || []).forEach(function (l) {
-              if (l.url_for_pdf) found.push([l.url_for_pdf, l.host_type === 'publisher' ? 0 : (kindOf(l.url_for_pdf) || 3)]);
+              if (l.url_for_pdf && !(only && l.version === 'submittedVersion')) found.push([l.url_for_pdf, l.host_type === 'publisher' ? 0 : (kindOf(l.url_for_pdf) || 3)]);
             });
           } catch (e) { /* no luck */ }
           done(found);
@@ -893,7 +893,7 @@
         });
       });
     }
-    round(jobs, function () { cb(buckets[0].concat(buckets[1], buckets[2], buckets[3]).slice(0, 10)); });
+    round(jobs, function () { cb(buckets[0].concat(buckets[1], only ? [] : buckets[2], buckets[3]).slice(0, 10)); });
   }
 
   TESS.online = { oaUrl: oaUrl, OA_FIELDS: OA_FIELDS, parseOnline: parseOnline, oneId: oneId, forget: forget, trouble: trouble, hasKey: hasKey,

@@ -663,11 +663,12 @@ async function main() {
   }));
   await page.evaluate(id => { window.__openDetailForTest(id); }, pre);
   await settle();
-  ok((await $text('.notice.is-info')).indexOf('A journal version of this preprint exists. 10.7777/owl.genomes') === 0, 'published version found via bioRxiv');
-  await tapText('.notice .btn', 'Switch to the journal version');
-  await page.waitForFunction(() => /journal version/.test((document.querySelector('.toast-text') || {}).textContent || ''));
+  ok((await $text('.notice.is-info')).indexOf('This preprint has been published. 10.7777/owl.genomes') === 0, 'published version found via bioRxiv');
+  await tapText('.notice .btn', 'Get the published version');
+  await tapText('.dialog-buttons .btn', 'Download and merge');
+  await page.waitForFunction(() => /published version/.test((document.querySelector('.toast-text') || {}).textContent || ''));
   eq([await $text('.detail .d-title'), await $text('.d-type')], ['Owl genomes in full', 'Journal article'], 'switched to the journal version');
-  ok((await $text('.d-note-text')).indexOf('Preprint: 10.1101/2024.05.05.000001') >= 0, 'preprint DOI kept in the note');
+  ok(await page.evaluate(id => TESS.store.get(id).preprint, pre) === '10.1101/2024.05.05.000001', 'preprint DOI kept as its preprint');
   ok(await page.evaluate(id => TESS.store.get(id).starred, pre), 'star kept');
 
   // ---------------------------------------------------------------- citations

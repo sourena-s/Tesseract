@@ -70,6 +70,8 @@ them, deploy by hand (this computer is signed in and linked to the project):
 - Asking the AI for papers (a search starting with `/api`): the panel is `08-ask-library.js`, the requests are
   `TESS.tagger.findPapers` (batches, halving, waiting, the next service). PDFs are put into the request by the bridge
   (`aiPostFiles`), so they never pass through JavaScript; `pdfFullText` gives the text for services that take no PDF.
+- A preprint's published version: `offerPublished` (`08-published.js`) is called where a paper is opened, edited or added; the
+  search is `TESS.records.findPublished`, the merge `S.intoPublished`. What was answered is in the setting `published_asks`.
 - `supabase/migrations`: one new migration per server change; a changed SQL function is redefined in full there.
 - `supabase/functions/tesseract` (and its alias `nightowl`), `_shared/core.mjs`: the server function.
 - `web-tests/mock-bridge.js`: stands in for the Java layer and the server in browser tests. Keep it in step with
@@ -81,7 +83,7 @@ them, deploy by hand (this computer is signed in and linked to the project):
 npm test                                          # check its exit code, not only its output
 node supabase/tests/functions.test.mjs
 sh supabase/tests/run.sh                          # needs a local Postgres (PGHOST, PGPORT, PGUSER)
-node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words, search-online, find-chips, concept-drop, repo-chips, kw-drop, tree, paper-links, profile-scan, simple-mode, simple-logic, invite-domains, stars, next-visit, suggestions, search-kw-sync, chip-logic, feed-logic, look, preprints, steady, bulk-edit, ask-library
+node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words, search-online, find-chips, concept-drop, repo-chips, kw-drop, tree, paper-links, profile-scan, simple-mode, simple-logic, invite-domains, stars, next-visit, suggestions, search-kw-sync, chip-logic, feed-logic, look, preprints, steady, bulk-edit, ask-library, published
 ```
 
 The older browser tests (`ui`, `people`, `ribbon`, `tags` and others) already fail on main; see the README's *Later*.

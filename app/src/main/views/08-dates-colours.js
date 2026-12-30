@@ -463,11 +463,13 @@
     if (line) box.appendChild(h('p.pv-source.selectable', line));
     if (r.abstract) box.appendChild(abstractNode(r.abstract));
     else box.appendChild(h('p.pv-none', 'No abstract saved for this paper.'));
+    function take(pub) { mergePublished(id, pub); }
     // the full record: an abstract it lacks is saved with it; ORCIDs, notices and the other version are shown
     root.setTimeout(function () {
       fillRecord(box, { doi: r.doi, pmid: r.pmid, type: r.type, journal: r.journal, authors: r.authors, abstract: r.abstract, notices: r.notices, affil: r.affil }, function (rec) {
         if (!r.abstract && rec.abstract) patchRef(id, function (fresh) { if (!fresh.abstract) fresh.abstract = rec.abstract; });
-      });
+      }, take);
+      offerPublished(r, function () { var c = box.closest('.pcard'); return !!c && c.classList.contains('is-open') && c.isConnected; }, take);
     }, 0);
     // taps inside the preview (reading, selecting text, the buttons) leave the box open
     box.addEventListener('click', function (e) { e.stopPropagation(); });

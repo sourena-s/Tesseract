@@ -1469,6 +1469,30 @@
     return keep;
   }
 
+  /**
+   * A preprint of your library becomes its published version pub (a record looked up): pub's details, the gaps filled
+   * from the preprint, your keywords, note, stars and PDF as they were, the preprint's DOI kept as its preprint. When pub
+   * is in the library already, the preprint joins it. Returns { id: the one kept, hasPdf: it has the published PDF }, or null.
+   */
+  function intoPublished(id, pub) {
+    var old = get(id);
+    if (!old || !isPre(old) || isPre(pub) || !pub.doi) return null;
+    var other = query('SELECT id FROM refs WHERE lower(doi) = ? AND id <> ?', [pub.doi.toLowerCase(), Number(id)])[0];
+    if (other && !isPre(get(Number(other.id)))) {
+      var had = !!get(Number(other.id)).pdf, kept = joinTwo(id, Number(other.id));
+      return kept === null ? null : { id: kept, hasPdf: had };
+    }
+    // what is the preprint's alone does not fill gaps in the published record
+    var pre = Object.assign({}, old, { pmid: '', pmcid: '', journalAbbr: '', volume: '', issue: '', pages: '', publisher: '', place: '', date: '', url: '' });
+    var out = mergeVersions(pub, pre);
+    out.preprint = out.preprint || old.doi || old.url;
+    out.citekey = old.citekey || out.citekey;
+    if (!out.affil && old.affil) out.affil = old.affil;
+    update(id, out);
+    setNotices(id, []);
+    return { id: id, hasPdf: false };
+  }
+
   /** For the import preview: which incoming references already exist. Returns an array of ids (or null) aligned with refs. */
   // the library's index of DOIs, PMIDs and titles, kept until the library changes (the Public library asks on every visit)
   var cachedIndex = null, cachedAt = -1;
@@ -1953,7 +1977,7 @@
     setNotices: setNotices, withoutPreprint: withoutPreprint, setPreprint: setPreprint, dueForCheck: dueForCheck, withPdfs: withPdfs,
     shelf: shelf, follows: follows, isSimple: isSimple, simpleOn: simpleOn, setSimpleOn: setSimpleOn, simpleParked: simpleParked, simpleKeywords: simpleKeywords, setSimpleKeywords: setSimpleKeywords, addSimpleFollow: addSimpleFollow, findFollow: findFollow, addFollow: addFollow, removeFollow: removeFollow, setFollowKeywords: setFollowKeywords, forgetIndex: forgetIndex, generation: generation, fullBackup: fullBackup, profileExport: profileExport, restoreFull: restoreFull, lastChange: lastChange, journalGroups: journalGroups, setJournalGroups: setJournalGroups, authorGroups: authorGroups, setAuthorGroups: setAuthorGroups, readsAll: readsAll, setReadsAll: setReadsAll, setFollow: setFollow,
     feedSig: feedSig, feedItems: feedItems, feedUnseen: feedUnseen, setFeedState: setFeedState,
-    checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, dropOldMeta: dropOldMeta, isPreprint: isPre, backupStats: function () { return backupStats; },
+    checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, intoPublished: intoPublished, dropOldMeta: dropOldMeta, isPreprint: isPre, backupStats: function () { return backupStats; },
     getMeta: getMeta, setMeta: setMeta, wordsSnapshot: wordsSnapshot, restoreWords: restoreWords, buildBackup: buildBackup, restoreBackup: restoreBackup,
     unreferencedFiles: unreferencedFiles, SORT_LABELS: SORT_LABELS,
     track: track, usageRows: usageRows, usageOn: usageOn, setUsageOn: setUsageOn, clearUsage: clearUsage, usageKey: usageKey, mergeUsage: mergeUsage,

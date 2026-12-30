@@ -2780,9 +2780,12 @@
     }));
   }
 
-  function getPdf(id, hints) {
+  /** published: only the published version's PDF (a preprint just merged into it): the PDF it has stays until that is here. */
+  function getPdf(id, hints, published) {
     var ref = S.get(id);
     if (!ref) return;
+    if (published && pdfJobs[id]) { root.setTimeout(guard(function () { getPdf(id, hints, true); }), 3000); return; }   // (the preprint's is still coming)
+    if (published) ref._published = true;
     track('pdf', ref);
     if (WEB) { openPdfOnline(ref, hints); return; }
     if (pdfJobs[id]) return;
@@ -2792,7 +2795,7 @@
       O.findPdf(ref, guard(function (urls) {
         if (!urls.length) {
           b.close();
-          noPdf(ref, 'No free copy of this article was found.');
+          noPdf(ref, published ? 'No free copy of the published version was found' + (ref.pdf ? '; the preprint\u2019s PDF stays.' : '.') : 'No free copy of this article was found.');
           return;
         }
         b.set('Downloading the PDF\u2026');
@@ -3419,14 +3422,24 @@
       body.appendChild(h('p.d-foot', foot));
     }
 
+    /** Its published version taken: this page shows it (or the paper it joined). */
+    function take(pub) {
+      mergePublished(id, pub, function (kept) {
+        if (top() !== view) return;
+        if (kept === id) render(); else { pop(); openDetail(kept); }
+      });
+    }
     function noticesNode(r) {
-      if (!r.notices || !r.notices.length) return null;
+      var list = (r.notices || []).slice(), rec = TESS.records && TESS.records.isPreprint(r) ? TESS.records.known(r) : null;
+      if (rec && rec.published && rec.published.doi && !list.some(function (n) { return n.type === 'published'; })) list.push({ type: 'published', doi: rec.published.doi });
+      if (!list.length) return null;
       var box = h('div.d-notices');
-      r.notices.forEach(function (n) {
+      list.forEach(function (n) {
         if (n.type === 'published') {
+          if (!TESS.records.isPreprint(r)) return;
           box.appendChild(h('div.notice.is-info',
-            h('p', h('b', 'A journal version of this preprint exists. '), n.doi),
-            h('div', h('button.btn.btn-quiet', { type: 'button', onclick: guard(function () { switchToPublished(id, n.doi); }) }, 'Switch to the journal version'),
+            h('p', h('b', 'This preprint has been published. '), n.doi),
+            h('div', h('button.btn.btn-quiet', { type: 'button', onclick: guard(function () { getPublished(r, n.doi, take); }) }, 'Get the published version'),
               h('button.btn.btn-quiet', { type: 'button', onclick: guard(function () { bridge.openUrl(M.bestUrl({ doi: n.doi })); }) }, 'Open it'))));
           return;
         }
@@ -3515,6 +3528,7 @@
     }
 
     push(view);
+    if (top() === view) offerPublished(S.get(id), function () { return top() === view; }, take);
   }
 
   function openShare(r) { openShareSheet(null, r, {}); }
@@ -3874,6 +3888,13 @@
     };
     push(view);
     askAi();
+    // a preprint: its published version, when there is one (what you typed is saved first). A new paper is asked about once it is in
+    if (existing && top() === view) offerPublished(existing, function () { return top() === view; }, function (pub) {
+      view.onClose = null;   // (this page comes back, with the published version)
+      if (dirty) save(); else pop();
+      if (stack.indexOf(view) >= 0) { view.onClose = after || null; return; }   // (something in it could not be saved)
+      mergePublished(id, pub, function (kept) { openEdit(kept, null, after); });
+    });
 
     // every AI service set up is asked at once which of your keywords and Concepts (by name) fit this paper; the
     // ones they choose are switched on as they come back, and marked
@@ -5033,27 +5054,6 @@
     }));
   }
 
-  /** Replace a preprint's details with its journal version's, keeping tags, note, star and PDF. */
-  function switchToPublished(id, doi) {
-    var b = D.busy('Fetching the journal version\u2026');
-    L.lookupDoi(doi, guard(function (err, found) {
-      b.close();
-      if (err) { D.dialog({ title: 'Not found', body: err.message, cancel: 'Close' }); return; }
-      var old = S.get(id);
-      if (!old) return;
-      var fresh = M.normalizeRef(found);
-      fresh.tags = old.tags;
-      fresh.notes = (old.notes ? old.notes + '\n' : '') + 'Preprint: ' + (old.doi || old.url);
-      fresh.citekey = old.citekey;
-      S.update(id, fresh);
-      N.checkOne(id, function () { var cur = top(); if (cur && cur.refId === id && cur.onShow) cur.onShow(); });
-      refreshLibrary(false);
-      var cur = top();
-      if (cur && cur.refId === id && cur.onShow) cur.onShow();
-      D.toast('Now showing the journal version');
-    }));
-  }
-
   // =====================================================================
   // Scanning (text read on the phone, then looked up)
   // =====================================================================
@@ -6189,6 +6189,7 @@
     if (quietly) return id;
     refreshLibrary(false);
     if (roots.folders && roots.folders.render) roots.folders.render();
+    if (id !== null && id !== undefined) offerPublished(S.get(id), function () { return true; }, function (pub) { mergePublished(id, pub, function (kept) { x.have = kept; }); });
     return id;
   }
 
@@ -6390,7 +6391,7 @@
    * came without one, the authors' ORCIDs, a retraction or correction, and its other version (preprint or journal)
    * with both PDFs and the publisher's page. got(rec) is told what was found.
    */
-  function fillRecord(box, r, got) {
+  function fillRecord(box, r, got, take) {
     var R = TESS.records;
     if (!R || !R.keyOf(r)) return;
     var none = box.querySelector('.pv-none');
@@ -6434,7 +6435,7 @@
         }
       }
       if (!box.querySelector('.pv-versions')) {
-        var v = versionsNode(r, rec);
+        var v = versionsNode(r, rec, take);
         if (v) box.insertBefore(v, box.querySelector('.pv-actions'));
       }
       if (got) got(rec);
@@ -6598,8 +6599,8 @@
     })();
   }
 
-  /** A preprint and its journal version, as one: a badge, both PDFs and the publisher's page. */
-  function versionsNode(r, rec) {
+  /** A preprint and its journal version, as one: a badge, both PDFs and the publisher's page. take: the preprint can be merged into it. */
+  function versionsNode(r, rec, take) {
     var R = TESS.records, pre = R.isPreprint(r);
     var other = pre ? rec && rec.published : rec && rec.preprint;
     var pair = r._pair;   // the other version, when both came into the Public library
@@ -6615,6 +6616,7 @@
         ? 'This preprint has been published' + (journal.journal ? ' in ' : '') : ' Also out as a preprint' + (preprint.journal ? ' on ' : ''),
         h('i', pre ? (journal.journal || '') : (M.cleanJournal ? M.cleanJournal(preprint.journal || '') : preprint.journal || '')), '.'),
       h('div.pv-versions-buttons',
+        pre && take && o.doi ? h('button.btn.btn-outline.btn-small.pv-get-published', { type: 'button', onclick: guard(function (e) { e.stopPropagation(); getPublished(r, o.doi, take); }) }, icon('merge', 12), 'Get the published version') : null,
         journal.pdf ? h('button.btn.btn-outline.btn-small', { type: 'button', onclick: go(journal.pdf) }, icon('file', 12), 'Journal PDF') : null,
         preprint.pdf ? h('button.btn.btn-outline.btn-small', { type: 'button', onclick: go(preprint.pdf) }, icon('file', 12), 'Preprint PDF') : null,
         journal.url ? h('button.btn.btn-outline.btn-small', { type: 'button', onclick: go(journal.url) }, icon('open', 12), 'Publisher page') : null,
@@ -6664,7 +6666,19 @@
     }
     box.appendChild(h('div.pv-actions', main));
     box.addEventListener('click', function (e) { e.stopPropagation(); });
-    root.setTimeout(function () { fillRecord(box, r); }, 0);
+    // a preprint: its published version is looked for (unless your library has that already)
+    var hold = have === null || have === undefined ? null : S.get(have);
+    function take(pub) {
+      var id = x.have;
+      if (id === null || id === undefined) id = have;
+      if (id === null || id === undefined) { added(); id = x.have; }
+      mergePublished(id, pub, function (kept) { x.have = kept; });
+    }
+    var may = !hold || TESS.records.isPreprint(hold);
+    root.setTimeout(function () {
+      fillRecord(box, r, null, may ? take : null);
+      if (may) offerPublished(r, function () { var c = box.closest('.pcard'); return !!c && c.classList.contains('is-open') && c.isConnected; }, take);
+    }, 0);
     return box;
   }
 
@@ -8857,11 +8871,13 @@
     if (line) box.appendChild(h('p.pv-source.selectable', line));
     if (r.abstract) box.appendChild(abstractNode(r.abstract));
     else box.appendChild(h('p.pv-none', 'No abstract saved for this paper.'));
+    function take(pub) { mergePublished(id, pub); }
     // the full record: an abstract it lacks is saved with it; ORCIDs, notices and the other version are shown
     root.setTimeout(function () {
       fillRecord(box, { doi: r.doi, pmid: r.pmid, type: r.type, journal: r.journal, authors: r.authors, abstract: r.abstract, notices: r.notices, affil: r.affil }, function (rec) {
         if (!r.abstract && rec.abstract) patchRef(id, function (fresh) { if (!fresh.abstract) fresh.abstract = rec.abstract; });
-      });
+      }, take);
+      offerPublished(r, function () { var c = box.closest('.pcard'); return !!c && c.classList.contains('is-open') && c.isConnected; }, take);
     }, 0);
     // taps inside the preview (reading, selecting text, the buttons) leave the box open
     box.addEventListener('click', function (e) { e.stopPropagation(); });
@@ -9225,6 +9241,86 @@
       h('div.pcard-fold', h('div.pcard-fold-inner')));
   }
 
+  // =====================================================================
+  // A preprint's published version: looked for when it is added, opened or edited; found, you are asked
+  // =====================================================================
+
+  var publishedAsks = {};    // being looked for: { paper: { live, take } }, the latest place it was opened from
+  var publishedFound = {};   // found this visit, by paper: the published version's record
+
+  function publishedKey(r) { var R = TESS.records; return R.keyOf(r) || R.versionKey(r); }
+
+  /**
+   * Looks for the published version of this preprint and, when there is one, asks whether to get it and merge the
+   * preprint into it. live(): the paper is still where it was opened (else it is asked the next time). take(pub): yes.
+   * None found: looked for again after a day. "Keep the preprint" is remembered: not asked again (the paper itself keeps
+   * a button for it).
+   */
+  function offerPublished(r, live, take) {
+    var R = TESS.records;
+    if (demo || !r || !r.title || (visit && S === visit.store) || !R || !R.findPublished || !R.isPreprint(r)) return;
+    var k = publishedKey(r), was = k && keptChecks('published_asks')[k];
+    if (!k || (was && (was.no || Date.now() - (was.none || 0) < 86400000))) return;
+    function ask(a, pub) { if (a.live() && !D.hasOverlay()) askPublished(r, pub, a.take); }
+    if (publishedFound[k]) { ask({ live: live, take: take }, publishedFound[k]); return; }
+    var busy = !!publishedAsks[k];
+    publishedAsks[k] = { live: live, take: take };
+    if (busy) return;
+    function none(sure) { delete publishedAsks[k]; if (sure) keepCheck('published_asks', k, { none: Date.now() }, 500); }
+    R.findPublished(r, guard(function (doi, asked) {
+      if (!doi) { none(asked); return; }
+      L.lookupDoi(doi, guard(function (err, found) {
+        if (err) { none(false); return; }
+        var pub = M.normalizeRef(found);
+        if (!pub.title || R.isPreprint(pub)) { none(true); return; }
+        if (!pub.doi) pub.doi = doi;
+        var a = publishedAsks[k];
+        delete publishedAsks[k];
+        publishedFound[k] = pub;
+        R.notePublished(r, pub);
+        ask(a, pub);
+      }));
+    }));
+  }
+
+  function askPublished(r, pub, take) {
+    var k = publishedKey(r), mine = S.checkDuplicates([r])[0], had = mine === null || mine === undefined ? null : S.get(mine);
+    var kept = simple() ? 'Your notes and stars are kept.' : 'Your keywords, notes and stars are kept.';
+    D.dialog({ title: 'Published version found', confirm: WEB ? 'Merge' : 'Download and merge', cancel: 'Keep the preprint',
+      body: h('div.published-ask', h('p.confirm-title', pub.title),
+        h('p', [M.sourceLine(pub), pub.year].filter(Boolean).join(', ')),
+        h('p', (WEB ? 'Merge this preprint into the peer reviewed version?' : 'Download the peer reviewed version and merge this preprint into it?') + ' ' +
+          (had ? kept : 'It is added to your Personal library.') + (had && had.pdf && !WEB ? ' Its PDF replaces the preprint\u2019s; if none is free, the preprint\u2019s stays.' : ''))),
+      onCancel: guard(function () { keepCheck('published_asks', k, { no: pub.doi }, 500); }),
+      onConfirm: guard(function () { keepCheck('published_asks', k, { no: pub.doi }, 500); take(pub); }) });
+  }
+
+  /** Asked for by a button on the paper: this published version, now. */
+  function getPublished(r, doi, take) {
+    var have = publishedFound[publishedKey(r)];
+    if (have && U.fold(have.doi) === U.fold(doi)) { askPublished(r, have, take); return; }
+    var b = D.busy('Fetching the published version\u2026');
+    L.lookupDoi(doi, guard(function (err, found) {
+      b.close();
+      if (err) { D.dialog({ title: 'Not found', body: err.message, cancel: 'Close' }); return; }
+      var pub = M.normalizeRef(found);
+      if (!pub.doi) pub.doi = doi;
+      askPublished(r, pub, take);
+    }));
+  }
+
+  /** The preprint with this id becomes its published version (or joins it, when that is in your library too); then its PDF. */
+  function mergePublished(id, pub, then) {
+    var res = S.intoPublished(id, pub);
+    if (!res) { D.toast('These two could not be merged'); return; }
+    var kept = res.id;
+    refreshLibrary(false);
+    if (roots.folders && roots.folders.render) roots.folders.render();
+    if (then) then(kept);
+    D.toast('Merged into the published version');
+    N.checkOne(kept, noticeChanged);
+    if (!WEB && !res.hasPdf) getPdf(kept, [], true);
+  }
   // =====================================================================
   // Personal library: all labels on top (tap to switch on or off), the papers below, narrowed to the labels switched on
   // =====================================================================

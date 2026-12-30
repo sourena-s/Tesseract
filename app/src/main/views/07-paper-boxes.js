@@ -845,6 +845,7 @@
     if (quietly) return id;
     refreshLibrary(false);
     if (roots.folders && roots.folders.render) roots.folders.render();
+    if (id !== null && id !== undefined) offerPublished(S.get(id), function () { return true; }, function (pub) { mergePublished(id, pub, function (kept) { x.have = kept; }); });
     return id;
   }
 
@@ -1046,7 +1047,7 @@
    * came without one, the authors' ORCIDs, a retraction or correction, and its other version (preprint or journal)
    * with both PDFs and the publisher's page. got(rec) is told what was found.
    */
-  function fillRecord(box, r, got) {
+  function fillRecord(box, r, got, take) {
     var R = TESS.records;
     if (!R || !R.keyOf(r)) return;
     var none = box.querySelector('.pv-none');
@@ -1090,7 +1091,7 @@
         }
       }
       if (!box.querySelector('.pv-versions')) {
-        var v = versionsNode(r, rec);
+        var v = versionsNode(r, rec, take);
         if (v) box.insertBefore(v, box.querySelector('.pv-actions'));
       }
       if (got) got(rec);
@@ -1254,8 +1255,8 @@
     })();
   }
 
-  /** A preprint and its journal version, as one: a badge, both PDFs and the publisher's page. */
-  function versionsNode(r, rec) {
+  /** A preprint and its journal version, as one: a badge, both PDFs and the publisher's page. take: the preprint can be merged into it. */
+  function versionsNode(r, rec, take) {
     var R = TESS.records, pre = R.isPreprint(r);
     var other = pre ? rec && rec.published : rec && rec.preprint;
     var pair = r._pair;   // the other version, when both came into the Public library
@@ -1271,6 +1272,7 @@
         ? 'This preprint has been published' + (journal.journal ? ' in ' : '') : ' Also out as a preprint' + (preprint.journal ? ' on ' : ''),
         h('i', pre ? (journal.journal || '') : (M.cleanJournal ? M.cleanJournal(preprint.journal || '') : preprint.journal || '')), '.'),
       h('div.pv-versions-buttons',
+        pre && take && o.doi ? h('button.btn.btn-outline.btn-small.pv-get-published', { type: 'button', onclick: guard(function (e) { e.stopPropagation(); getPublished(r, o.doi, take); }) }, icon('merge', 12), 'Get the published version') : null,
         journal.pdf ? h('button.btn.btn-outline.btn-small', { type: 'button', onclick: go(journal.pdf) }, icon('file', 12), 'Journal PDF') : null,
         preprint.pdf ? h('button.btn.btn-outline.btn-small', { type: 'button', onclick: go(preprint.pdf) }, icon('file', 12), 'Preprint PDF') : null,
         journal.url ? h('button.btn.btn-outline.btn-small', { type: 'button', onclick: go(journal.url) }, icon('open', 12), 'Publisher page') : null,
@@ -1320,7 +1322,19 @@
     }
     box.appendChild(h('div.pv-actions', main));
     box.addEventListener('click', function (e) { e.stopPropagation(); });
-    root.setTimeout(function () { fillRecord(box, r); }, 0);
+    // a preprint: its published version is looked for (unless your library has that already)
+    var hold = have === null || have === undefined ? null : S.get(have);
+    function take(pub) {
+      var id = x.have;
+      if (id === null || id === undefined) id = have;
+      if (id === null || id === undefined) { added(); id = x.have; }
+      mergePublished(id, pub, function (kept) { x.have = kept; });
+    }
+    var may = !hold || TESS.records.isPreprint(hold);
+    root.setTimeout(function () {
+      fillRecord(box, r, null, may ? take : null);
+      if (may) offerPublished(r, function () { var c = box.closest('.pcard'); return !!c && c.classList.contains('is-open') && c.isConnected; }, take);
+    }, 0);
     return box;
   }
 
