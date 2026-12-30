@@ -12,12 +12,12 @@
 
   /**
    * AI services with a free tier. All but Gemini speak the OpenAI chat-completions format. They are tried in
-   * this order; when one fails or is out of quota the next one with a key takes over. Only Gemini reads PDFs.
+   * this order; when one fails or is out of quota the next one with a key takes over. Gemini and Claude read PDFs.
    */
   var PROVIDERS = [
     { id: 'gemini', name: 'Google Gemini', kind: 'gemini', keyUrl: 'https://aistudio.google.com/apikey', pdf: true },
     // Anthropic's Messages API (not OpenAI-compatible): x-api-key and anthropic-version are set by the bridge for this host
-    { id: 'claude', name: 'Anthropic Claude', kind: 'claude', base: 'https://api.anthropic.com/v1/', models: 'https://api.anthropic.com/v1/models?limit=100',
+    { id: 'claude', name: 'Anthropic Claude', kind: 'claude', pdf: true, base: 'https://api.anthropic.com/v1/', models: 'https://api.anthropic.com/v1/models?limit=100',
       keyUrl: 'https://console.anthropic.com/settings/keys', fixed: 'claude-opus-5-5', prefer: [/^claude-opus-5-5$/, /^claude-opus/, /^claude-sonnet/] },
     { id: 'groq', name: 'Groq', base: 'https://api.groq.com/openai/v1/', keyUrl: 'https://console.groq.com/keys', prefer: [/gpt-oss-120b/, /llama-3\.3-70b/, /70b/] },
     { id: 'openrouter', name: 'OpenRouter (free models)', base: 'https://openrouter.ai/api/v1/', keyUrl: 'https://openrouter.ai/settings/keys', only: /:free$/, prefer: [/llama-3\.3-70b.*:free/, /gpt-oss.*:free/, /:free$/] },
@@ -330,19 +330,30 @@
     return { text: text, refused: d.stop_reason === 'refusal' };
   }
 
+  /** With job.pdfFile: the PDF itself is attached; one it does not take (too large, too many pages): job.prompt, with its text. */
   function claudeRun(p, job, done) {
-    if (!job.prompt) { done({ status: -1 }); return; }
+    if (!job.prompt && !job.pdfFile) { done({ status: -1 }); return; }
     var model = p.model || 'claude-opus-5-5';
     var req = { model: model, max_tokens: 16000, messages: [{ role: 'user', content: job.prompt }] };
     if (CLAUDE_EFFORT.test(model)) req.output_config = { effort: 'medium' };
     if (CLAUDE_FALLBACK.test(model)) req.fallbacks = 'default';   // the bridge adds the beta header this needs
-    call('POST', p.base + 'messages', p.key, JSON.stringify(req), function (ev) {
+    var attached = !!job.pdfFile;
+    function answered(ev) {
+      if (attached && (ev.status === 400 || ev.status === 413) && job.prompt) { claudeRun(p, { prompt: job.prompt, json: job.json }, done); return; }
       if (ev.status !== 200) { done(ev, ''); return; }
+      ev.fromPdf = attached;
       var out = { text: '', refused: false };
       try { out = claudeText(ev.body); } catch (e) { out = { text: '', refused: false }; }
       if (out.refused && !out.text) { done({ status: -2 }, ''); return; }
       done(ev, out.text);
-    });
+    }
+    if (!attached) { call('POST', p.base + 'messages', p.key, JSON.stringify(req), answered); return; }
+    // the bridge puts the PDF where its mark is
+    var mark = pdfMark() + '0-', files = {}, id = 'g' + (++seq);
+    files[mark] = job.pdfFile;
+    req.messages[0].content = [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: mark } }, { type: 'text', text: job.pdfPrompt || job.prompt }];
+    waiting[id] = { done: answered, timer: root.setTimeout(function () { var w = waiting[id]; if (w) { delete waiting[id]; w.done({ status: 0, error: 'timeout' }); } }, 300000) };
+    bridge.aiPostFiles(id, p.base + 'messages', p.key, JSON.stringify(req), JSON.stringify(files));
   }
 
   function openaiRun(p, job, done) {
@@ -563,10 +574,11 @@
     return out;
   }
 
+  /** Where the bridge puts a PDF in a request: a mark no paper can hold, made anew each time. */
+  function pdfMark() { return 'PDF-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + '-'; }
   /** One request with PDFs attached (Gemini and Claude read them; a paper without one by its abstract), json: the answer as JSON: done(err, text), err.status as the service gave it. */
   function runPdfs(p, prompt, papers, done, json) {
-    // each PDF is put in by the bridge, where its mark is (a mark no paper can hold: made anew each time)
-    var mark = 'PDF-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + '-', files = {}, req, url;
+    var mark = pdfMark(), files = {}, req, url;
     papers.forEach(function (x, i) { if (x.pdf) files[mark + i + '-'] = x.pdf; });
     function no(x, i) { return x.n || i + 1; }
     if (p.id === 'gemini') {
@@ -676,7 +688,7 @@
     var full = !!opts.full, over = false, seen = {}, dead = {};
     var services = finalOrder(picked()).concat(finalOrder(chain())).filter(function (p) { if (seen[p.id]) return false; seen[p.id] = true; return true; });
     if (!services.length) { cb({ message: 'No AI service is set up. Add a key in AI services.' }); return { cancel: function () {} }; }
-    var names = [], failed = 0, read = 0, byAbstract = 0, waits = 0, lastError = '';
+    var pdfError = '', names = [], failed = 0, read = 0, byAbstract = 0, waits = 0, lastError = '';
 
     // ---- the papers in requests: those with a PDF together, the others by their abstracts
     var queue = [];
@@ -703,7 +715,7 @@
       function done(res) {
         if (over) return;
         over = true;
-        res.name = names.join(' and '); res.failed = failed; res.byAbstract = byAbstract; res.error = failed ? lastError : '';
+        res.name = names.join(' and '); res.failed = failed; res.byAbstract = byAbstract; res.pdfError = pdfError; res.error = failed ? lastError : '';
         cb(null, res);
       }
       if (kind.finish) kind.finish(services.filter(function (p) { return !dead[p.id]; }), function () { return !over; }, done); else done({});
@@ -757,7 +769,7 @@
         // too much for one request (or too long to send and read): half of it at a time
         if ((st === 400 || st === 413 || (st === 0 && job.how === 'pdf')) && job.list.length > 1 && !/key/i.test(lastError)) { halves(job); return; }
         // one PDF it does not take (protected, too many pages): its text instead
-        if ((st === 400 || st === 413) && job.how === 'pdf') { attempt({ how: 'text', list: job.list }, at); return; }
+        if ((st === 400 || st === 413) && job.how === 'pdf') { pdfError = lastError; attempt({ how: 'text', list: job.list }, at); return; }
         // its key, its quota, its model, or no answer at all: it is not asked again for this question
         if (st === 0 || st === 401 || st === 402 || st === 403 || st === 404 || st === 429 || (st === 400 && /key/i.test(lastError))) dead[p.id] = true;
         attempt(job, at + 1);

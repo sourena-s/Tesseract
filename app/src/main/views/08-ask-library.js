@@ -143,6 +143,7 @@
           var more = [];
           if (inFull && wanted.length) more.push(got + ' of ' + plural(wanted.length, 'PDF') + ' found online');
           if (inFull && ans.byAbstract) more.push(plural(ans.byAbstract, 'paper') + ' judged by the abstract only');
+          if (ans.pdfError) more.push('a PDF was not accepted, its text was used instead where it could be read (' + ans.pdfError.replace(/\.$/, '') + ')');
           if (ans.failed) more.push(plural(ans.failed, 'paper') + ' could not be read' + (ans.error ? ' (' + ans.error + ')' : ''));
           result = { list: ans.hits, note: ans.hits.length + ' of ' + plural(records.length, 'paper') + ' for \u201c' + asked + '\u201d, chosen by ' + ans.name, more: more.join('; ') };
           papers = null;
