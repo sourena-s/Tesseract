@@ -24,6 +24,34 @@
     }));
   }
 
+  /** The PDFs these papers lack, looked for two at a time and kept (o.keep): step(looked for, found), then done(found). */
+  function fetchPdfs(o, wanted, live, step, done) {
+    var i = 0, busy = 0, ready = 0, got = 0;
+    (function fetchNext() {
+      if (!live()) return;
+      if (wanted.length) step(ready, got);
+      if (ready >= wanted.length) { done(got); return; }
+      while (busy < 2 && i < wanted.length) {
+        (function (x) {
+          busy++;
+          var ref = o.load(x);
+          function next() { busy--; ready++; root.setTimeout(guard(fetchNext), 0); }
+          if (!ref) { next(); return; }
+          fetchPdfQuietly(ref, live, guard(function (file, size) {
+            // (one that came after Stop is kept too: it is there already)
+            if (file && o.keep(x, file, size)) { x.pdf = file; x.size = size; got++; }
+            next();
+          }));
+        })(wanted[i++]);
+      }
+    })();
+  }
+  /** What the AI gets of a paper (never your notes): null when it is gone. */
+  function askRecord(o, x, inFull) {
+    var f = o.load(x);
+    return f && { key: x.key, title: f.title, authors: f.authors, journal: f.journal, year: f.year, abstract: f.abstract, pdf: inFull ? x.pdf || '' : '', size: x.size || 0 };
+  }
+
   /**
    * The box under a library's search while it starts with /api. o: scope(): the papers now shown there (by the chips
    * and the time), [{ key, id (in your Personal library, or null), pdf, find (a PDF can be looked for) }]; load(p):
@@ -102,30 +130,11 @@
       var r = run = { over: false }, list = papers.slice(), asked = question, got = 0;
       draw();
       var wanted = inFull ? list.filter(function (x) { return !x.pdf && x.find; }) : [];
-      var i = 0, busy = 0, ready = 0;
-      (function fetchNext() {
-        if (r.over) return;
-        if (wanted.length) say(r, 'Fetching PDFs: ' + ready + ' of ' + wanted.length + (got ? ' (' + got + ' found)' : ''));
-        if (ready >= wanted.length) { ask(); return; }
-        while (busy < 2 && i < wanted.length) {
-          (function (x) {
-            busy++;
-            var ref = o.load(x);
-            function next() { busy--; ready++; root.setTimeout(guard(fetchNext), 0); }
-            if (!ref) { next(); return; }
-            fetchPdfQuietly(ref, function () { return !r.over; }, guard(function (file, size) {
-              // (one that came after Stop is kept too: it is there already)
-              if (file && o.keep(x, file, size)) { x.pdf = file; x.size = size; got++; }
-              next();
-            }));
-          })(wanted[i++]);
-        }
-      })();
+      fetchPdfs(o, wanted, function () { return !r.over; }, function (ready, found) {
+        say(r, 'Fetching PDFs: ' + ready + ' of ' + wanted.length + (found ? ' (' + found + ' found)' : ''));
+      }, function (found) { got = found; ask(); });
       function ask() {
-        var records = list.map(function (x) {
-          var f = o.load(x);
-          return f && { key: x.key, title: f.title, authors: f.authors, journal: f.journal, year: f.year, abstract: f.abstract, pdf: inFull ? x.pdf || '' : '', size: x.size || 0 };
-        }).filter(Boolean);
+        var records = list.map(function (x) { return askRecord(o, x, inFull); }).filter(Boolean);
         say(r, 'Reading ' + plural(records.length, 'paper') + '\u2026');
         r.job = T.findPapers(asked, records, { full: inFull, onProgress: function (n, all, wait) { if (!r.over) say(r, 'Read ' + n + ' of ' + plural(all, 'paper') + (wait ? '. ' + wait : '')); } }, guard(function (err, ans) {
           if (r.over) return;

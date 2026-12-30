@@ -642,7 +642,7 @@
     if (visiting) items.push({ icon: 'back', label: 'Back to my library', hint: 'Leave ' + visit.name + '\u2019s library', action: guard(function () { endVisit(); }) }, sep);
     if (!visiting) items.push(
       { icon: 'import', label: 'Add papers', hint: 'A file, links or DOIs, PDFs, a backup', action: guard(openAddSheet) },
-      { icon: 'check-all', label: 'Choose several papers', hint: simple() ? 'Stars or delete, all at once' : 'Keywords, Concepts and stars, all at once', action: guard(chooseSeveral) });
+      { icon: 'check-all', label: 'Choose several papers', hint: simple() ? 'Stars or delete, all at once' : rootName === 'feed' ? 'Ask the AI about them' : 'Ask the AI, or change keywords, Concepts and stars', action: guard(chooseSeveral) });
     // the Simple version: adding papers, the settings, your account, the tour and the way to Advanced; no other
     // people's libraries, AI or reading network
     if (simple()) items.push(sep, { icon: 'settings', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
@@ -950,7 +950,7 @@
   function selecting(node, view) { return node.classList.contains('is-open') && !picking(view); }
   function choosable(node, id, view, open, shelf) {
     var timer = null, dragTimer = null, from = null, held = false, armed = false, moved = false;
-    node.setAttribute('data-ref', String(id));
+    node.setAttribute(view.pickAttr || 'data-ref', String(id));
     if (picking(view) && pick.ids[id]) node.classList.add('is-picked');
     function cancel() { if (timer) { root.clearTimeout(timer); timer = null; } }
     function cancelArm() { if (dragTimer) { root.clearTimeout(dragTimer); dragTimer = null; } }
@@ -1073,8 +1073,9 @@
     mark(drag.x, drag.y);
   }
 
-  /** From the menu: the Personal library, with choosing started and none chosen yet (a paper held does the same). */
+  /** From the menu: choosing started in the library shown (else the Personal library), none chosen yet (a paper held does the same). */
   function chooseSeveral() {
+    if (rootName === 'feed' && mayAsk() && roots.feed) { if (!picking(roots.feed)) startPick(roots.feed, null); return; }
     if (rootName !== 'folders') showRoot('folders');
     var v = roots.folders;
     if (v && !picking(v)) startPick(v, null);
@@ -1117,12 +1118,14 @@
       D.iconButton('close', 'Stop choosing', guard(endPick)),
       label, all,
       // two chosen, a preprint and a paper that is not: joined as one
-      pick.join = h('button.btn.btn-quiet.pick-join', { type: 'button', hidden: true, onclick: guard(joinPicked) }, icon('merge', 20), h('span', 'Join')),
+      pick.join = h('button.btn.btn-quiet.pick-join', { type: 'button', hidden: true, 'aria-label': 'Join', title: 'Join', onclick: guard(joinPicked) }, icon('merge', 20), h('span', 'Join')),
       // keywords, Concepts and stars of all of them (your own library only)
       pick.edit = view.bulkEdit ? h('button.btn.btn-quiet.pick-edit', { type: 'button', 'aria-label': simple() ? 'Stars of the chosen papers' : 'Keywords, Concepts and stars of the chosen papers', onclick: guard(function () {
         openBulkEdit(Object.keys(pick.ids).map(Number), endPick);
       }) }, icon(simple() ? 'star' : 'tag', 20), h('span', 'Edit')) : null,
-      pick.del = h('button.btn.btn-quiet.pick-delete', { type: 'button', onclick: guard(deletePicked) }, icon('trash', 20), h('span', 'Delete')));
+      // a question to the AI about them, answered from their full texts
+      pick.ask = view.askAbout && mayAsk() ? D.iconButton('help', 'Ask the AI about the chosen papers', guard(function () { view.askAbout(Object.keys(pick.ids)); }), 'pick-ask') : null,
+      pick.del = view.noDelete ? null : h('button.btn.btn-quiet.pick-delete', { type: 'button', 'aria-label': 'Delete the chosen papers', title: 'Delete', onclick: guard(deletePicked) }, icon('trash', 20), h('span', 'Delete')));
     view.el.appendChild(pick.bar);
     view.el.classList.add('is-picking');
     if (view.canMove && S.getMeta('drag_hint', '') !== '1') { S.setMeta('drag_hint', '1'); D.toast('Drag a chosen paper onto a label, or tap Edit to change its keywords.'); }
@@ -1134,7 +1137,7 @@
   function setPicked(id, on) {
     if (!pick || !!pick.ids[id] === on) return;
     if (on) { pick.ids[id] = true; pick.n++; } else { delete pick.ids[id]; pick.n--; }
-    var nodes = pick.view.el.querySelectorAll('[data-ref="' + id + '"]');   // a paper can stand on several shelves
+    var nodes = pick.view.el.querySelectorAll('[' + (pick.view.pickAttr || 'data-ref') + '="' + String(id).replace(/["\\]/g, '\\$&') + '"]');   // a paper can stand on several shelves
     for (var i = 0; i < nodes.length; i++) nodes[i].classList.toggle('is-picked', on);
   }
 
@@ -1147,12 +1150,12 @@
 
   function showCount() {
     pick.label.textContent = pick.n ? pick.n + ' selected' : 'Tap papers';
-    [pick.edit, pick.del].forEach(function (b) { if (b) b.disabled = !pick.n; });
+    [pick.edit, pick.ask, pick.del].forEach(function (b) { if (b) b.disabled = !pick.n; });
     if (pick.join) pick.join.hidden = !joinPair();
   }
   /** The two chosen papers when one is a preprint and the other is not (the preprint second), else null. */
   function joinPair() {
-    if (!pick || pick.n !== 2 || demo) return null;
+    if (!pick || pick.n !== 2 || demo || pick.view.noDelete) return null;
     var refs = Object.keys(pick.ids).map(function (id) { return S.get(Number(id)); });
     if (!refs[0] || !refs[1]) return null;
     var a = S.isPreprint(refs[0]), b = S.isPreprint(refs[1]);
@@ -5604,7 +5607,9 @@
       if (!tags.querySelector('.pcard-src')) tags.classList.add('acts-row');
       root.requestAnimationFrame(function () { placeCorner(card); });
     }
-    card.addEventListener('click', guard(function (e) {
+    // (held: papers are chosen, where that is possible)
+    if (ctx.choose) ctx.choose(card, x, function () { toggleFeedPreview(card, x, ctx); });
+    else card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }
       if (textChosen()) return;   // held to select text: the paper stays as it is
       toggleFeedPreview(card, x, ctx);
@@ -6773,19 +6778,23 @@
       if (within) { var since = Date.now() - within * 86400000; list = list.filter(function (x) { return endOf(x.at) >= since; }); }
       return list;
     }
-    var ask = askBox({
+    /** These papers as the AI's questions take them: which are in the Personal library, and which have their PDF there. */
+    function askList(list) {
+      var have = OWN.checkDuplicates(list.map(function (x) { return x.ref; }));
+      var mine = {}; OWN.rowsFor(have.filter(function (id) { return id !== null && id !== undefined; })).forEach(function (r) { mine[r.id] = r; });
+      return list.map(function (x, i) {
+        var m = mine[have[i]] || null, r = x.ref;
+        return { key: keyOf(x), id: m ? m.id : null, item: x, pdf: m ? m.pdf : '', find: !!(r.doi || r.pmid || r.pmcid || r.url) };
+      });
+    }
+    var askOf = {
       adds: true,
       where: function () { return 'the Public library' + (within ? ', ' + SPANS[spanAt(within)][2] : '') + (picked.length || netPick ? ', as filtered now' : ''); },
       scope: function () {
         var list = sameOnce(narrowed(readItems(100000).concat(lastItems.filter(function (x) { return x.share; }))).filter(function (x) { return !noticeOf(x) && x.ref && x.ref.title; }));
-        var have = OWN.checkDuplicates(list.map(function (x) { return x.ref; }));
-        var mine = {}; OWN.rowsFor(have.filter(function (id) { return id !== null && id !== undefined; })).forEach(function (r) { mine[r.id] = r; });
         askItems = {};
-        return list.map(function (x, i) {
-          var m = mine[have[i]] || null, r = x.ref, k = keyOf(x);
-          askItems[k] = x;
-          return { key: k, id: m ? m.id : null, item: x, pdf: m ? m.pdf : '', find: !!(r.doi || r.pmid || r.pmcid || r.url) };
-        });
+        list.forEach(function (x) { askItems[keyOf(x)] = x; });
+        return askList(list);
       },
       load: function (p) { var m = p.id !== null ? OWN.get(p.id) : null; if (m && m.pdf) { p.size = m.pdfSize; if (m.abstract) return m; } return p.item.ref; },
       keep: function (p, file, size) {
@@ -6799,7 +6808,8 @@
         return true;
       },
       changed: function () { render(); body.scrollTop = 0; }
-    });
+    };
+    var ask = askBox(askOf);
     askOnEnter(top, ask);
     var cloud = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read and follow' });
     var timeRow = h('div.label-cloud.year-row', { role: 'group', 'aria-label': 'How recent' });
@@ -6828,7 +6838,11 @@
     var following = [];    // names of the people you follow on the network (loaded when shown)
     var lastItems = [], lastWaiting = false;
     var refreshing = false;
-    var view = { el: el, body: body };
+    // papers held here are chosen to ask the AI about them (nothing else is done with several at once here)
+    var pickItems = {};
+    var view = { el: el, body: body, pickAttr: 'data-pick', noDelete: true,
+      allIds: function () { return Array.prototype.map.call(body.querySelectorAll('.pcard[data-pick]'), function (n) { return n.getAttribute('data-pick'); }); },
+      askAbout: function (keys) { openAskPapers(askOf, askList(keys.map(function (k) { return pickItems[k]; }).filter(Boolean))); } };
     // pulling down when the papers are already at their top (touch), or scrolling up further there (wheel, trackpad)
     (function () {
       var y0 = null, x0 = 0, pulled = 0, pulling = false, wheel = 0, wheelTimer = null;
@@ -7652,7 +7666,14 @@
         copiedNow[keyOf(x)] = 1;
         markCopied(card, true);
       } };
+    boxCtx.off = function () { return picking(view); };
+    function choose(card, x, open) {
+      if (noticeOf(x) || !x.ref || !x.ref.title) { card.addEventListener('click', guard(function () { if (!textChosen()) open(); })); return; }
+      pickItems[keyOf(x)] = x;
+      choosable(card, keyOf(x), view, open);
+    }
     function feedCard(x) {
+      boxCtx.choose = mayAsk() ? choose : null;
       var card = paperBox(x, boxCtx);
       if (noticeOf(x) === 'withdrawal') card.classList.add('is-withdrawn');   // a withdrawal: all in red
       return card;
@@ -8098,6 +8119,34 @@
     }));
   }
 
+  /** The PDFs these papers lack, looked for two at a time and kept (o.keep): step(looked for, found), then done(found). */
+  function fetchPdfs(o, wanted, live, step, done) {
+    var i = 0, busy = 0, ready = 0, got = 0;
+    (function fetchNext() {
+      if (!live()) return;
+      if (wanted.length) step(ready, got);
+      if (ready >= wanted.length) { done(got); return; }
+      while (busy < 2 && i < wanted.length) {
+        (function (x) {
+          busy++;
+          var ref = o.load(x);
+          function next() { busy--; ready++; root.setTimeout(guard(fetchNext), 0); }
+          if (!ref) { next(); return; }
+          fetchPdfQuietly(ref, live, guard(function (file, size) {
+            // (one that came after Stop is kept too: it is there already)
+            if (file && o.keep(x, file, size)) { x.pdf = file; x.size = size; got++; }
+            next();
+          }));
+        })(wanted[i++]);
+      }
+    })();
+  }
+  /** What the AI gets of a paper (never your notes): null when it is gone. */
+  function askRecord(o, x, inFull) {
+    var f = o.load(x);
+    return f && { key: x.key, title: f.title, authors: f.authors, journal: f.journal, year: f.year, abstract: f.abstract, pdf: inFull ? x.pdf || '' : '', size: x.size || 0 };
+  }
+
   /**
    * The box under a library's search while it starts with /api. o: scope(): the papers now shown there (by the chips
    * and the time), [{ key, id (in your Personal library, or null), pdf, find (a PDF can be looked for) }]; load(p):
@@ -8176,30 +8225,11 @@
       var r = run = { over: false }, list = papers.slice(), asked = question, got = 0;
       draw();
       var wanted = inFull ? list.filter(function (x) { return !x.pdf && x.find; }) : [];
-      var i = 0, busy = 0, ready = 0;
-      (function fetchNext() {
-        if (r.over) return;
-        if (wanted.length) say(r, 'Fetching PDFs: ' + ready + ' of ' + wanted.length + (got ? ' (' + got + ' found)' : ''));
-        if (ready >= wanted.length) { ask(); return; }
-        while (busy < 2 && i < wanted.length) {
-          (function (x) {
-            busy++;
-            var ref = o.load(x);
-            function next() { busy--; ready++; root.setTimeout(guard(fetchNext), 0); }
-            if (!ref) { next(); return; }
-            fetchPdfQuietly(ref, function () { return !r.over; }, guard(function (file, size) {
-              // (one that came after Stop is kept too: it is there already)
-              if (file && o.keep(x, file, size)) { x.pdf = file; x.size = size; got++; }
-              next();
-            }));
-          })(wanted[i++]);
-        }
-      })();
+      fetchPdfs(o, wanted, function () { return !r.over; }, function (ready, found) {
+        say(r, 'Fetching PDFs: ' + ready + ' of ' + wanted.length + (found ? ' (' + found + ' found)' : ''));
+      }, function (found) { got = found; ask(); });
       function ask() {
-        var records = list.map(function (x) {
-          var f = o.load(x);
-          return f && { key: x.key, title: f.title, authors: f.authors, journal: f.journal, year: f.year, abstract: f.abstract, pdf: inFull ? x.pdf || '' : '', size: x.size || 0 };
-        }).filter(Boolean);
+        var records = list.map(function (x) { return askRecord(o, x, inFull); }).filter(Boolean);
         say(r, 'Reading ' + plural(records.length, 'paper') + '\u2026');
         r.job = T.findPapers(asked, records, { full: inFull, onProgress: function (n, all, wait) { if (!r.over) say(r, 'Read ' + n + ' of ' + plural(all, 'paper') + (wait ? '. ' + wait : '')); } }, guard(function (err, ans) {
           if (r.over) return;
@@ -8257,6 +8287,172 @@
     return card;
   }
 
+  // =====================================================================
+  // Asking the AI about chosen papers: the question mark in the bar shown while papers are chosen (both libraries)
+  // =====================================================================
+
+  // The questions asked about one choice of papers, kept while the app is open, so that a closed window loses nothing:
+  // { key, o, papers, turns: [{ q, a, note }], draft, run, entry, draw }
+  var asking = null;
+
+  function mayAsk() { return !demo && !simple() && !visit; }
+
+  /** o: load, keep, adds, as in askBox. papers: [{ key, id, pdf, find }], numbered in this order in the answers. */
+  function openAskPapers(o, papers) {
+    if (!papers.length) return;
+    if (!T.configured()) { openTagSetup(); return; }
+    var key = (o.adds ? 'p ' : 'm ') + papers.map(function (x) { return x.key; }).sort().join(' ');
+    if (!asking || asking.key !== key) {
+      if (asking) stopAsking(asking);
+      asking = { key: key, o: o, papers: papers, turns: [], draft: '', run: null };
+      papers.forEach(function (x, i) { x.n = i + 1; });
+    }
+    showAsking(asking);
+  }
+  function stopAsking(a) {
+    var r = a.run;
+    if (!r) return;
+    a.run = null; r.over = true;
+    if (r.job) r.job.cancel();
+  }
+
+  function showAsking(a) {
+    var box = h('div.sheet-pad.askp'), marked = null;
+    a.draw = draw;
+    a.entry = D.sheet({ title: 'Ask about ' + plural(a.papers.length, 'paper'), onClose: function () { a.entry = null; a.draw = null; } }, box);
+    draw();
+
+    function wanted() { return WEB ? [] : a.papers.filter(function (x) { return !x.pdf && x.find && !x.tried; }); }
+    function planText() {
+      var name = T.reviser().name, have = a.papers.filter(function (x) { return x.pdf; }).length, find = wanted().length, none = a.papers.length - have - find;
+      if (WEB) return 'The web version keeps no PDFs: the titles and abstracts are sent to ' + name + '. Full texts need the Android app.';
+      var t = have === a.papers.length ? (have === 1 ? 'Its PDF is' : 'Their PDFs are') + ' sent to ' + name + '.' : (have === 1 ? '1 has its PDF' : have + ' have their PDF') + '.';
+      if (find) t += ' ' + plural(find, 'PDF') + ' will be looked for online first' + (a.o.adds ? ' (a paper found is added to your Personal library with its PDF)' : ' and kept in your library') + '.';
+      if (none) t += ' ' + none + ' without a PDF: read by the abstract.';
+      if (have < a.papers.length) t += ' All are sent to ' + name + '.';
+      return t;
+    }
+    /** An answer: its lines, and each paper number a button to that paper in the list. */
+    function answerNodes(text) {
+      var out = [], list = null;
+      function inline(s) {
+        var nodes = [], re = /\[(\d+(?:\s*[,;]\s*\d+)*)\]/g, m, at = 0;
+        while ((m = re.exec(s))) {
+          var ns = m[1].split(/\s*[,;]\s*/).map(Number);
+          if (ns.some(function (n) { return n < 1 || n > a.papers.length; })) continue;
+          nodes.push(s.slice(at, m.index));
+          at = re.lastIndex;
+          ns.forEach(function (n) { nodes.push(h('button.askp-cite', { type: 'button', 'aria-label': 'Paper ' + n, onclick: guard(function () { point(n); }) }, String(n))); });
+        }
+        nodes.push(s.slice(at));
+        return nodes;
+      }
+      String(text).split(/\n+/).forEach(function (line) {
+        line = line.replace(/\*\*|^\s*#+\s*/g, '');
+        var m = /^\s*[-*\u2022]\s+(.*)$/.exec(line);
+        if (m) { if (!list) { list = h('ul.summary-list'); out.push(list); } list.appendChild(h('li', inline(m[1]))); }
+        else { list = null; if (line.trim()) out.push(h('p', inline(line))); }
+      });
+      return out;
+    }
+    function point(n) {
+      var row = box.querySelector('.askp-paper[data-n="' + n + '"]');
+      if (!row) return;
+      if (marked) marked.classList.remove('is-on');
+      marked = row; row.classList.add('is-on');
+      row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    function paperRow(x) {
+      var r = a.o.load(x) || {};
+      return h('button.askp-paper', { type: 'button', 'data-n': String(x.n), 'aria-label': 'Paper ' + x.n + ': ' + (r.title || 'Untitled') + (x.pdf ? ', open its PDF' : ', open its page'), onclick: guard(function () {
+        if (x.pdf && x.id !== null && x.id !== undefined && OWN.get(x.id)) { openOrRefind(x.id); return; }
+        var url = M.bestUrl(r);
+        if (url) bridge.openUrl(url); else D.toast('This paper has no PDF or link');
+      }) }, h('span.askp-n', String(x.n)),
+        h('span.askp-main', h('span.askp-title', r.title || 'Untitled'),
+          h('span.askp-sub', [M.authorsLine(r.authors || [], 1), r.year, x.pdf ? 'PDF' : wanted().indexOf(x) >= 0 ? 'PDF to be looked for' : 'abstract only'].filter(Boolean).join(', '))));
+    }
+    /** The PDFs as they are now (one may have come, or gone from the phone, meanwhile). */
+    function sync() {
+      a.papers.forEach(function (x) {
+        var r = x.id !== null && x.id !== undefined ? OWN.get(x.id) : null;
+        if (r) { x.pdf = r.pdf || ''; x.size = r.pdfSize || 0; }
+      });
+    }
+    function draw() {
+      sync();
+      D.clear(box);
+      a.turns.forEach(function (t) {
+        box.appendChild(h('p.askp-q.selectable', t.q));
+        box.appendChild(h('div.askp-a.selectable', answerNodes(t.a)));
+        box.appendChild(h('p.askp-note', t.note));
+      });
+      if (a.run) {
+        var line = h('span.ask-line', a.run.text || 'Starting\u2026');
+        a.run.line = line;
+        box.appendChild(h('p.askp-q', a.run.q));
+        box.appendChild(h('div.ask-run', { role: 'status' }, h('div.spinner.spinner-small', { 'aria-hidden': 'true' }), line,
+          h('button.btn.btn-quiet.btn-small.askp-stop', { type: 'button', onclick: guard(function () { a.draft = a.run.q; stopAsking(a); draw(); }) }, 'Stop')));
+      } else {
+        var n = wanted().length, area = h('textarea.input.askp-input', { rows: '3', 'aria-label': 'Your question', placeholder: a.turns.length ? 'Ask something else about them' : 'Your question, such as: which method did each use?' });
+        var go = h('button.btn.btn-primary.btn-block.askp-go', { type: 'button', onclick: guard(function () { ask(area.value); }) }, (n ? 'Fetch ' + plural(n, 'PDF') + ' and ask ' : 'Ask ') + T.reviser().name);
+        area.value = a.draft;
+        go.disabled = !a.draft.trim();
+        area.addEventListener('input', function () { a.draft = area.value; go.disabled = !area.value.trim(); });
+        box.appendChild(area);
+        box.appendChild(h('p.ask-line.askp-plan', planText()));
+        box.appendChild(go);
+      }
+      box.appendChild(h('div.askp-papers', { role: 'group', 'aria-label': 'The papers' }, a.papers.map(paperRow)));
+    }
+
+    function ask(text) {
+      var q = String(text || '').trim();
+      if (!q || a.run) return;
+      sync();
+      if (wanted().length) ensureFolder(guard(function () { start(q); })); else start(q);
+    }
+    function start(q) {
+      if (a.run) return;
+      var r = a.run = { over: false, q: q, text: '' }, list = wanted(), found = 0;
+      a.draft = '';
+      again();
+      function say(t) { r.text = t; if (r.line) r.line.textContent = t; }
+      fetchPdfs(a.o, list, function () { return !r.over; }, function (ready, got) {
+        say('Fetching PDFs: ' + ready + ' of ' + list.length + (got ? ' (' + got + ' found)' : ''));
+      }, function (got) {
+        found = got;
+        list.forEach(function (x) { if (!x.pdf) x.tried = true; });
+        var records = a.papers.map(function (x) {
+          var rec = askRecord(a.o, x, !WEB);
+          if (!rec) return null;
+          if (x.rec && x.rec.pdf === rec.pdf && x.rec.text) rec.text = x.rec.text;   // (its text was read for the question before)
+          rec.n = x.n;
+          return (x.rec = rec);
+        }).filter(Boolean);
+        say('Reading ' + plural(records.length, 'paper') + '\u2026');
+        r.job = T.askPapers(q, records, { full: !WEB, before: a.turns, onProgress: function (n, all, wait) {
+          if (r.over || (!n && !wait)) return;
+          say(n >= all ? 'Writing the answer\u2026' : 'Read ' + n + ' of ' + plural(all, 'paper') + (wait ? '. ' + wait : ''));
+        } }, guard(function (err, ans) {
+          if (r.over) return;
+          r.over = true; a.run = null;
+          if (err) { a.draft = q; again(); D.dialog({ title: 'No answer', body: err.message, cancel: 'Close' }); return; }
+          var note = ['Answered by ' + ans.name + ' from ' + plural(records.length - ans.failed, 'paper')];
+          if (list.length) note.push(found + ' of ' + plural(list.length, 'PDF') + ' found online');
+          if (ans.byAbstract && !WEB) note.push(plural(ans.byAbstract, 'paper') + ' read by the abstract only');
+          if (ans.failed) note.push(plural(ans.failed, 'paper') + ' could not be read' + (ans.error ? ' (' + ans.error + ')' : ''));
+          a.turns.push({ q: q, a: ans.text, note: note.join('; ') + '. Check it against the papers.' });
+          again();
+          if (a.entry) { var qs = box.querySelectorAll('.askp-q'); qs[qs.length - 1].scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+          else if (asking === a) D.toast('The answer about your ' + plural(a.papers.length, 'paper') + ' is here', 'Open', guard(function () { if (!a.entry) showAsking(a); }));
+        }));
+        if (found) { refreshLibrary(false); if (roots.folders && roots.folders.render) roots.folders.render(); }
+      });
+    }
+    /** Drawn again where it is shown now (it may have been closed and opened since). */
+    function again() { if (a.draw) a.draw(); }
+  }
   // =====================================================================
   // Several papers chosen in the Personal library: their keywords, Concepts and stars changed together
   // =====================================================================
@@ -10084,10 +10280,11 @@
     }, 'Menu', [logicBtn, fold.chipAll]);
     fold.alls.appendChild(boxBtn);   // on the split line, after the stars
     // a search that starts with /api: the AI is asked which of the papers shown here fit
-    var ask = askBox({
+    function askItem(r) { return { key: r.id, id: r.id, pdf: r.pdf, find: !!(r.doi || r.pmid || r.pmcid || r.url) }; }
+    var askOf = {
       where: function () { return 'your library' + (path.length || SPANS[span][0] || starsOnly ? ', as filtered now' : ''); },
       scope: function () {
-        return OWN.rowsFor(scopeIds).map(function (r) { return { key: r.id, id: r.id, pdf: r.pdf, find: !!(r.doi || r.pmid || r.pmcid || r.url) }; });
+        return OWN.rowsFor(scopeIds).map(askItem);
       },
       load: function (p) { var r = OWN.get(p.id); if (r && r.pdf) p.size = r.pdfSize; return r; },
       keep: function (p, file, size) {
@@ -10098,7 +10295,8 @@
         return true;
       },
       changed: function () { render(); body.scrollTop = 0; }
-    });
+    };
+    var ask = askBox(askOf);
     askOnEnter(top, ask);
     // three pages side by side, swiped between: Concepts and keywords (one page: the Concepts first), Journals, then the
     // authors you read or follow. Each page's name switches all its chips off or on. The time strip sits under them.
@@ -10172,7 +10370,7 @@
       return p;
     });
     // held papers are chosen to be deleted together (not dragged onto a label); leaving, papers swiped left are removed
-    var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed), bulkEdit: mineHere, allIds: function () { return shownIds; } };
+    var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed), bulkEdit: mineHere, askAbout: mineHere ? function (ids) { openAskPapers(askOf, OWN.rowsFor(ids.map(Number)).map(askItem)); } : null, allIds: function () { return shownIds; } };
     var scopeIds = [], shownIds = [];   // the papers the chips, the stars and the time leave; and those of them now shown
     // a note being written: the chips fold away (for now; the setting stays)
     // (folds the chips away; gives back what brings them back as they were, or null)

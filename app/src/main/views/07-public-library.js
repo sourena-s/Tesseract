@@ -80,19 +80,23 @@
       if (within) { var since = Date.now() - within * 86400000; list = list.filter(function (x) { return endOf(x.at) >= since; }); }
       return list;
     }
-    var ask = askBox({
+    /** These papers as the AI's questions take them: which are in the Personal library, and which have their PDF there. */
+    function askList(list) {
+      var have = OWN.checkDuplicates(list.map(function (x) { return x.ref; }));
+      var mine = {}; OWN.rowsFor(have.filter(function (id) { return id !== null && id !== undefined; })).forEach(function (r) { mine[r.id] = r; });
+      return list.map(function (x, i) {
+        var m = mine[have[i]] || null, r = x.ref;
+        return { key: keyOf(x), id: m ? m.id : null, item: x, pdf: m ? m.pdf : '', find: !!(r.doi || r.pmid || r.pmcid || r.url) };
+      });
+    }
+    var askOf = {
       adds: true,
       where: function () { return 'the Public library' + (within ? ', ' + SPANS[spanAt(within)][2] : '') + (picked.length || netPick ? ', as filtered now' : ''); },
       scope: function () {
         var list = sameOnce(narrowed(readItems(100000).concat(lastItems.filter(function (x) { return x.share; }))).filter(function (x) { return !noticeOf(x) && x.ref && x.ref.title; }));
-        var have = OWN.checkDuplicates(list.map(function (x) { return x.ref; }));
-        var mine = {}; OWN.rowsFor(have.filter(function (id) { return id !== null && id !== undefined; })).forEach(function (r) { mine[r.id] = r; });
         askItems = {};
-        return list.map(function (x, i) {
-          var m = mine[have[i]] || null, r = x.ref, k = keyOf(x);
-          askItems[k] = x;
-          return { key: k, id: m ? m.id : null, item: x, pdf: m ? m.pdf : '', find: !!(r.doi || r.pmid || r.pmcid || r.url) };
-        });
+        list.forEach(function (x) { askItems[keyOf(x)] = x; });
+        return askList(list);
       },
       load: function (p) { var m = p.id !== null ? OWN.get(p.id) : null; if (m && m.pdf) { p.size = m.pdfSize; if (m.abstract) return m; } return p.item.ref; },
       keep: function (p, file, size) {
@@ -106,7 +110,8 @@
         return true;
       },
       changed: function () { render(); body.scrollTop = 0; }
-    });
+    };
+    var ask = askBox(askOf);
     askOnEnter(top, ask);
     var cloud = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read and follow' });
     var timeRow = h('div.label-cloud.year-row', { role: 'group', 'aria-label': 'How recent' });
@@ -135,7 +140,11 @@
     var following = [];    // names of the people you follow on the network (loaded when shown)
     var lastItems = [], lastWaiting = false;
     var refreshing = false;
-    var view = { el: el, body: body };
+    // papers held here are chosen to ask the AI about them (nothing else is done with several at once here)
+    var pickItems = {};
+    var view = { el: el, body: body, pickAttr: 'data-pick', noDelete: true,
+      allIds: function () { return Array.prototype.map.call(body.querySelectorAll('.pcard[data-pick]'), function (n) { return n.getAttribute('data-pick'); }); },
+      askAbout: function (keys) { openAskPapers(askOf, askList(keys.map(function (k) { return pickItems[k]; }).filter(Boolean))); } };
     // pulling down when the papers are already at their top (touch), or scrolling up further there (wheel, trackpad)
     (function () {
       var y0 = null, x0 = 0, pulled = 0, pulling = false, wheel = 0, wheelTimer = null;
@@ -959,7 +968,14 @@
         copiedNow[keyOf(x)] = 1;
         markCopied(card, true);
       } };
+    boxCtx.off = function () { return picking(view); };
+    function choose(card, x, open) {
+      if (noticeOf(x) || !x.ref || !x.ref.title) { card.addEventListener('click', guard(function () { if (!textChosen()) open(); })); return; }
+      pickItems[keyOf(x)] = x;
+      choosable(card, keyOf(x), view, open);
+    }
     function feedCard(x) {
+      boxCtx.choose = mayAsk() ? choose : null;
       var card = paperBox(x, boxCtx);
       if (noticeOf(x) === 'withdrawal') card.classList.add('is-withdrawn');   // a withdrawal: all in red
       return card;

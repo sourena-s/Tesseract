@@ -251,7 +251,9 @@
       if (!tags.querySelector('.pcard-src')) tags.classList.add('acts-row');
       root.requestAnimationFrame(function () { placeCorner(card); });
     }
-    card.addEventListener('click', guard(function (e) {
+    // (held: papers are chosen, where that is possible)
+    if (ctx.choose) ctx.choose(card, x, function () { toggleFeedPreview(card, x, ctx); });
+    else card.addEventListener('click', guard(function (e) {
       if (card.swipedAt && Date.now() - card.swipedAt < 400) { e.preventDefault(); return; }
       if (textChosen()) return;   // held to select text: the paper stays as it is
       toggleFeedPreview(card, x, ctx);
