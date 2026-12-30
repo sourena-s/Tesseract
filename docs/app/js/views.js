@@ -1166,6 +1166,7 @@
       body: 'The preprint joins the journal version: one paper, with the keywords, notes and PDF of both.',
       onConfirm: guard(function () {
         var kept = S.joinTwo(pair[0].id, pair[1].id);
+        if (kept !== null) carryShared(pair[1], S.get(kept));
         endPick();
         refreshLibrary(false);
         if (roots.folders && roots.folders.render) roots.folders.render();
@@ -1255,6 +1256,14 @@
   function heldUntil(r) {
     var at = publicShares()[shareKey(r)];
     return at && Date.now() - at < SHARE_HOLD_MS ? new Date(at + SHARE_HOLD_MS) : null;
+  }
+  /** A preprint merged into its published version: shared publicly, the paper it is now counts as shared too. */
+  function carryShared(was, now) {
+    var o = publicShares(), a = was && shareKey(was), b = now && shareKey(now);
+    if (!a || !b || a === b || !o[a] || o[b] >= o[a]) return;
+    o = JSON.parse(JSON.stringify(o));
+    o[b] = o[a];
+    S.setMeta('public_shares', JSON.stringify(o));
   }
   function heldText(until) { return 'You shared it publicly: it stays in your library until ' + until.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + '.'; }
   /** Share publicly, and remember it (the paper is then kept a week). */
@@ -9290,7 +9299,7 @@
       body: h('div.published-ask', h('p.confirm-title', pub.title),
         h('p', [M.sourceLine(pub), pub.year].filter(Boolean).join(', ')),
         h('p', (WEB ? 'Merge this preprint into the peer reviewed version?' : 'Download the peer reviewed version and merge this preprint into it?') + ' ' +
-          (had ? kept : 'It is added to your Personal library.') + (had && had.pdf && !WEB ? ' Its PDF replaces the preprint\u2019s; if none is free, the preprint\u2019s stays.' : ''))),
+          (had ? kept + (S.publishedCopy(mine, pub) ? ' You have the published paper too: they become one, with what both have.' : '') : 'It is added to your Personal library.') + (had && had.pdf && !WEB && !S.publishedCopy(mine, pub) ? ' Its PDF replaces the preprint\u2019s; if none is free, the preprint\u2019s stays.' : ''))),
       onCancel: guard(function () { keepCheck('published_asks', k, { no: pub.doi }, 500); }),
       onConfirm: guard(function () { keepCheck('published_asks', k, { no: pub.doi }, 500); take(pub); }) });
   }
@@ -9311,9 +9320,11 @@
 
   /** The preprint with this id becomes its published version (or joins it, when that is in your library too); then its PDF. */
   function mergePublished(id, pub, then) {
-    var res = S.intoPublished(id, pub);
+    var old = S.get(id), res = S.intoPublished(id, pub);
     if (!res) { D.toast('These two could not be merged'); return; }
     var kept = res.id;
+    if (res.left) bridge.deleteFile(res.left);
+    carryShared(old, S.get(kept));
     refreshLibrary(false);
     if (roots.folders && roots.folders.render) roots.folders.render();
     if (then) then(kept);

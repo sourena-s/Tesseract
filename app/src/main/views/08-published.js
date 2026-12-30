@@ -47,7 +47,7 @@
       body: h('div.published-ask', h('p.confirm-title', pub.title),
         h('p', [M.sourceLine(pub), pub.year].filter(Boolean).join(', ')),
         h('p', (WEB ? 'Merge this preprint into the peer reviewed version?' : 'Download the peer reviewed version and merge this preprint into it?') + ' ' +
-          (had ? kept : 'It is added to your Personal library.') + (had && had.pdf && !WEB ? ' Its PDF replaces the preprint\u2019s; if none is free, the preprint\u2019s stays.' : ''))),
+          (had ? kept + (S.publishedCopy(mine, pub) ? ' You have the published paper too: they become one, with what both have.' : '') : 'It is added to your Personal library.') + (had && had.pdf && !WEB && !S.publishedCopy(mine, pub) ? ' Its PDF replaces the preprint\u2019s; if none is free, the preprint\u2019s stays.' : ''))),
       onCancel: guard(function () { keepCheck('published_asks', k, { no: pub.doi }, 500); }),
       onConfirm: guard(function () { keepCheck('published_asks', k, { no: pub.doi }, 500); take(pub); }) });
   }
@@ -68,9 +68,11 @@
 
   /** The preprint with this id becomes its published version (or joins it, when that is in your library too); then its PDF. */
   function mergePublished(id, pub, then) {
-    var res = S.intoPublished(id, pub);
+    var old = S.get(id), res = S.intoPublished(id, pub);
     if (!res) { D.toast('These two could not be merged'); return; }
     var kept = res.id;
+    if (res.left) bridge.deleteFile(res.left);
+    carryShared(old, S.get(kept));
     refreshLibrary(false);
     if (roots.folders && roots.folders.render) roots.folders.render();
     if (then) then(kept);

@@ -1391,6 +1391,9 @@
     var out = M.mergeRefs(journal, pre).ref;
     if (pre.doi || pre.url) out.preprint = out.preprint || pre.doi || pre.url;
     if (out.type === 'preprint') out.type = journal.type && journal.type !== 'preprint' ? journal.type : 'article';
+    if (!out.affil && pre.affil) out.affil = pre.affil;
+    // a preprint's DOI or server would make it a preprint again (its DOI is kept in preprint)
+    if (isPre(pre) && !isPre(journal)) { out.doi = journal.doi; out.journal = journal.journal; }
     return out;
   }
 
@@ -1451,8 +1454,8 @@
 
   /**
    * Two papers chosen by hand joined as one: one must be a preprint and the other not. The journal version stays (its
-   * id), with the gaps filled from the preprint, keywords and notes of both, the PDF moved over if it had none, and
-   * the higher priority; the preprint goes. Returns the id kept, or null when they are not a preprint and a paper.
+   * id), with the gaps filled from the preprint, keywords and notes of both, the PDF moved over if it had none, the
+   * higher priority and the earlier day added; the preprint goes. Returns the id kept, or null when they are not a preprint and a paper.
    */
   function joinTwo(idA, idB) {
     var x = get(idA), y = get(idB);
@@ -1463,12 +1466,23 @@
     var stmts = [updateStatement(keep, out)];
     if (!a.pdf && b.pdf) stmts.push({ sql: 'UPDATE refs SET pdf = ?, pdf_name = ?, pdf_size = ? WHERE id = ?', args: [b.pdf, b.pdfName || '', b.pdfSize || 0, keep] });
     if ((b.priority || 0) > (a.priority || 0)) stmts.push({ sql: 'UPDATE refs SET starred = ? WHERE id = ?', args: [b.priority, keep] });
+    if (b.added && b.added < a.added) stmts.push({ sql: 'UPDATE refs SET added = ? WHERE id = ?', args: [b.added, keep] });
     batch(stmts);
     if (!a.pdf && b.pdf) exec('UPDATE refs SET pdf = ? WHERE id = ?', ['', drop]);   // the file now belongs to the journal version
     remove(drop);
     return keep;
   }
 
+  /** The published version pub in the library already, besides the preprint with this id: its id, or 0. */
+  function publishedCopy(id, pub) {
+    // by its DOI or PubMed ID, or (one kept without a DOI) its title and first author
+    var first = M.sortAuthor(pub).split(' ')[0], tk = U.titleKey(pub.title);
+    var other = query("SELECT id, doi_key, pmid, sort_author FROM refs WHERE id <> ? AND (doi_key = ? OR (pmid <> '' AND pmid = ?) OR (doi_key = '' AND title_key = ?))",
+      [Number(id), pub.doi.toLowerCase(), pub.pmid || '', tk]).filter(function (o) {
+      return !isPre(get(Number(o.id))) && (o.doi_key || (o.pmid && o.pmid === pub.pmid) || (tk.length >= 12 && first && String(o.sort_author).split(' ')[0] === first));
+    })[0];
+    return other ? Number(other.id) : 0;
+  }
   /**
    * A preprint of your library becomes its published version pub (a record looked up): pub's details, the gaps filled
    * from the preprint, your keywords, note, stars and PDF as they were, the preprint's DOI kept as its preprint. When pub
@@ -1477,17 +1491,19 @@
   function intoPublished(id, pub) {
     var old = get(id);
     if (!old || !isPre(old) || isPre(pub) || !pub.doi) return null;
-    var other = query('SELECT id FROM refs WHERE lower(doi) = ? AND id <> ?', [pub.doi.toLowerCase(), Number(id)])[0];
-    if (other && !isPre(get(Number(other.id)))) {
-      var had = !!get(Number(other.id)).pdf, kept = joinTwo(id, Number(other.id));
-      return kept === null ? null : { id: kept, hasPdf: had };
+    var oid = publishedCopy(id, pub);
+    if (oid) {
+      var was = get(oid), kept = joinTwo(id, oid);
+      if (kept === null) return null;
+      var full = M.mergeRefs(get(kept), pub);
+      if (full.changed.length) update(kept, full.ref);
+      return { id: kept, hasPdf: !!was.pdf, left: was.pdf && old.pdf && was.pdf !== old.pdf ? old.pdf : '' };   // left: the preprint's PDF, needed no more
     }
     // what is the preprint's alone does not fill gaps in the published record
     var pre = Object.assign({}, old, { pmid: '', pmcid: '', journalAbbr: '', volume: '', issue: '', pages: '', publisher: '', place: '', date: '', url: '' });
     var out = mergeVersions(pub, pre);
     out.preprint = out.preprint || old.doi || old.url;
     out.citekey = old.citekey || out.citekey;
-    if (!out.affil && old.affil) out.affil = old.affil;
     update(id, out);
     setNotices(id, []);
     return { id: id, hasPdf: false };
@@ -1977,7 +1993,7 @@
     setNotices: setNotices, withoutPreprint: withoutPreprint, setPreprint: setPreprint, dueForCheck: dueForCheck, withPdfs: withPdfs,
     shelf: shelf, follows: follows, isSimple: isSimple, simpleOn: simpleOn, setSimpleOn: setSimpleOn, simpleParked: simpleParked, simpleKeywords: simpleKeywords, setSimpleKeywords: setSimpleKeywords, addSimpleFollow: addSimpleFollow, findFollow: findFollow, addFollow: addFollow, removeFollow: removeFollow, setFollowKeywords: setFollowKeywords, forgetIndex: forgetIndex, generation: generation, fullBackup: fullBackup, profileExport: profileExport, restoreFull: restoreFull, lastChange: lastChange, journalGroups: journalGroups, setJournalGroups: setJournalGroups, authorGroups: authorGroups, setAuthorGroups: setAuthorGroups, readsAll: readsAll, setReadsAll: setReadsAll, setFollow: setFollow,
     feedSig: feedSig, feedItems: feedItems, feedUnseen: feedUnseen, setFeedState: setFeedState,
-    checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, intoPublished: intoPublished, dropOldMeta: dropOldMeta, isPreprint: isPre, backupStats: function () { return backupStats; },
+    checkDuplicates: checkDuplicates, importRefs: importRefs, joinVersionPairs: joinVersionPairs, joinTwo: joinTwo, intoPublished: intoPublished, publishedCopy: publishedCopy, dropOldMeta: dropOldMeta, isPreprint: isPre, backupStats: function () { return backupStats; },
     getMeta: getMeta, setMeta: setMeta, wordsSnapshot: wordsSnapshot, restoreWords: restoreWords, buildBackup: buildBackup, restoreBackup: restoreBackup,
     unreferencedFiles: unreferencedFiles, SORT_LABELS: SORT_LABELS,
     track: track, usageRows: usageRows, usageOn: usageOn, setUsageOn: setUsageOn, clearUsage: clearUsage, usageKey: usageKey, mergeUsage: mergeUsage,
