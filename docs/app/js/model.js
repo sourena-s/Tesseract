@@ -151,10 +151,22 @@
     }).join(' ');
   }
 
-  /** A journal's name without a preprint server's host: "bioRxiv (Cold Spring Harbor Laboratory)" -> "bioRxiv". */
+  var SERVERS = {};
+  ['bioRxiv', 'medRxiv', 'arXiv', 'ChemRxiv', 'PsyArXiv', 'SocArXiv', 'EarthArXiv', 'TechRxiv', 'EdArXiv', 'engrXiv', 'Research Square', 'Preprints.org', 'OSF Preprints']
+    .forEach(function (n) { SERVERS[n.toLowerCase()] = n; });
+  var SERVER_RE = new RegExp('^\\s*(?:the\\s+|preprint(?:\\s+(?:at|on|in|from))?\\s*:?\\s+)?(' + Object.keys(SERVERS).join('|').replace(/\./g, '\\.') + ')(?:\\.?org)?(?![\\w-])', 'i');
+
+  /**
+   * A journal's name; a preprint server by its name alone, whatever a source writes after it:
+   * "bioRxiv : the preprint server for biology", "bioRxiv (Cold Spring Harbor Laboratory)" -> "bioRxiv".
+   */
   function cleanJournal(s) {
     var t = String(s || '');
-    if (!/cold spring harbor/i.test(t) || !/(bio|med)rxiv/i.test(t)) return t;
+    if (/cold spring harbor/i.test(t) && /(bio|med)rxiv/i.test(t)) t = withoutHost(t);
+    var m = SERVER_RE.exec(t);
+    return m ? SERVERS[m[1].toLowerCase()] : t;
+  }
+  function withoutHost(t) {
     return t.replace(/\s*[(\[]\s*cold spring harbor laborator(y|ies)\s*[)\]]/ig, '')
       .replace(/^\s*cold spring harbor laborator(y|ies)\s*[-:,]?\s*/i, '').replace(/\s*[-:,]?\s*cold spring harbor laborator(y|ies)\s*$/i, '').trim();
   }
@@ -231,7 +243,7 @@
     var y = raw.year;
     r.year = (typeof y === 'number' && y > 0 && y < 3000) ? Math.floor(y) : (U.extractYear(y) || U.extractYear(r.date) || null);
     r.journal = cleanContainer(raw.journal, r.type);
-    r.journalAbbr = U.cleanLine(raw.journalAbbr);
+    r.journalAbbr = cleanJournal(U.cleanLine(raw.journalAbbr));
     if (U.fold(r.journalAbbr) === U.fold(r.journal)) r.journalAbbr = '';
     r.volume = U.cleanLine(raw.volume);
     r.issue = U.cleanLine(raw.issue);
@@ -268,7 +280,7 @@
       if (fromUrl) r.doi = U.cleanDoi(fromUrl[1]);
     }
     if (r.doi && /^https?:\/\/(?:dx\.)?doi\.org\//i.test(r.url)) r.url = '';
-    var arx = ARXIV_RE.exec(r.journal + ' ' + r.notes);
+    var arx = ARXIV_RE.exec(U.cleanLine(raw.journal) + ' ' + r.notes);
     if (arx && !r.url) r.url = 'https://arxiv.org/abs/' + arx[1];
     if (r.type === 'article' && /(?:^|\s)(?:arxiv|biorxiv|medrxiv|chemrxiv|research square|preprints\.org|ssrn)(?:\s|$|:)/i.test(r.journal + ' ' + r.publisher)) {
       r.type = 'preprint';

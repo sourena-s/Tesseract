@@ -3360,8 +3360,8 @@ html[data-theme="day"] .ai-final { color: #8A5A00; border-color: #8A5A00; }
    stays inside the screen: it goes on to a second line, even one long word. */
 :root { --kw-ink: #e4e4e9; --concept-ink: #e8c66a; --chip-line: #5b5c66; --chip-on: var(--amber); }
 html[data-theme="day"] { --kw-ink: #24262e; --concept-ink: #7a5600; --chip-line: #b3b7c4; --chip-on: #a86c00; }
-.label-chip[style*="--c:"], .kw-chip[style*="--c:"], .ltag[style*="--c:"] { --c: var(--chip-line) !important; }
-.label-chip.is-on[style*="--c:"], .kw-chip.is-on[style*="--c:"], .ltag.is-picked[style*="--c:"], .concept-window[style*="--c:"] { --c: var(--chip-on) !important; }
+.label-chip[style*="--c:"], .kw-chip[style*="--c:"], .ltag.is-who[style*="--c:"] { --c: var(--chip-line) !important; }
+.label-chip.is-on[style*="--c:"], .kw-chip.is-on[style*="--c:"], .concept-window[style*="--c:"] { --c: var(--chip-on) !important; }
 .label-chip[style*="--c:"]:not(.is-on):not(.is-ai):not(.label-clear) { border-color: var(--chip-line) !important; background: transparent !important; }
 body.cw-open .lib-top .label-chip:not(.is-linked):not(#_), body.cw-open .feed-filters .label-chip:not(.is-linked):not(#_) { border-color: transparent !important; }
 .kw-chip[style*="--c:"]:not(.is-missing) { border-color: var(--chip-line); background: transparent; }
@@ -3554,3 +3554,8 @@ html[data-theme="day"] .pcard-toolwin .pcard-pre.is-have { background: #6A58D6; 
 .ask-run .ask-line { flex: 1 1 auto; }
 .ask-why { flex: 0 0 100%; display: block; margin-top: 4px; font-size: var(--fs-s); line-height: 1.35; color: var(--amber); }
 html[data-theme="day"] .ask-why { color: #8A5A00; }
+
+/* ================================================================ keywords and Concepts on a paper: each word and its dot
+   in its own colour, the one its box has (the chips above stay calm; the names of people and searches too) */
+.pcard .ltag[style*="--c:"]:not(.is-who):not(.is-missing):not(#_) { color: var(--c) !important; }
+html[data-theme="day"] .pcard .ltag[style*="--c:"]:not(.is-who):not(.is-missing):not(#_) { color: color-mix(in srgb, var(--c) 50%, black) !important; }

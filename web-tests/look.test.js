@@ -80,7 +80,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const colours = await page.$$eval('.view-folders .label-chip.is-concept', (n) => n.map((c) => c.textContent + ':' + c.style.getPropertyValue('--c')));
   const cs = colours.map((x) => x.split(':')[1]);
   ok(cs.length >= 5 && new Set(cs).size === cs.length, 'every Concept a colour of its own: ' + colours.join(' '));
-  ok(colours.indexOf('Dementia:#3fb2a8') >= 0 && colours.indexOf('Sleep:#e0a63e') >= 0, 'the first of each keeps the colour it had');
+  ok(colours.indexOf('Dementia:#17b8a0') >= 0 && colours.indexOf('Sleep:#f5b52a') >= 0, 'the first of each keeps the colour it had');
   // a Concept's window: names on one line, the Concept's name at its left edge
   const g = await page.locator('.view-folders .label-chip.is-concept', { hasText: /^Genomics$/ }).first().boundingBox();
   await page.mouse.move(g.x + 10, g.y + 8); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); await page.waitForTimeout(500);
@@ -105,7 +105,15 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   ok(await ink('.view-library .org-cloud .label-chip', /^GWAS$/) === 'rgb(198, 199, 207)' && await ink('.view-library .concept-chip', /Genomics$/) === 'rgb(255, 255, 255)', 'a keyword light grey, a Concept white');
   await page.click('.tab[data-root=folders]'); await page.waitForTimeout(500);
   await page.click('.view-folders .feed-boxes'); await page.waitForTimeout(500);
-  ok(await ink('.view-folders .pcard-tags .ltag', /^Amyloid$/) === 'rgb(198, 199, 207)' && await ink('.view-folders .pcard-tags .ltag', /^Sleep$/) === 'rgb(255, 255, 255)', 'the same on the papers');
+  ok(await ink('.view-folders .pcard-tags .ltag', /^Amyloid$/) !== await ink('.view-folders .pcard-tags .ltag', /^Tau$/), 'on the papers each keyword in a colour of its own');
+  const tints = await page.$$eval('.view-folders .pcard-tags .ltag', (n) => n.map((c) => [getComputedStyle(c).color, getComputedStyle(c, '::before').backgroundColor]));
+  ok(tints.length >= 8 && tints.every((t) => t[0] === t[1]) && new Set(tints.map((t) => t[0])).size === new Set(await page.$$eval('.view-folders .pcard-tags .ltag', (n) => n.map((c) => c.textContent))).size, 'the word and its dot alike, a Concept too, no two names the same: ' + tints.map((t) => t[0]).join(' '));
+  // two keywords of one paper given one colour long ago: told apart at the next start, the Concept keeping its own
+  await page.evaluate(() => { const m = JSON.parse(TESS.store.getMeta('label_colours', '{}')); ['amyloid', 'tau', 'gwas'].forEach((k) => { m[k] = m.sleep; }); TESS.store.setMeta('label_colours', JSON.stringify(m)); });
+  const sleepWas = await page.evaluate(() => JSON.parse(TESS.store.getMeta('label_colours', '{}')).sleep);
+  await page.reload(); await page.waitForSelector('.view-folders'); await page.waitForTimeout(1500);
+  const lm = await page.evaluate(() => JSON.parse(TESS.store.getMeta('label_colours', '{}')));
+  ok(lm.sleep === sleepWas && lm.amyloid !== lm.sleep && lm.tau !== lm.gwas, 'keywords on one paper in different colours: ' + JSON.stringify(lm));
   // a tap on a grip: right under the last chip; again: the bottom of the screen; again: back under the chips
   const split = () => page.evaluate(() => { const v = document.querySelector('.view-folders'), p = v.querySelector('.labels-top').getBoundingClientRect(); const b = Math.max.apply(null, [...v.querySelectorAll('.kw-page1 .label-chip')].map((c) => c.getBoundingClientRect().bottom)); const least = parseInt(v.style.getPropertyValue('--rails'), 10); return { over: p.height <= least + 1 ? Math.round(p.bottom - b) : 0, gap: Math.round(p.bottom - b), full: v.classList.contains('split-full') }; });
   const grip = page.locator('.view-folders .split-knob.is-right');

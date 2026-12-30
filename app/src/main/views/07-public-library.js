@@ -66,12 +66,12 @@
       render(); body.scrollTop = 0;
     });
     var top = ribbon('Search papers', function (q) {
-      if (ask.input(q)) { kwRow.update(''); if (feedQuery) { feedQuery = ''; render(); } return; }   // : or \ first: a question to the AI
+      if (ask.input(q)) { kwRow.update(''); if (feedQuery) { feedQuery = ''; render(); } return; }   // /api first: a question to the AI
       feedQuery = q; kwRow.update(q); render();
     }, function () { openMainMenu(); }, 'Menu',
       [netBtn, logicBtn, fold.chipAll]);
     fold.alls.appendChild(boxBtn);   // on the split line, in its middle
-    // a search that starts with : or \ : the AI is asked which of the papers here fit (all that are stored, not only
+    // a search that starts with /api: the AI is asked which of the papers here fit (all that are stored, not only
     // those drawn so far)
     var askItems = {};   // by key: the papers it was asked about
     function narrowed(list) {

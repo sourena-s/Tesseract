@@ -67,7 +67,7 @@ them, deploy by hand (this computer is signed in and linked to the project):
   them apart, once a day, to `save_notes`, where the server encrypts them with `KEYS_SECRET` (`kept_notes`).
   The switch is in the Account dialog (`people.js`, `.notes-switch`; without an account under Export and settings);
   `usage_off` is in the backup's settings, so off follows the account.
-- Asking the AI for papers (a search starting with `:` or `\`): the panel is `08-ask-library.js`, the requests are
+- Asking the AI for papers (a search starting with `/api`): the panel is `08-ask-library.js`, the requests are
   `TESS.tagger.findPapers` (batches, halving, waiting, the next service). PDFs are put into the request by the bridge
   (`aiPostFiles`), so they never pass through JavaScript; `pdfFullText` gives the text for services that take no PDF.
 - `supabase/migrations`: one new migration per server change; a changed SQL function is redefined in full there.

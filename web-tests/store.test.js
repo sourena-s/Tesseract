@@ -198,6 +198,18 @@ initSqlJs().then(function (SQL) {
   S.init(bridge2);
   eq(S.get(someId).tags, ['Old keyword', 'mRNA'], 'keywords kept before are given their capital once');
 
+  // ---- preprint servers by their name alone, also in a library from before
+  bridge2.dbExec("UPDATE refs SET journal = ?, journal_abbr = ? WHERE id = ?", JSON.stringify(['bioRxiv : the preprint server for biology', 'bioRxiv', someId]));
+  bridge2.dbExec("INSERT INTO follows (kind, label) VALUES ('journal', 'medRxiv : the preprint server for health sciences'), ('search', 'arXiv: my own words')", '[]');
+  S.setMeta('preprint_names', '1');
+  S.init(bridge2);
+  eq([S.get(someId).journal, S.get(someId).journalAbbr], ['bioRxiv', ''], 'bioRxiv alone, once, in papers kept before');
+  var fl = S.follows().map(function (f) { return f.label; });
+  ok(fl.indexOf('medRxiv') >= 0 && fl.indexOf('arXiv: my own words') >= 0, 'and in the journals read, not in a search of yours');
+  var bio = S.addFollow({ kind: 'journal', label: 'bioRxiv (Cold Spring Harbor Laboratory)', oa: 'x' });
+  eq(S.follows().filter(function (f) { return f.id === bio; })[0].label, 'bioRxiv', 'one added from elsewhere too');
+  S.follows().filter(function (f) { return /Rxiv|arXiv/.test(f.label); }).forEach(function (f) { S.removeFollow(f.id); });
+
   // ---- speed: settings in memory, quiet writes, kept answers that still follow every change
   S.setMeta('sort', 'year');
   eq(S.getMeta('sort', ''), 'year', 'a setting written is read back (from memory)');

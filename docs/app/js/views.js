@@ -5441,7 +5441,7 @@
       });
       words.sort(function (a, b) { return a.replace(/^@/, '').length - b.replace(/^@/, '').length; });
       if (simple()) words = [];   // (the Simple version shows no keywords: only who shared or sent a paper, or the search that found it)
-      function tags(l) { return l.map(function (src) { return h('span.ltag', { style: '--c:' + labelColour(src.name) }, src.name); }); }
+      function tags(l) { return l.map(function (src) { return h('span.ltag.is-who', { style: '--c:' + labelColour(src.name) }, src.name); }); }
       // names joined as in a sentence: A, B and C
       function joined(l) {
         var out = [];
@@ -5494,7 +5494,7 @@
     pool('search', srcs.filter(function (s) { return s.role === 'search'; }));
     srcs.filter(function (s) { return s.role === 'shared' || s.role === 'sent'; }).forEach(function (src) {
       var withNote = noteFor(src);
-      lines.push(h('span.pcard-src', h('span.ltag', { style: '--c:' + labelColour(src.name) }, src.name), ' ' + ROLE[src.role] + (withNote ? ' ' : ''),
+      lines.push(h('span.pcard-src', h('span.ltag.is-who', { style: '--c:' + labelColour(src.name) }, src.name), ' ' + ROLE[src.role] + (withNote ? ' ' : ''),
         withNote ? quiet(h('button.feed-note', { type: 'button', 'aria-label': 'Open their note', onclick: openNote }, 'with a note', icon('quill', 14))) : null));
     });
     return lines;
@@ -6301,8 +6301,9 @@
    */
   var MAX_AUTHORS = 12;
   /**
-   * The open paper's authors. paper (when it carries them): the first author marked 1 and the corresponding author 2,
-   * their institutions in lines under the authors, the marks in colour.
+   * The open paper's authors. paper (when it carries them) and rec.affils: the first author, the corresponding author and
+   * the last one marked with a number each, their institutions in lines under the authors, the marks in colour. One not
+   * given by the paper is where the person works now, by their ORCID, and says so.
    */
   function authorLine(authors, mark, rec, paper) {
     var list = authors || [];
@@ -6319,6 +6320,23 @@
         else { sups[af.corrAt] = [String(insts.length + 1)]; insts.push(af.corr); }
       } else if (af.corr && !af.first && af.corrAt === 0) { sups[0] = ['1']; insts.push(af.corr); }
     }
+    var more = (rec && (rec.affils || rec.found)) || {};
+    [['first', 0], ['last', list.length - 1]].forEach(function (x) {
+      var m = more[x[0]];
+      if (!m || !m.inst || sups[x[1]] || x[1] < 0 || (x[0] === 'last' && !x[1])) return;
+      var text = m.inst + (m.now ? ' (now, by ORCID)' : ''), at = -1;
+      insts.forEach(function (t, i) { if (U.fold(t) === U.fold(text)) at = i; });
+      if (at < 0) at = insts.push(text) - 1;
+      sups[x[1]] = [String(at + 1)];
+    });
+    // numbered in the order of the names
+    var order = [];
+    Object.keys(sups).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) {
+      var i = Number(sups[k][0]) - 1;
+      if (order.indexOf(i) < 0) order.push(i);
+      sups[k] = [String(order.indexOf(i) + 1)];
+    });
+    insts = order.map(function (i) { return insts[i]; });
     var known = list.map(function (a) { return knownAuthor(a); });
     var keep = list.map(function (a, i) { return list.length <= MAX_AUTHORS || i === list.length - 1 || known[i]; });
     // fill up with the first authors, as many as fit
@@ -6391,11 +6409,14 @@
           none.parentNode.replaceChild(h('div.pv-abstract.selectable', h('p', rec.summary), h('p.pv-from-src', 'No abstract is public; this one-line summary is from Semantic Scholar.')), none);
         } else none.textContent = 'No abstract came with this paper, and none was found online.';
       }
-      var al = box.querySelector('.pv-authors');
-      if (al && rec.orcids && rec.orcids.length) {
+      function names() {
+        var al = box.querySelector('.pv-authors');
+        if (!al) return;
         var old = al.closest('.pv-authors-block') || al;   // the names with the institutions under them, so these are not there twice
         old.parentNode.replaceChild(authorLine(r.authors, true, rec, r), old);
       }
+      if ((rec.orcids && rec.orcids.length) || rec.affils) names();
+      if (!rec.affils) R.affils(r, rec, guard(names));   // the first and last author's institutions, when the paper lacks them
       if (rec.retracted) { r.retracted = true; markRetracted(card, true); }
       var shown = box.querySelector('.pv-notices');
       if (!shown) {
@@ -6715,12 +6736,12 @@
       render(); body.scrollTop = 0;
     });
     var top = ribbon('Search papers', function (q) {
-      if (ask.input(q)) { kwRow.update(''); if (feedQuery) { feedQuery = ''; render(); } return; }   // : or \ first: a question to the AI
+      if (ask.input(q)) { kwRow.update(''); if (feedQuery) { feedQuery = ''; render(); } return; }   // /api first: a question to the AI
       feedQuery = q; kwRow.update(q); render();
     }, function () { openMainMenu(); }, 'Menu',
       [netBtn, logicBtn, fold.chipAll]);
     fold.alls.appendChild(boxBtn);   // on the split line, in its middle
-    // a search that starts with : or \ : the AI is asked which of the papers here fit (all that are stored, not only
+    // a search that starts with /api: the AI is asked which of the papers here fit (all that are stored, not only
     // those drawn so far)
     var askItems = {};   // by key: the papers it was asked about
     function narrowed(list) {
@@ -8029,13 +8050,15 @@
   }
 
   // =====================================================================
-  // Asking the AI for papers: a search in either library that starts with : or \
+  // Asking the AI for papers: a search in either library that starts with /api
   // =====================================================================
 
-  /** What is asked, when a search starts with : or \ (else null: an ordinary search). Advanced only. */
+  /** What is asked, when a search starts with /api (else null: an ordinary search); '' while it is being typed. Advanced only. */
   function askText(q) {
     if (demo || simple() || visit) return null;
-    var m = /^\s*[:\\]\s*([\s\S]*)$/.exec(String(q || ''));
+    q = String(q || '');
+    if (/^\s*\/(a|ap)?$/i.test(q)) return '';
+    var m = /^\s*\/api(?![^\s:])[\s:]*([\s\S]*)$/i.exec(q);
     return m ? m[1].trim() : null;
   }
 
@@ -8053,7 +8076,7 @@
   }
 
   /**
-   * The box under a library's search while it starts with : or \ . o: scope(): the papers now shown there (by the chips
+   * The box under a library's search while it starts with /api. o: scope(): the papers now shown there (by the chips
    * and the time), [{ key, id (in your Personal library, or null), pdf, find (a PDF can be looked for) }]; load(p):
    * its full record; keep(p, file, size): its PDF fetched, kept in the Personal library; where: how that place is
    * called; changed(): answers came or went. Returns { node, input(text), go(text), refresh(), hits(), clear() }; hits():
@@ -8112,7 +8135,8 @@
     function say(r, text) { r.text = text; if (r.line) r.line.textContent = text; }
 
     function go(text) {
-      var q = askText(text) || text;
+      var q = askText(text);
+      if (q === null) q = text;
       if (run || !q || !String(q).trim()) return;
       question = String(q).trim();
       if (!T.configured()) { openTagSetup(); return; }
@@ -8395,7 +8419,9 @@
 
 
   // ---- label colours: each label keeps the colour it was first given, the next unused one in turn
-  var LABEL_COLOURS = ['#3fb2a8', '#e0a63e', '#d56a86', '#9d83e6', '#56a3de', '#76b86f', '#e3804f', '#b8c64e', '#c96cc4', '#8fa1b6', '#e06b6b', '#5cc2d6'];
+  // told apart at a glance (no two near each other to the eye), all readable on black; a name keeps its place in the list,
+  // so replace a colour by one of about the same hue
+  var LABEL_COLOURS = ['#17b8a0', '#f5b52a', '#ff9cc4', '#9b7dff', '#3f97ff', '#45bd4c', '#ff8433', '#d9f066', '#dd55e6', '#b7c2d6', '#f4505a', '#86e6ff'];
   var labelMap = null, labelSave = null;
 
   // a chip's colour by how many papers have it: viridis, from dark purple (few) through blue and green to yellow (many),
@@ -8439,7 +8465,7 @@
   function labelColour(tag) {
     var k = U.fold(tag);
     if (k === 'no concept') return '#94949f';   // (not a Concept: a plain grey, no Concept's colour)
-    if (!labelMap) { try { labelMap = JSON.parse(S.getMeta('label_colours', '{}')) || {}; } catch (e) { labelMap = {}; } labelUsed = null; spreadConcepts(); }
+    if (!labelMap) { try { labelMap = JSON.parse(S.getMeta('label_colours', '{}')) || {}; } catch (e) { labelMap = {}; } labelUsed = null; spreadConcepts(); spreadTogether(); }
     if (labelMap[k] === undefined) {
       // how often each colour is used: counted once, then kept up to date (not counted again for every new keyword)
       if (!labelUsed) { labelUsed = {}; Object.keys(labelMap).forEach(function (x) { labelUsed[labelMap[x]] = (labelUsed[labelMap[x]] || 0) + 1; }); }
@@ -8482,6 +8508,39 @@
         if (!taken[free]) { all[i]--; all[free] = (all[free] || 0) + 1; labelMap[f] = i = free; changed = true; }
       }
       seen[i] = 1;
+    });
+    if (changed) saveLabels();
+  }
+
+  /**
+   * Keywords on the same papers get different colours, as far as twelve go: the most used keep theirs, another takes the
+   * colour its companions use least, only when that is better than what it has (so it settles). Concepts keep theirs.
+   * Done when the colours are read; a keyword added since then waits for the next start.
+   */
+  function spreadTogether() {
+    var by = {}, count = {}, fixed = {}, changed = false;
+    S.concepts().forEach(function (c) { fixed[U.fold(c.name)] = 1; });
+    S.all({}).forEach(function (r) {
+      var ks = (r.tags || []).map(U.fold);
+      ks.forEach(function (k) {
+        count[k] = (count[k] || 0) + 1;
+        if (ks.length > 1) { var o = by[k] = by[k] || {}; ks.forEach(function (x) { if (x !== k) o[x] = (o[x] || 0) + 1; }); }
+      });
+    });
+    var order = Object.keys(by).sort(function (a, b) { return (fixed[b] || 0) - (fixed[a] || 0) || count[b] - count[a] || (a < b ? -1 : 1); }), done = {}, used = {};
+    Object.keys(labelMap).forEach(function (x) { used[labelMap[x]] = (used[labelMap[x]] || 0) + 1; });
+    order.forEach(function (k) {
+      var near = {}, own = labelMap[k];
+      // the companions already settled weigh; the others give way in their turn
+      Object.keys(by[k]).forEach(function (x) { if (done[x] && labelMap[x] !== undefined) { var i = labelMap[x] % LABEL_COLOURS.length; near[i] = (near[i] || 0) + by[k][x]; } });
+      done[k] = 1;
+      if (fixed[k]) return;
+      if (own !== undefined && !near[own % LABEL_COLOURS.length]) return;
+      var best = leastUsed(near, used);
+      if (own === undefined || (near[best] || 0) < near[own % LABEL_COLOURS.length]) {
+        if (own !== undefined) used[own]--;
+        used[best] = (used[best] || 0) + 1; labelMap[k] = best; changed = true;
+      }
     });
     if (changed) saveLabels();
   }
@@ -8800,7 +8859,7 @@
     else box.appendChild(h('p.pv-none', 'No abstract saved for this paper.'));
     // the full record: an abstract it lacks is saved with it; ORCIDs, notices and the other version are shown
     root.setTimeout(function () {
-      fillRecord(box, { doi: r.doi, pmid: r.pmid, type: r.type, journal: r.journal, authors: r.authors, abstract: r.abstract, notices: r.notices }, function (rec) {
+      fillRecord(box, { doi: r.doi, pmid: r.pmid, type: r.type, journal: r.journal, authors: r.authors, abstract: r.abstract, notices: r.notices, affil: r.affil }, function (rec) {
         if (!r.abstract && rec.abstract) patchRef(id, function (fresh) { if (!fresh.abstract) fresh.abstract = rec.abstract; });
       });
     }, 0);
@@ -9911,13 +9970,13 @@
       go([kind === 'c' ? 'c:' + U.fold(name) : kwKey(name)]);
     });
     var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) {
-      if (ask.input(q)) { kwRow.update(''); if (folderQuery) { folderQuery = ''; render(); } return; }   // : or \ first: a question to the AI
+      if (ask.input(q)) { kwRow.update(''); if (folderQuery) { folderQuery = ''; render(); } return; }   // /api first: a question to the AI
       folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0;
     }, function () {
       openMainMenu();
     }, 'Menu', [logicBtn, fold.chipAll]);
     fold.alls.appendChild(boxBtn);   // on the split line, after the stars
-    // a search that starts with : or \ : the AI is asked which of the papers shown here fit
+    // a search that starts with /api: the AI is asked which of the papers shown here fit
     var ask = askBox({
       where: function () { return 'your library' + (path.length || SPANS[span][0] || starsOnly ? ', as filtered now' : ''); },
       scope: function () {
