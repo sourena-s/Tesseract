@@ -92,7 +92,7 @@ async function firstStart() {
 
   // ---- the menu
   const m = await menu(page, 'folders');
-  ok(m === 'Add papers|Export and settings|Advanced version|Tour|Terms and privacy', 'the menu: ' + m);
+  ok(m === 'Add papers|Choose several papers|Export and settings|Advanced version|Tour|Terms and privacy', 'the menu: ' + m);
   await page.keyboard.press('Escape'); await wait(300);
 
   // ---- Search: papers, authors and journals online, with Read; two subtabs (Authors, Journals); no Follow this search
@@ -123,7 +123,7 @@ async function firstStart() {
   ok(await shown(page, '.view-folders .shelf-box') > 0, 'and the boxes, as they were set');
   ok(await page.evaluate(() => TESS.store.concepts().length === 1 && TESS.store.tagCounts().length === 4), 'the keywords and the Concept (with its own keyword) were kept');
   const adv = await menu(page, 'folders');
-  ok(/^Add papers\|Libraries\|AI services\|Export and settings\|.*Simple version\|Tour\|Terms and privacy$/.test(adv), 'its menu: ' + adv);
+  ok(/^Add papers\|Choose several papers\|Libraries\|AI services\|Export and settings\|.*Simple version\|Tour\|Terms and privacy$/.test(adv), 'its menu: ' + adv);
   await page.keyboard.press('Escape'); await wait(300);
   await page.click('.tab[data-root=library]'); await wait(700);
   ok(await shown(page, '.view-library .search-tabs button') === 5, 'Search logic: its four subtabs and Simple');

@@ -65,9 +65,49 @@
       picked = withLeavesP([(kind === 'c' ? 'c:' : 't:') + U.fold(name)]); activeAt = 0;
       render(); body.scrollTop = 0;
     });
-    var top = ribbon('Search papers', function (q) { feedQuery = q; kwRow.update(q); render(); }, function () { openMainMenu(); }, 'Menu',
+    var top = ribbon('Search papers', function (q) {
+      if (ask.input(q)) { kwRow.update(''); if (feedQuery) { feedQuery = ''; render(); } return; }   // : or \ first: a question to the AI
+      feedQuery = q; kwRow.update(q); render();
+    }, function () { openMainMenu(); }, 'Menu',
       [netBtn, logicBtn, fold.chipAll]);
     fold.alls.appendChild(boxBtn);   // on the split line, in its middle
+    // a search that starts with : or \ : the AI is asked which of the papers here fit (all that are stored, not only
+    // those drawn so far)
+    var askItems = {};   // by key: the papers it was asked about
+    function narrowed(list) {
+      if (netOn) { if (netPick) list = list.filter(function (x) { return byAuthor(x, netPick); }); }
+      else if (picked.length) list = list.filter(passes);
+      if (within) { var since = Date.now() - within * 86400000; list = list.filter(function (x) { return endOf(x.at) >= since; }); }
+      return list;
+    }
+    var ask = askBox({
+      adds: true,
+      where: function () { return 'the Public library' + (within ? ', ' + SPANS[spanAt(within)][2] : '') + (picked.length || netPick ? ', as filtered now' : ''); },
+      scope: function () {
+        var list = sameOnce(narrowed(readItems(100000).concat(lastItems.filter(function (x) { return x.share; }))).filter(function (x) { return !noticeOf(x) && x.ref && x.ref.title; }));
+        var have = OWN.checkDuplicates(list.map(function (x) { return x.ref; }));
+        var mine = {}; OWN.rowsFor(have.filter(function (id) { return id !== null && id !== undefined; })).forEach(function (r) { mine[r.id] = r; });
+        askItems = {};
+        return list.map(function (x, i) {
+          var m = mine[have[i]] || null, r = x.ref, k = keyOf(x);
+          askItems[k] = x;
+          return { key: k, id: m ? m.id : null, item: x, pdf: m ? m.pdf : '', find: !!(r.doi || r.pmid || r.pmcid || r.url) };
+        });
+      },
+      load: function (p) { var m = p.id !== null ? OWN.get(p.id) : null; if (m && m.pdf) { p.size = m.pdfSize; if (m.abstract) return m; } return p.item.ref; },
+      keep: function (p, file, size) {
+        if (demo || visit) { bridge.deleteFile(file); return false; }   // (another library is on screen: nothing is added now)
+        var id = addFromPublic(p.item, 0, true), r = OWN.get(id);
+        if (!r) { bridge.deleteFile(file); return false; }
+        p.id = id;
+        copiedNow[p.key] = 1;
+        var old = OWN.setPdf(id, file, M.pdfDisplayName(r), size || 0);
+        if (old) bridge.deleteFile(old);
+        return true;
+      },
+      changed: function () { render(); body.scrollTop = 0; }
+    });
+    askOnEnter(top, ask);
     var cloud = h('div.label-cloud', { role: 'group', 'aria-label': 'Authors you read and follow' });
     var timeRow = h('div.label-cloud.year-row', { role: 'group', 'aria-label': 'How recent' });
     // the filters slide open under the search, pushing the papers down, and slide shut again
@@ -79,7 +119,7 @@
     var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', fold.pager, cloud, timeRow), feedSpan.node);
     // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
     emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
-    var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, labelsBox, fold.node, pullStrip, body);
+    var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, ask.node, labelsBox, fold.node, pullStrip, body);
     fold.sizes(labelsBox, el, 'public_split_px', setSplit);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)
     picksFirst(body, function () {
@@ -315,10 +355,10 @@
     /** Papers from authors and searches you read, not yet in your library. */
     // papers already read from the feed, by key: parsing each one's record again on every visit is what made the tab slow
     var parsed = {};
-    function readItems() {
+    function readItems(limit) {
       var refs = [];
       // only as many as are shown, and the next page
-      S.feedItems(shown + PAGE).forEach(function (it) {
+      S.feedItems(limit || shown + PAGE).forEach(function (it) {
         var c = parsed[it.key];
         if (!c || c.raw !== it.raw) { c = parsed[it.key] = { raw: it.raw, ref: O.feedRef(it) }; }
         var r = c.ref;
@@ -1141,6 +1181,18 @@
       }
       var list = items.slice();
       var plain = simple();   // the Simple version: every paper, one by one (no chips, timeline, boxes or network)
+      if (plain) ask.clear(); else ask.refresh();
+      // what the AI chose, best first (the chips and the time still narrow it)
+      var chosenByAi = plain ? null : ask.hits();
+      if (chosenByAi) {
+        lastShownAll = true;
+        body.appendChild(askNote(chosenByAi));
+        var whyOf = {};
+        chosenByAi.list.forEach(function (x) { whyOf[x.key] = x.why; });
+        narrowed(chosenByAi.list.map(function (x) { return askItems[x.key]; }).filter(Boolean)).forEach(function (x) { body.appendChild(askWhy(feedCard(x), whyOf[keyOf(x)])); });
+        body.scrollTop = scroll;
+        return;
+      }
       if (feedQuery) list = filtered(list);
       // a paper stays if it has one of the chips switched on (the network shown: the author tapped in it, if any)
       if (plain) { /* nothing is filtered */ }
@@ -1296,11 +1348,16 @@
       filterOpen = false; boxView = S.getMeta('public_boxes', '') === '1';
       low = lowMap(); lowNow = {}; lowOpen = false; copiedNow = {}; openBoxes = {};
       shown = PAGE; noMore = false; loadingMore = false; refreshing = false;
-      feedQuery = ''; top.set('');
+      feedQuery = ''; top.set(''); ask.clear();
       following = []; following.loaded = !!demo;
       render(); body.scrollTop = 0;
     };
     view.render = render;
+    view.onBack = function () {
+      if (ask.node.hidden) return false;
+      top.set(''); ask.input('');
+      return true;
+    };
     view.doneRefreshing = function (ev) {
       var was = refreshing;
       if (ev && ev.added > 0) {

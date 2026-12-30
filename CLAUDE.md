@@ -52,7 +52,7 @@ them, deploy by hand (this computer is signed in and linked to the project):
   services: every OpenAlex address is built by `TESS.online.oaUrl`, which adds the key and email). JavaScript must be pure ASCII: run
   `python3 tools/ascii_js.py` (special characters as `\uXXXX`).
 - The screens' code is kept in parts in `app/src/main/views/*.js` (navigation, shared, search, adding, reference,
-  tools and reading network, AI, paper boxes, Public library, dates and colours, Personal library, organise, theme
+  tools and reading network, AI, paper boxes, Public library, dates and colours, bulk edit, asking the AI for papers, Personal library, organise, theme
   and events, keeping, browser), joined in name order into `www/js/views.js` by `python3 tools/build_views.py`. Edit
   the parts, never `views.js` itself (the tests check it).
 - After changing app files, run `python3 tools/build_web.py` to rebuild `docs/app` (the tests check it).
@@ -67,6 +67,9 @@ them, deploy by hand (this computer is signed in and linked to the project):
   them apart, once a day, to `save_notes`, where the server encrypts them with `KEYS_SECRET` (`kept_notes`).
   The switch is in the Account dialog (`people.js`, `.notes-switch`; without an account under Export and settings);
   `usage_off` is in the backup's settings, so off follows the account.
+- Asking the AI for papers (a search starting with `:` or `\`): the panel is `08-ask-library.js`, the requests are
+  `TESS.tagger.findPapers` (batches, halving, waiting, the next service). PDFs are put into the request by the bridge
+  (`aiPostFiles`), so they never pass through JavaScript; `pdfFullText` gives the text for services that take no PDF.
 - `supabase/migrations`: one new migration per server change; a changed SQL function is redefined in full there.
 - `supabase/functions/tesseract` (and its alias `nightowl`), `_shared/core.mjs`: the server function.
 - `web-tests/mock-bridge.js`: stands in for the Java layer and the server in browser tests. Keep it in step with
@@ -78,7 +81,7 @@ them, deploy by hand (this computer is signed in and linked to the project):
 npm test                                          # check its exit code, not only its output
 node supabase/tests/functions.test.mjs
 sh supabase/tests/run.sh                          # needs a local Postgres (PGHOST, PGPORT, PGUSER)
-node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words, search-online, find-chips, concept-drop, repo-chips, kw-drop, tree, paper-links, profile-scan, simple-mode, simple-logic, invite-domains, stars, next-visit, suggestions, search-kw-sync, chip-logic, feed-logic, look, preprints, steady
+node web-tests/shared-library.test.js             # Playwright; also follow-requests, people-tab, chip-boxes, chip-windows, journal-filter, organise-parallel, organise-actions, ai-test, logic-all, swipe-panel, profile-feed, feed-states, reading-network, deep-scan, speed-safety, web-safety, developer-invite, devices, account-sync, account-switch, account-emails, export-profile, tour, feed-relogic, review-fixes, quiet-ai, share-search, aliases, keywords-file, organise-tidy, logic-build, carry-words, search-online, find-chips, concept-drop, repo-chips, kw-drop, tree, paper-links, profile-scan, simple-mode, simple-logic, invite-domains, stars, next-visit, suggestions, search-kw-sync, chip-logic, feed-logic, look, preprints, steady, bulk-edit, ask-library
 ```
 
 The older browser tests (`ui`, `people`, `ribbon`, `tags` and others) already fail on main; see the README's *Later*.

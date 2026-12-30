@@ -742,10 +742,30 @@
       top.set(''); folderQuery = ''; kwRow.update('');
       go([kind === 'c' ? 'c:' + U.fold(name) : kwKey(name)]);
     });
-    var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) { folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0; }, function () {
+    var top = ribbon(mineHere ? 'Search library' : 'Search ' + firstName(visit.name) + '\u2019s library', function (q) {
+      if (ask.input(q)) { kwRow.update(''); if (folderQuery) { folderQuery = ''; render(); } return; }   // : or \ first: a question to the AI
+      folderQuery = q; kwRow.update(q); render(); body.scrollTop = 0;
+    }, function () {
       openMainMenu();
     }, 'Menu', [logicBtn, fold.chipAll]);
     fold.alls.appendChild(boxBtn);   // on the split line, after the stars
+    // a search that starts with : or \ : the AI is asked which of the papers shown here fit
+    var ask = askBox({
+      where: function () { return 'your library' + (path.length || SPANS[span][0] || starsOnly ? ', as filtered now' : ''); },
+      scope: function () {
+        return OWN.rowsFor(scopeIds).map(function (r) { return { key: r.id, id: r.id, pdf: r.pdf, find: !!(r.doi || r.pmid || r.pmcid || r.url) }; });
+      },
+      load: function (p) { var r = OWN.get(p.id); if (r && r.pdf) p.size = r.pdfSize; return r; },
+      keep: function (p, file, size) {
+        var r = OWN.get(p.id);
+        if (!r) { bridge.deleteFile(file); return false; }
+        var old = OWN.setPdf(p.id, file, M.pdfDisplayName(r), size || 0);
+        if (old) bridge.deleteFile(old);
+        return true;
+      },
+      changed: function () { render(); body.scrollTop = 0; }
+    });
+    askOnEnter(top, ask);
     // three pages side by side, swiped between: Concepts and keywords (one page: the Concepts first), Journals, then the
     // authors you read or follow. Each page's name switches all its chips off or on. The time strip sits under them.
     var cloudC = h('div.label-cloud', { role: 'group', 'aria-label': 'Concepts' });
@@ -807,7 +827,7 @@
     var body = h('div.view-body.paper-list', { role: 'list' });
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
     // (papers are added from the three-stripe menu: Add papers)
-    var el = h('section.view.view-folders', top.node, kwRow.node, labelsBox, fold.node, body);
+    var el = h('section.view.view-folders', top.node, kwRow.node, ask.node, labelsBox, fold.node, body);
     fold.sizes(labelsBox, el, 'library_split_px', setSplit);
     var remark = picksFirst(body, function () {
       var p = {};
@@ -818,7 +838,8 @@
       return p;
     });
     // held papers are chosen to be deleted together (not dragged onto a label); leaving, papers swiped left are removed
-    var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed) };
+    var view = { el: el, body: body, canMove: false, onHide: guard(removeDoomed), bulkEdit: mineHere, allIds: function () { return shownIds; } };
+    var scopeIds = [], shownIds = [];   // the papers the chips, the stars and the time leave; and those of them now shown
     // a note being written: the chips fold away (for now; the setting stays)
     // (folds the chips away; gives back what brings them back as they were, or null)
     view.foldFilters = function () { if (!filterOpen) return null; var was = splitFull; filterOpen = false; paintFilter(); return function () { filterOpen = true; splitFull = was; paintFilter(); }; };
@@ -835,7 +856,8 @@
         o.clear = true; o.page = 0;
       }
       if (o.clear || simple()) { path = []; hist = [[]]; hi = 0; headMemo = null; span = SPAN_ALL; slider.paint(span); }   // (Simple: no chips, no timeline)
-      if (o.clear) { folderQuery = ''; top.set(''); }
+      if (o.clear) { folderQuery = ''; top.set(''); ask.clear(); }
+      else if (simple()) ask.clear();
       if (typeof o.open === 'boolean') filterOpen = o.open;
       if (typeof o.boxes === 'boolean') { boxView = o.boxes; if (o.boxes) byAddedView = false; }
       paintBoxBtn();
@@ -1344,9 +1366,11 @@
       function drawCites() {
         D.clear(cites);
         S.rowsFor(ids.slice(0, allCites ? ids.length : CITES)).forEach(function (r) {
+          var chosen = picking(view) && pick.ids[r.id];
           // the journal too, unless the boxes are the journals (then only in Uncategorized)
           var jn = (PAGES[libPage][0] !== 'j:' || uncategorised) && r.journal ? shortJournal(M.cleanJournal(r.journal)) : '';   // in journal boxes the box names it, but not in Uncategorized
-          cites.appendChild(h('button.shelf-cite', { type: 'button', role: 'listitem', title: r.title || '', onclick: guard(function () { openDetail(r.id); }) },
+          cites.appendChild(h('button.shelf-cite', { type: 'button', role: 'listitem', 'data-ref': String(r.id), 'class': chosen ? 'is-picked' : '', title: r.title || '',
+            onclick: guard(function () { if (picking(view)) togglePick(r.id, name); else openDetail(r.id); }) },
             shortCite(r), jn ? h('i.shelf-cite-journal', ' ' + jn) : null));
         });
         if (!allCites && ids.length > CITES) cites.appendChild(h('button.shelf-cite.is-more', { type: 'button', onclick: guard(function () { allCites = true; drawCites(); }) },
@@ -1411,7 +1435,9 @@
 
     function flatPage() {
       var rows = S.rowsFor(flatIds.slice(shown, shown + PAGE));
-      rows.forEach(function (r) { body.insertBefore(privateCard(r, null), more); });
+      var res = ask.hits(), why = {};
+      if (res) res.list.forEach(function (x) { why[x.key] = x.why; });
+      rows.forEach(function (r) { body.insertBefore(askWhy(privateCard(r, null), why[r.id]), more); });
       shown += rows.length;
       more.hidden = shown >= flatIds.length;
     }
@@ -1426,7 +1452,7 @@
     function renderNow(shelvesOnly) {
       if (observer) { observer.disconnect(); observer = null; }
       D.clear(body);
-      shown = 0;
+      shown = 0; scopeIds = []; shownIds = [];
       if (!S.stats().count) {
         labelsBox.hidden = true;
         fold.node.hidden = true;
@@ -1457,6 +1483,18 @@
       // a paper stays if it has one of the chips switched on
       var inside = inTime.filter(keeps);
       if (!shelvesOnly) drawLabels(ix, inside);
+      scopeIds = inside.map(function (p) { return p.id; });
+      ask.refresh();
+      // what the AI chose, best first (the chips and the time still narrow it)
+      var chosenByAi = ask.hits();
+      if (chosenByAi) {
+        var byId = {};
+        inside.forEach(function (p) { byId[p.id] = p; });
+        inside = chosenByAi.list.map(function (x) { return byId[x.key]; }).filter(Boolean);
+        body.appendChild(askNote(chosenByAi));
+        if (!inside.length) return;
+      }
+      shownIds = inside.map(function (p) { return p.id; });
       if (!inside.length) {
         body.appendChild(h('p.case-status.search-note', folderQuery ? 'Nothing matches \u201c' + folderQuery + '\u201d' + (path.length || SPANS[span][0] ? ' here.' : ', not even in the abstracts.')
           : starsOnly ? 'No paper with ' + plural(starsOnly, 'star') + (path.length || SPANS[span][0] ? ' among these.' : '.')
@@ -1465,9 +1503,9 @@
       }
       if (res.inAbstract) body.appendChild(h('p.case-status.search-note', 'Found in the abstracts'));
       // searching: one list, as found; one by one: newest published first, or newest added (the list's own order)
-      if (folderQuery || !boxView || simple()) {   // (the Simple version: always one by one)
+      if (folderQuery || chosenByAi || !boxView || simple()) {   // (the Simple version: always one by one)
         flatIds = inside.map(function (p) { return p.id; });
-        if (!folderQuery && !(byAddedView && !simple())) {
+        if (!folderQuery && !chosenByAi && !(byAddedView && !simple())) {
           var at = {}, when = {};
           inside.forEach(function (p, i) { at[p.id] = i; when[p.id] = String(p.date || ''); });
           flatIds.sort(function (a, b) { return when[b].localeCompare(when[a]) || at[a] - at[b]; });
@@ -1551,6 +1589,8 @@
     view.render = render;
     view.onReselect = function () { body.scrollTop = 0; };
     view.onBack = function () {
+      if (picking(view)) { endPick(); return true; }
+      if (!ask.node.hidden) { top.set(''); ask.input(''); return true; }
       if (hi > 0) { step(-1); return true; }
       if (path.length) { go([]); return true; }
       return false;

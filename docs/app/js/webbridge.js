@@ -761,6 +761,8 @@
       aiPost: function (id, url, key, body) { request(id, 'POST', url, 'application/json', key, body || '', true); },
       aiGet: function (id, url, key) { request(id, 'GET', url, 'application/json', key, null, true); },
       aiPostPdf: function () { return fail(new Error('missing')); },
+      aiPostFiles: function (id) { push({ type: 'http', id: id, status: 413, body: '' }); },   // (no PDFs are kept on the web)
+      pdfFullText: function (id) { push({ type: 'http', id: id, status: 200, body: '' }); },
       secretGet: function (name) { return ok({ value: lsGet('s_' + name) }); },
       secretSet: function (name, value) { lsSet('s_' + name, value); },
       pdfText: function () { return ok({ text: '' }); },

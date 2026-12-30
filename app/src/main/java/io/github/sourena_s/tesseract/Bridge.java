@@ -493,6 +493,87 @@ final class Bridge {
         }
     }
 
+    /**
+     * An AI request with stored PDFs in it: body holds a mark where each PDF goes (as base64) and files says which file
+     * each mark stands for, { mark: file }. Built and sent in the background; the answer, or why it could not be sent,
+     * arrives as an "http" event.
+     */
+    @JavascriptInterface
+    public void aiPostFiles(final String id, final String url, final String key, final String body, final String filesJson) {
+        ai.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    request(id, "POST", url, "application/json", key, withFiles(body, new JSONObject(filesJson)), true);
+                } catch (Throwable t) {   // out of memory too: the page then asks with fewer PDFs
+                    JSONObject ev = Library.event("http");
+                    try {
+                        ev.put("id", id).put("status", 413).put("body", "").put("error", String.valueOf(t.getMessage()));
+                    } catch (JSONException ignored) {
+                        // constant keys
+                    }
+                    lib.post(ev);
+                }
+            }
+        });
+    }
+
+    private String withFiles(String body, JSONObject files) throws IOException, JSONException {
+        StringBuilder out = new StringBuilder();
+        int from = 0;
+        long total = 0;
+        while (true) {
+            // the mark that comes first from here on
+            int at = -1;
+            String mark = null;
+            for (java.util.Iterator<String> it = files.keys(); it.hasNext(); ) {
+                String m = it.next();
+                int i = body.indexOf(m, from);
+                if (i >= 0 && (at < 0 || i < at)) { at = i; mark = m; }
+            }
+            if (mark == null) break;
+            File f = lib.pdfFile(files.getString(mark));
+            if (f == null || !f.isFile()) throw new IOException("missing");
+            total += f.length();
+            if (total > MAX_AI_PDF) throw new IOException("too large");
+            byte[] data = new byte[(int) f.length()];
+            java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(f));
+            try {
+                in.readFully(data);
+            } finally {
+                Ingest.close(in);
+            }
+            out.append(body, from, at).append(android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP));
+            from = at + mark.length();
+        }
+        return out.append(body, from, body.length()).toString();
+    }
+
+    /** The text of a whole stored PDF (its first 60 pages), where the phone can read it: an "http" event with it as body. */
+    @JavascriptInterface
+    public void pdfFullText(final String id, final String file) {
+        ai.execute(new Runnable() {
+            @Override
+            public void run() {
+                String text = "";
+                try {
+                    File f = lib.pdfFile(file);
+                    if (f != null && f.isFile() && android.os.Build.VERSION.SDK_INT >= 31) text = PdfPages.firstPages(f, 60, false);
+                    if (text.length() > 120000) text = text.substring(0, 120000);
+                } catch (Throwable t) {
+                    text = "";
+                }
+                JSONObject ev = Library.event("http");
+                try {
+                    ev.put("id", id).put("status", 200).put("body", text);
+                } catch (JSONException ignored) {
+                    // constant keys
+                }
+                lib.post(ev);
+            }
+        });
+    }
+
     // ------------------------------------------------------------------ following, scanning
 
     @JavascriptInterface

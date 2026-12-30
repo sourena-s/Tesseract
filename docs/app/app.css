@@ -129,7 +129,7 @@ html[data-theme="day"] .follow-btn.is-on { color: #8A5A00; }
 .d-tools { display: flex; flex-wrap: wrap; margin-top: 10px; }
 .d-tools .btn { min-height: 40px; padding: 0 14px; margin: 0 8px 8px 0; font-size: var(--fs-m); }
 .summary-text { padding: 0 20px; }
-.summary-text p { font-family: var(--serif); font-size: var(--fs-l); line-height: 1.55; }
+.summary-text p { font-size: var(--fs-body); line-height: 1.4; }
 .summary-text p + p { margin-top: 0.7em; }
 .summary-text + .sheet-note { padding-top: 12px; }
 .sheet-note.flush { padding: 0 0 10px; }
@@ -204,9 +204,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .row:active { background: var(--surface); }
 .row-year { flex: none; width: 60px; padding: 3px 12px 0 0; text-align: right; font-size: var(--fs-s); font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .row-main { flex: 1 1 auto; min-width: 0; display: block; }
-.row-title { display: block; overflow-wrap: anywhere; font-family: var(--serif); font-size: var(--fs-l); line-height: 1.27; font-weight: 600; color: var(--text); }
+.row-title { display: block; overflow-wrap: anywhere; font-size: var(--fs-l); line-height: 1.27; font-weight: 600; color: var(--text); }
 .row-authors { display: block; margin-top: 4px; font-size: var(--fs-m); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row-source { display: block; margin-top: 2px; font-family: var(--serif); font-size: var(--fs-body); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-source { display: block; margin-top: 2px; font-size: var(--fs-body); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-source em { font-style: italic; }
 .row-source strong { font-weight: 600; }
 .row-flags { flex: none; display: flex; flex-direction: column; align-items: flex-end; padding: 3px 0 0 10px; min-width: 14px; }
@@ -250,7 +250,7 @@ html[data-theme="day"] .btn-danger { color: #FFFFFF; }
 .field-hint { display: block; font-size: var(--fs-s); color: var(--text-3); margin-top: 5px; }
 .input { display: block; width: 100%; min-height: 46px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: var(--fs-input); line-height: 1.35; -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; }
 textarea.input { resize: none; font-family: var(--sans); }
-textarea.input.is-serif { font-family: var(--serif); font-size: var(--fs-l); }
+textarea.input.is-serif { font-size: var(--fs-l); }   /* (a long text field: the app's own type) */
 /* the reference's form: the app's own type, as everywhere else (fields at the field size; the title as a paper's) */
 .form textarea.input { font-family: var(--sans); font-size: var(--fs-input); line-height: 1.4; }
 .form textarea.input.edit-title { font-weight: 500; }
@@ -272,14 +272,14 @@ select.input { background-image: none; padding-right: 30px; }
 
 .detail { padding: 4px 20px 40px; }
 .d-type { font-size: var(--fs-m); color: var(--text-3); }
-.d-title { margin-top: 6px; font-family: var(--serif); font-size: var(--fs-xxl); line-height: 1.2; font-weight: 600; }
+.d-title { margin-top: 6px; font-size: var(--fs-xl); line-height: 1.25; font-weight: 500; }   /* (a paper's page: the type of the paper boxes, not a serif) */
 .d-authors { margin-top: 12px; font-size: var(--fs-body); line-height: 1.45; color: var(--text); }
 .d-more { color: var(--link); font-size: var(--fs-body); padding: 2px 0; }
 .d-author { display: inline; font-size: var(--fs-body); line-height: 1.45; color: var(--text); text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .d-author:active { color: var(--amber); }
 .pick.is-have .check { border-style: dashed; opacity: 0.5; }
-.pick-source { font-family: var(--serif); font-size: var(--fs-body); }
-.d-source { margin-top: 8px; font-family: var(--serif); font-size: var(--fs-l); line-height: 1.4; color: var(--text-2); }
+.pick-source { font-size: var(--fs-body); }
+.d-source { margin-top: 8px; font-size: var(--fs-body); line-height: 1.4; color: var(--text-2); }
 .d-source em { font-style: italic; color: var(--text); }
 .d-source strong { font-weight: 600; }
 
@@ -295,9 +295,9 @@ select.input { background-image: none; padding-right: 30px; }
 .id-row .icon { color: var(--text-3); margin-left: 10px; }
 
 .d-abstract { margin-top: 22px; }
-.d-abstract p { font-family: var(--serif); font-size: var(--fs-l); line-height: 1.55; }
+.d-abstract p { font-size: var(--fs-body); line-height: 1.35; }
 .d-abstract p + p { margin-top: 0.8em; }
-.d-keywords { margin-top: 18px; font-family: var(--serif); font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
+.d-keywords { margin-top: 18px; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
 .d-keywords b { font-weight: 600; color: var(--text); }
 .d-tags { margin-top: 16px; display: flex; flex-wrap: wrap; }
 .tag { height: 28px; padding: 0 10px; margin: 0 6px 6px 0; border: 1px solid var(--line); border-radius: 3px; background: none; font-size: var(--fs-s); letter-spacing: 0.01em; color: var(--text-2); }
@@ -306,7 +306,7 @@ select.input { background-image: none; padding-right: 30px; }
 /* your own note: a margin note, marked with the amber rule */
 .d-note { margin-top: 20px; }
 .d-note.has-note { padding: 2px 0 2px 14px; border-left: 3px solid var(--amber); }
-.d-note-text { font-family: var(--serif); font-style: italic; font-size: var(--fs-l); line-height: 1.5; white-space: pre-wrap; }
+.d-note-text { font-size: var(--fs-body); line-height: 1.4; white-space: pre-wrap; }
 .d-note .btn-quiet { margin-left: -12px; min-height: 40px; }
 .d-foot { margin-top: 26px; font-size: var(--fs-s); color: var(--text-3); }
 
@@ -320,7 +320,7 @@ select.input { background-image: none; padding-right: 30px; }
 .check { width: 22px; height: 22px; border: 2px solid var(--text-3); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: transparent; }
 .pick.is-on .check { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); }
 .pick-main { flex: 1 1 auto; min-width: 0; }
-.pick-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-family: var(--serif); font-size: var(--fs-l); line-height: 1.28; font-weight: 600; }
+.pick-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--fs-l); line-height: 1.28; font-weight: 500; }
 .pick-sub { display: block; margin-top: 3px; font-size: var(--fs-m); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick-state { display: block; margin-top: 4px; font-size: var(--fs-s); color: var(--amber); }
 html[data-theme="day"] .pick-state { color: #8A5A00; }
@@ -396,7 +396,7 @@ html[data-theme="day"] .pick-state { color: #8A5A00; }
 .dialog-title { font-family: var(--serif); font-size: var(--fs-xl); font-weight: 600; line-height: 1.25; }
 .dialog-body { margin-top: 10px; font-size: var(--fs-body); line-height: 1.45; color: var(--text-2); word-break: break-word; }
 .dialog-body p + p { margin-top: 4px; }
-.confirm-title { font-family: var(--serif); font-size: var(--fs-l); line-height: 1.3; font-weight: 600; color: var(--text); }
+.confirm-title { font-size: var(--fs-l); line-height: 1.3; font-weight: 500; color: var(--text); }
 .dialog-buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
 .dialog-buttons .btn { margin-left: 8px; margin-bottom: 8px; }
 .dialog-busy { display: flex; align-items: center; padding: 22px; max-width: 320px; }
@@ -559,7 +559,7 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 .share-row .avatar { margin-top: 2px; }
 .share-text { flex: 1 1 auto; min-width: 0; margin-left: 12px; }
 .share-row.is-static .share-text { margin-left: 0; }
-.share-title { display: block; font-family: var(--serif); font-size: var(--fs-l); line-height: 1.3; font-weight: 600; }
+.share-title { display: block; font-size: var(--fs-l); line-height: 1.3; font-weight: 600; }
 .share-sub { display: block; margin-top: 2px; font-size: var(--fs-m); color: var(--text-2); }
 .share-by { display: block; margin-top: 3px; font-size: var(--fs-s); color: var(--amber); }
 .share-row.is-fresh .share-title::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 7px 2px 0; border-radius: 50%; background: var(--amber); }
@@ -594,7 +594,7 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 .member-papers .papers-title { margin-top: 0; }
 .paper-row { display: block; width: 100%; padding: 12px 20px; text-align: left; }
 .paper-row:active { background: var(--surface); }
-.paper-row-title { display: block; font-family: var(--serif); font-size: var(--fs-l); line-height: 1.3; font-weight: 600; }
+.paper-row-title { display: block; font-size: var(--fs-l); line-height: 1.3; font-weight: 600; }
 .paper-row-sub { display: block; margin-top: 3px; font-size: var(--fs-m); color: var(--text-2); }
 .paper-row-have { display: block; margin-top: 3px; font-size: var(--fs-s); color: var(--amber); }
 
@@ -805,7 +805,7 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 .pcard-preview { padding-top: 10px; margin-top: 8px; border-top: 1px solid #2c2c31; cursor: auto; user-select: text; -webkit-user-select: text; }
 .pv-authors { margin: 0 0 4px; font-size: var(--fs-s); line-height: 18px; color: var(--text-2); }
 .pv-source { margin: 0 0 8px; font-size: var(--fs-s); color: var(--text-3); overflow-wrap: anywhere; }
-.pv-abstract p { margin: 0 0 10px; font-size: var(--fs-body); line-height: 1.55; color: #d4d4da; }  /* reading size */
+.pv-abstract p { margin: 0 0 8px; font-size: var(--fs-body); line-height: 1.35; color: #d4d4da; }  /* reading size */
 .pv-none { margin: 0 0 8px; font-size: var(--fs-s); color: var(--text-3); }
 
 .pv-actions { display: flex; gap: 8px; margin: 10px 0 2px; }
@@ -3526,3 +3526,31 @@ html[data-theme="day"] .pcard-toolwin .pcard-pre.is-have { background: #6A58D6; 
 .concept-window .cw-body::-webkit-scrollbar { width: 6px; }
 .concept-window .cw-body::-webkit-scrollbar-thumb { border-radius: 3px; background: color-mix(in srgb, var(--text-3) 60%, transparent); }
 .concept-window .cw-body::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------------------------------------------------------------- several papers changed together */
+.pick-edit { display: inline-flex; align-items: center; }
+.pick-edit .icon { margin-right: 6px; flex: none; }
+.pick-bar .btn:disabled { opacity: .4; }
+.pick-bar .btn { padding-left: 10px; padding-right: 10px; }
+.shelf-cite.is-picked { background: var(--raised); box-shadow: inset 3px 0 0 var(--amber); padding-left: 8px; }
+.bulk-stars { display: flex; align-items: center; gap: 4px; min-height: 36px; }
+.bulk-stars .edit-star { padding: 6px; }
+.bulk-mixed { font-size: var(--fs-s); color: var(--text-3); }
+.bulk-edit .label-cloud { padding: 0; max-height: none; }
+.bulk-adds { margin-top: 10px; }
+.bulk-adds[hidden] { display: none; }
+.label-chip.is-some { border-style: dashed; border-color: var(--c); }
+.bulk-n { font-size: var(--fs-xs); opacity: .75; }
+.bulk-foot { position: sticky; bottom: 0; padding: 10px 0; background: var(--surface); }
+
+/* ---------------------------------------------------------------- asking the AI for papers (: or \ in a library's search) */
+.ask-box { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 2px 16px 12px; }
+.ask-box[hidden] { display: none; }
+.ask-mode { width: 100%; max-width: 420px; }
+.ask-mode button { min-height: 36px; font-size: var(--fs-m); }
+.ask-mode button:disabled { opacity: .45; }
+.ask-line { font-size: var(--fs-s); line-height: 1.4; color: var(--text-2); }
+.ask-run { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; }
+.ask-run .ask-line { flex: 1 1 auto; }
+.ask-why { flex: 0 0 100%; display: block; margin-top: 4px; font-size: var(--fs-s); line-height: 1.35; color: var(--amber); }
+html[data-theme="day"] .ask-why { color: #8A5A00; }

@@ -159,6 +159,16 @@ if (typeof window !== 'undefined' && window.TESS_ALL_MESSAGES === undefined) win
         setTimeout(function () { push({ type: 'http', id: id, status: reply.status, body: reply.body, error: reply.error }); }, 30);
         return ok({ ok: true });
       },
+      aiPostFiles: function (id, url, key, body, filesJson) {
+        calls.push(['aiPostFiles', id, url, key, body, JSON.parse(filesJson)]);
+        var named = JSON.parse(filesJson), ok2 = Object.keys(named).every(function (m) { return files[named[m]] && body.indexOf(m) >= 0; });
+        var reply = !ok2 ? { status: 413, body: '' } : (typeof api.__ai === 'function' ? api.__ai(url, body, named) : api.__ai) || { status: 0, error: 'no network' };
+        setTimeout(function () { push({ type: 'http', id: id, status: reply.status, body: reply.body, error: reply.error }); }, api.__aiDelay || 30);
+      },
+      pdfFullText: function (id, file) {
+        calls.push(['pdfFullText', id, file]);
+        setTimeout(function () { push({ type: 'http', id: id, status: 200, body: api.__pdfFullText || '' }); }, 10);
+      },
       checkFeed: function (force) {
         calls.push(['checkFeed', force]);
         var added = 0;

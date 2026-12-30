@@ -814,7 +814,8 @@
     return out;
   }
   /** level: the stars it was saved with (1 to 3, a swipe in the Public library), or none. */
-  function addFromPublic(x, level) {
+  /** quietly: one of several added at once: no keywords asked of the AI, and the libraries drawn by the caller. */
+  function addFromPublic(x, level, quietly) {
     var r = x.ref, share = x.share;
     var have = x.have;
     if (have === undefined) have = S.checkDuplicates([r])[0];
@@ -832,7 +833,7 @@
       });
       // the note that came with it is kept as the paper's own note
       if (share && share.note && id) patchRef(id, function (fresh) { fresh.notes = U.clean((fresh.notes ? fresh.notes + '\n\n' : '') + (share.by ? 'From ' + share.by.name + ': ' : '') + share.note); });
-      autoSuggest(id);
+      if (!quietly) autoSuggest(id);
       track('save', r, { stars: level, via: feedVia(x) });
     }
     else if (level) track('star', r, { stars: level, via: feedVia(x) });
@@ -841,6 +842,7 @@
     if (level && id !== null && id !== undefined) S.setPriority(id, level);
     x.have = id;
     x.copied = true;
+    if (quietly) return id;
     refreshLibrary(false);
     if (roots.folders && roots.folders.render) roots.folders.render();
     return id;
