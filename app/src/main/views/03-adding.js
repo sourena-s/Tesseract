@@ -310,9 +310,12 @@
     }));
   }
 
-  function getPdf(id, hints) {
+  /** published: only the published version's PDF (a preprint just merged into it): the PDF it has stays until that is here. */
+  function getPdf(id, hints, published) {
     var ref = S.get(id);
     if (!ref) return;
+    if (published && pdfJobs[id]) { root.setTimeout(guard(function () { getPdf(id, hints, true); }), 3000); return; }   // (the preprint's is still coming)
+    if (published) ref._published = true;
     track('pdf', ref);
     if (WEB) { openPdfOnline(ref, hints); return; }
     if (pdfJobs[id]) return;
@@ -322,7 +325,7 @@
       O.findPdf(ref, guard(function (urls) {
         if (!urls.length) {
           b.close();
-          noPdf(ref, 'No free copy of this article was found.');
+          noPdf(ref, published ? 'No free copy of the published version was found' + (ref.pdf ? '; the preprint\u2019s PDF stays.' : '.') : 'No free copy of this article was found.');
           return;
         }
         b.set('Downloading the PDF\u2026');

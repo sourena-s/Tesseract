@@ -27,6 +27,7 @@ CUTS = [
     ("Tag suggestions", "06-ai"),
     ("A paper someone brought in", "07-paper-boxes"),
     ("Dates and label colours", "08-dates-colours"),
+    ("A preprint's published version", "08-published"),
     ("Personal library", "09-personal-library"),
     ("Organise", "10-organise"),
     ("Theme", "11-theme-events"),

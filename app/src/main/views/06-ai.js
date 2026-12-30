@@ -415,27 +415,6 @@
     }));
   }
 
-  /** Replace a preprint's details with its journal version's, keeping tags, note, star and PDF. */
-  function switchToPublished(id, doi) {
-    var b = D.busy('Fetching the journal version\u2026');
-    L.lookupDoi(doi, guard(function (err, found) {
-      b.close();
-      if (err) { D.dialog({ title: 'Not found', body: err.message, cancel: 'Close' }); return; }
-      var old = S.get(id);
-      if (!old) return;
-      var fresh = M.normalizeRef(found);
-      fresh.tags = old.tags;
-      fresh.notes = (old.notes ? old.notes + '\n' : '') + 'Preprint: ' + (old.doi || old.url);
-      fresh.citekey = old.citekey;
-      S.update(id, fresh);
-      N.checkOne(id, function () { var cur = top(); if (cur && cur.refId === id && cur.onShow) cur.onShow(); });
-      refreshLibrary(false);
-      var cur = top();
-      if (cur && cur.refId === id && cur.onShow) cur.onShow();
-      D.toast('Now showing the journal version');
-    }));
-  }
-
   // =====================================================================
   // Scanning (text read on the phone, then looked up)
   // =====================================================================

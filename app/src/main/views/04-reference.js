@@ -50,14 +50,24 @@
       body.appendChild(h('p.d-foot', foot));
     }
 
+    /** Its published version taken: this page shows it (or the paper it joined). */
+    function take(pub) {
+      mergePublished(id, pub, function (kept) {
+        if (top() !== view) return;
+        if (kept === id) render(); else { pop(); openDetail(kept); }
+      });
+    }
     function noticesNode(r) {
-      if (!r.notices || !r.notices.length) return null;
+      var list = (r.notices || []).slice(), rec = TESS.records && TESS.records.isPreprint(r) ? TESS.records.known(r) : null;
+      if (rec && rec.published && rec.published.doi && !list.some(function (n) { return n.type === 'published'; })) list.push({ type: 'published', doi: rec.published.doi });
+      if (!list.length) return null;
       var box = h('div.d-notices');
-      r.notices.forEach(function (n) {
+      list.forEach(function (n) {
         if (n.type === 'published') {
+          if (!TESS.records.isPreprint(r)) return;
           box.appendChild(h('div.notice.is-info',
-            h('p', h('b', 'A journal version of this preprint exists. '), n.doi),
-            h('div', h('button.btn.btn-quiet', { type: 'button', onclick: guard(function () { switchToPublished(id, n.doi); }) }, 'Switch to the journal version'),
+            h('p', h('b', 'This preprint has been published. '), n.doi),
+            h('div', h('button.btn.btn-quiet', { type: 'button', onclick: guard(function () { getPublished(r, n.doi, take); }) }, 'Get the published version'),
               h('button.btn.btn-quiet', { type: 'button', onclick: guard(function () { bridge.openUrl(M.bestUrl({ doi: n.doi })); }) }, 'Open it'))));
           return;
         }
@@ -146,6 +156,7 @@
     }
 
     push(view);
+    if (top() === view) offerPublished(S.get(id), function () { return top() === view; }, take);
   }
 
   function openShare(r) { openShareSheet(null, r, {}); }
@@ -505,6 +516,13 @@
     };
     push(view);
     askAi();
+    // a preprint: its published version, when there is one (what you typed is saved first). A new paper is asked about once it is in
+    if (existing && top() === view) offerPublished(existing, function () { return top() === view; }, function (pub) {
+      view.onClose = null;   // (this page comes back, with the published version)
+      if (dirty) save(); else pop();
+      if (stack.indexOf(view) >= 0) { view.onClose = after || null; return; }   // (something in it could not be saved)
+      mergePublished(id, pub, function (kept) { openEdit(kept, null, after); });
+    });
 
     // every AI service set up is asked at once which of your keywords and Concepts (by name) fit this paper; the
     // ones they choose are switched on as they come back, and marked
