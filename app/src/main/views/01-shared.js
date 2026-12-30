@@ -338,7 +338,8 @@
     var items = [];
     if (visiting) items.push({ icon: 'back', label: 'Back to my library', hint: 'Leave ' + visit.name + '\u2019s library', action: guard(function () { endVisit(); }) }, sep);
     if (!visiting) items.push(
-      { icon: 'import', label: 'Add papers', hint: 'A file, links or DOIs, PDFs, a backup', action: guard(openAddSheet) });
+      { icon: 'import', label: 'Add papers', hint: 'A file, links or DOIs, PDFs, a backup', action: guard(openAddSheet) },
+      { icon: 'check-all', label: 'Choose several papers', hint: simple() ? 'Stars or delete, all at once' : 'Keywords, Concepts and stars, all at once', action: guard(chooseSeveral) });
     // the Simple version: adding papers, the settings, your account, the tour and the way to Advanced; no other
     // people's libraries, AI or reading network
     if (simple()) items.push(sep, { icon: 'settings', label: 'Export and settings', hint: 'Back up, save folder, OpenAlex key, theme', action: guard(openTools) }, sep);
@@ -769,6 +770,12 @@
     mark(drag.x, drag.y);
   }
 
+  /** From the menu: the Personal library, with choosing started and none chosen yet (a paper held does the same). */
+  function chooseSeveral() {
+    if (rootName !== 'folders') showRoot('folders');
+    var v = roots.folders;
+    if (v && !picking(v)) startPick(v, null);
+  }
   /** Puts the chosen papers on a shelf (a tag), taking them off the shelf each was chosen on; '' only takes them off. Can be undone. */
   function dropPicked(view, tag) {
     var ids = Object.keys(pick.ids).map(Number), from = pick.from, before = {}, changed = 0;
@@ -799,21 +806,25 @@
     if (pick) endPick();
     var label = h('span.pick-count');
     pick = { view: view, ids: {}, from: {}, n: 0, label: label };
-    var all = view.allIds ? h('button.btn.btn-quiet.pick-all', { type: 'button', onclick: guard(function () {
+    var all = view.allIds ? D.iconButton('check-all', 'Choose all papers shown', guard(function () {
       view.allIds().forEach(function (x) { setPicked(x, true); });
       showCount();
-    }) }, 'Select all') : null;
+    }), 'pick-all') : null;
     pick.bar = h('div.pick-bar', { role: 'toolbar', 'aria-label': 'Chosen papers' },
       D.iconButton('close', 'Stop choosing', guard(endPick)),
       label, all,
       // two chosen, a preprint and a paper that is not: joined as one
       pick.join = h('button.btn.btn-quiet.pick-join', { type: 'button', hidden: true, onclick: guard(joinPicked) }, icon('merge', 20), h('span', 'Join')),
-      h('button.btn.btn-quiet.pick-delete', { type: 'button', onclick: guard(deletePicked) }, icon('trash', 20), h('span', 'Delete')));
+      // keywords, Concepts and stars of all of them (your own library only)
+      pick.edit = view.bulkEdit ? h('button.btn.btn-quiet.pick-edit', { type: 'button', 'aria-label': simple() ? 'Stars of the chosen papers' : 'Keywords, Concepts and stars of the chosen papers', onclick: guard(function () {
+        openBulkEdit(Object.keys(pick.ids).map(Number), endPick);
+      }) }, icon(simple() ? 'star' : 'tag', 20), h('span', 'Edit')) : null,
+      pick.del = h('button.btn.btn-quiet.pick-delete', { type: 'button', onclick: guard(deletePicked) }, icon('trash', 20), h('span', 'Delete')));
     view.el.appendChild(pick.bar);
     view.el.classList.add('is-picking');
     if (view.canMove && S.getMeta('drag_hint', '') !== '1') { S.setMeta('drag_hint', '1'); D.toast('Drag a chosen paper onto a label, or tap Edit to change its keywords.'); }
-    pick.from[id] = from;
-    setPicked(id, true);
+    // (id null: started from the button on the split line, none chosen yet)
+    if (id !== null) { pick.from[id] = from; setPicked(id, true); }
     showCount();
   }
 
@@ -832,7 +843,8 @@
   }
 
   function showCount() {
-    pick.label.textContent = pick.n + ' selected';
+    pick.label.textContent = pick.n ? pick.n + ' selected' : 'Tap papers';
+    [pick.edit, pick.del].forEach(function (b) { if (b) b.disabled = !pick.n; });
     if (pick.join) pick.join.hidden = !joinPair();
   }
   /** The two chosen papers when one is a preprint and the other is not (the preprint second), else null. */

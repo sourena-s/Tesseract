@@ -92,9 +92,71 @@ T.generate({ prompt: 'TASK' }, function (err, text, info) {
         eq('fallbacks' in ((sent[0] || {}).body || {}), false, 'no refusal fallback asked of Haiku');
         eq(!!(e4 && /Cerebras|declined/.test(e4.message)) || !!(e4 === null), true, 'a declined request moves on to the next service, or says so');
         eq(T.claudeText(JSON.stringify({ content: [], stop_reason: 'refusal' })), { text: '', refused: true }, 'a refusal is seen');
-        console.log('\n' + passed + ' passed, ' + failed + ' failed');
-        process.exit(failed ? 1 : 0);
+        findTests();
       });
     });
   });
 });
+
+// ---- papers for a question: requests of a size the services take, smaller ones when refused, waiting, the next service
+eq(T.parseFound('```json\n{"papers":[{"n":2,"why":"b"},{"n":2,"why":"again"},{"n":9},{"n":1.5},{"n":0},1]}\n```', 3), [{ i: 1, why: 'b' }, { i: 0, why: '' }], 'an answer: numbers on the list, once each');
+eq([T.parseFound('{"papers":[]}', 3), T.parseFound('I cannot do that', 3)], [[], null], 'none fits is an answer; prose is not');
+
+function findTests() {
+  var asks = [], reply;
+  function numbers(text) { return (text.match(/^Paper \d+$/gm) || []).length; }
+  function all(n) { var l = []; for (var i = 1; i <= n; i++) l.push({ n: i, why: 'fits' }); return JSON.stringify({ papers: l }); }
+  function papers(n, more) { var l = []; for (var i = 0; i < n; i++) l.push(Object.assign({ key: 'k' + i, title: 'T' + i, authors: [], abstract: 'A' }, more || {})); return l; }
+  function answer(id, url, body, files) {
+    var b = JSON.parse(body), claude = /anthropic/.test(url), c = b.messages[0].content;
+    var a = { who: /api\.([a-z]+)/.exec(url)[1], files: files, count: files ? files.length : numbers(c), body: b, text: typeof c === 'string' ? c : '' };
+    asks.push(a);
+    var r = reply(a, asks.length), text = r.text === undefined ? all(a.count) : r.text;
+    setTimeout(function () {
+      T.onHttpEvent({ id: id, status: r.status || 200, body: r.status ? JSON.stringify({ error: { message: r.message || 'no' } })
+        : JSON.stringify(claude ? { content: [{ type: 'text', text: text }], stop_reason: 'end_turn' } : { choices: [{ message: { content: text } }] }) });
+    }, 1);
+  }
+  T.init({
+    secretGet: function (n) { return JSON.stringify({ value: /groq|claude/.test(n) ? 'k' : '' }); },
+    aiPost: function (id, url, key, body) { answer(id, url, body, null); },
+    aiGet: function (id) { setTimeout(function () { T.onHttpEvent({ id: id, status: 200, body: JSON.stringify({ data: [{ id: 'm' }] }) }); }, 1); },
+    aiPostFiles: function (id, url, key, body, files) { answer(id, url, body, Object.keys(JSON.parse(files)).map(function (m) { return body.split(m).length === 2 ? JSON.parse(files)[m] : 'MARK?'; })); },
+    pdfFullText: function (id, file) { setTimeout(function () { T.onHttpEvent({ id: id, status: 200, body: file + ' ' + new Array(200).join('words ') }); }, 1); }
+  });
+  meta = { ai_pick: ',claude,' };
+  var steps = [
+    ['many abstracts go in several requests', papers(90), {}, function () { return {}; }, function (err, r) {
+      eq([err, r.hits.length, r.hits[89].key, asks.map(function (a) { return a.count; }), r.name], [null, 90, 'k89', [40, 40, 10], 'Anthropic Claude'], 'forty at a time, every one read, the keys right');
+    }],
+    ['too much at once', papers(8), {}, function (a) { return a.count > 4 ? { status: 413 } : {}; }, function (err, r) {
+      eq([r.hits.length, r.failed, asks.map(function (a) { return a.count; })], [8, 0, [8, 4, 4]], 'halved when it is too much');
+    }],
+    ['asked too fast', papers(2), { wait: 1 }, function (a, n) { return n === 1 ? { status: 429 } : {}; }, function (err, r) {
+      eq([r.hits.length, asks.map(function (a) { return a.who; })], [2, ['anthropic', 'anthropic']], 'waits, then asks the same service again');
+    }],
+    ['a key refused', papers(2), {}, function (a) { return a.who === 'anthropic' ? { status: 401 } : {}; }, function (err, r) {
+      eq([r.hits.length, asks.map(function (a) { return a.who; }), r.name], [2, ['anthropic', 'groq'], 'Groq'], 'the next service when the first cannot');
+    }],
+    ['nobody can', papers(2), {}, function () { return { status: 401 }; }, function (err) {
+      eq(!!(err && err.message), true, 'says so when no service could');
+    }],
+    ['PDFs attached', papers(7, { pdf: 'x.pdf', size: 1000 }).concat(papers(1)), { full: true }, function () { return {}; }, function (err, r) {
+      eq([asks.map(function (a) { return a.count; }), asks[0].files, asks[2].files, r.byAbstract, r.hits.length], [[5, 2, 1], ['x.pdf', 'x.pdf', 'x.pdf', 'x.pdf', 'x.pdf'], null, 1, 8], 'five PDFs at a time, each mark in the request once; without a PDF by the abstract');
+      eq(asks[0].body.messages[0].content.filter(function (c) { return c.type === 'document'; }).length, 5, 'as documents for Claude');
+    }],
+    ['a PDF it does not take', papers(1, { pdf: 'x.pdf', size: 1000 }), { full: true }, function (a) { return a.files ? { status: 400 } : {}; }, function (err, r) {
+      eq([asks.length, /Full text: x\.pdf words/.test(asks[1].text), r.byAbstract, r.hits.length], [2, true, 0, 1], 'its text instead');
+    }],
+    ['a service without PDFs', papers(1, { pdf: 'x.pdf', size: 1000 }), { full: true, pick: ',groq,' }, function () { return {}; }, function (err, r) {
+      eq([asks[0].who, /Full text: x\.pdf words/.test(asks[0].text), r.hits.length], ['groq', true, 1], 'gets the text of the PDF');
+    }]
+  ];
+  (function step() {
+    var s = steps.shift();
+    if (!s) { console.log('\n' + passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0); }
+    asks = []; reply = s[3];
+    meta = { ai_pick: s[2].pick || ',claude,' };
+    T.findPapers('which use X', s[1], s[2], function (err, r) { try { s[4](err, r || {}); } catch (e) { eq(String(e), '', s[0]); } step(); });
+  })();
+}

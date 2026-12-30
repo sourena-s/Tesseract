@@ -380,6 +380,8 @@
   function downloaded(ev) {
     var job = downloads[ev.token];
     if (!job) { if (ev.ok) bridge.deleteFile(ev.file); return; }
+    // one of several fetched for a question to the AI: no messages, and no browser check (it would cover the screen)
+    if (job.quiet) { delete downloads[ev.token]; root.clearTimeout(job.timer); job.quiet(ev); return; }
     if (!ev.ok && ev.checkUrl && !job.viaBrowser) {
       // the site wants a browser check (bioRxiv, medRxiv): fetch it through the in-app browser
       job.viaBrowser = true;
