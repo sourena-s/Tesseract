@@ -342,7 +342,7 @@
   }
 
   /**
-   * How recent: a slider of steps lying under the filters' search, from the last week at the left to all at the right.
+   * How recent: a slider of steps lying under a library's search bar, always in sight, from the last week at the left to all at the right.
    * A faint line with the words on it; the knob, a pill, slides over them and takes in the word it is on. onSet(i) when
    * slid or tapped.
    */
@@ -529,12 +529,12 @@
       h('div.labels-inner', h('div.feed-filters', h('div.filter-secs', kwPages))));
     var chipQuery = '';   // typed in the filters' own search: the chips that match
     var drawer = filterDrawer({ names: PAGES.map(function (pg) { return pg[1]; }), onPick: pickPage, onFind: function (t) { chipQuery = t; render(); },
-      tools: [logicBtn], time: slider.node, chips: labelsBox, foot: [starPick], clear: clearFilters });
+      tools: [logicBtn], chips: labelsBox, foot: [starPick], clear: clearFilters });
     top.node.insertBefore(drawer.btn, top.node.firstChild);
     var body = h('div.view-body.paper-list', { role: 'list' });
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
     // (papers are added from the three-stripe menu: Add papers)
-    var el = h('section.view.view-folders', top.node, kwRow.node, ask.node, drawer.tokens, body, drawer.node);
+    var el = h('section.view.view-folders', top.node, slider.node, kwRow.node, ask.node, drawer.tokens, body, drawer.node);
     var remark = picksFirst(body, function () {
       var p = {};
       path.forEach(function (k) {
@@ -566,18 +566,17 @@
       render(); body.scrollTop = 0;
       if (typeof o.page === 'number' && kwPages.children[o.page]) { libPage = o.page; kwPages.scrollLeft = kwPages.children[o.page].offsetLeft; paintPager(); render(); }
     };
-    /** What is on now, for the row under the search and the button's count: the chips (many: as one), how recent, the stars. */
+    /** What is on now, for the row under the search and the button's count: the chips (many: as one), the stars. */
     function paintFilter() {
       var on = [], picks = path.filter(function (k) { return !absorbed(k); });
       if (picks.length > 6) on.push({ text: plural(picks.length, ['keyword', 'journal', 'author'][activePage()] || 'chip'), n: picks.length, off: function () { headMemo = null; go([]); } });
       else picks.forEach(function (k) { var c = leavesOf(k); on.push({ text: c ? c.name : tokenNames[k] || k.replace(/^[cja]:|^\u0001/, ''), off: function () { toggleKey(k); } }); });
-      if (SPANS[span][0]) on.push({ text: SPANS[span][2].charAt(0).toUpperCase() + SPANS[span][2].slice(1), time: true, off: function () { setSpan(SPAN_ALL); } });
       if (starsOnly) on.push({ text: '\u2605\u2605\u2605'.slice(0, starsOnly), label: 'Only ' + plural(starsOnly, 'star'), off: function () { starsOnly = 0; paintStars(); render(); body.scrollTop = 0; } });
       drawer.state(on);
     }
     var tokenNames = {};
     function clearFilters() {
-      headMemo = null; starsOnly = 0; paintStars(); span = SPAN_ALL; slider.paint(span);
+      headMemo = null; starsOnly = 0; paintStars();
       go([]);
     }
     // a wide screen: the filters stand in the left column, the papers fill this one
@@ -1003,7 +1002,7 @@
       paintPager();
       paintFilter();
       labelsBox.hidden = !S.stats().count;
-      drawer.btn.hidden = false;
+      drawer.btn.hidden = slider.node.hidden = false;
     }
 
     /** A shelf: a large coloured box around its papers, the first few shown, then all on request. Loose papers: no box. */
@@ -1144,7 +1143,7 @@
       shown = 0; scopeIds = []; shownIds = [];
       if (!S.stats().count) {
         labelsBox.hidden = true;
-        drawer.btn.hidden = true; drawer.set(false); drawer.state([], 0);
+        drawer.btn.hidden = slider.node.hidden = true; drawer.set(false); drawer.state([], 0);
         body.appendChild(h('div.empty.bookcase-empty', h('h2.empty-title', 'Your library is empty'),
           h('p.empty-text', simple() ? 'Add papers with Import (links, DOIs, PDFs or a file), or find them in Search.'
             : 'Add papers with Import (links, DOIs, PDFs or a file), or find them with the search in Search logic. Their keywords appear here; tap one to see only its papers.'),

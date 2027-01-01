@@ -43,6 +43,7 @@ body.is-wide #views .chipcol.is-pinned:not(.is-hidden) { display: flex; flex-dir
 /* wide: every screen fills its column; on a very wide window papers stop at 1120px, in the middle, and an abstract at a
    comfortable line */
 body.is-wide .view-body > *, body.is-wide .lib-head > *, body.is-wide .footer-bar > * { max-width: 1120px; margin-left: auto; margin-right: auto; }
+body.is-wide .view > .time-span { width: calc(100% - 24px); max-width: 1116px; margin-left: auto; margin-right: auto; }
 body.is-wide .view > .ribbon { width: 100%; max-width: 1140px; margin-left: auto; margin-right: auto; }
 body.is-wide .pv-abstract { max-width: 78ch; }
 
@@ -117,4 +118,4 @@ html.is-iphone.is-standalone[data-theme="day"] body::before { content: ''; posit
 body.is-wide.is-left-shut { --left: 0px; }
 body.is-wide.is-left-shut #views .view.is-pinned, body.is-wide.is-left-shut .tabbar.tabbar-left:not([hidden]) { display: none !important; }
 body.is-wide.is-left-shut .tabbar:not(.tabbar-left) .tab[data-root="library"], body.is-wide.is-left-shut .tabbar:not(.tabbar-left) .tab[data-root="network"] { display: flex; }
-body.is-wide.is-left-shut .view > .ribbon { max-width: none; }
+body.is-wide.is-left-shut .view > .ribbon, body.is-wide.is-left-shut .view > .time-span { max-width: none; }
