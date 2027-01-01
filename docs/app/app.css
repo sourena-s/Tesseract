@@ -2261,6 +2261,7 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 
 /* Keywords and Concepts as a Search logic subtab: the screen's form inline, Apply kept in reach at the bottom */
 .org-inline-apply { position: sticky; bottom: 0; padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+.org-suggestions { margin-top: 18px; border-top: 1px solid var(--line); scroll-margin-top: 8px; }
 .org-inline .empty { padding-top: 40px; }
 .search-tabs button { padding: 4px 6px; line-height: 1.2; }
 /* the one share sheet */
@@ -2364,13 +2365,6 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .org-inline-apply[hidden] { display: none; }
 .org-form .org-chip { max-width: 100%; white-space: normal; text-align: left; }   /* a change naming a paper may wrap */
 /* Delete, Merge and Rename beside the search box while keywords or Concepts are chosen, each in its own colour */
-.org-sel-tools { display: inline-flex; align-items: center; gap: 2px; flex: none; }
-.org-sel-tools[hidden] { display: none; }
-.org-sel-tool { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; }
-.org-sel-tool.is-delete { color: var(--danger); }
-.org-sel-tool.is-merge { color: var(--amber); }
-.org-sel-tool.is-rename { color: var(--link); }
-.org-sel-tool.is-frozen { opacity: .3; }
 /* a Concept's list: plain rows, close together, no chips */
 .concept-drop-list { max-height: 260px; overflow-y: auto; }
 .concept-drop-row { min-height: 0; gap: 6px; padding: 1px 0; line-height: 1.25; font-size: var(--fs-s); color: var(--text); }
@@ -2438,13 +2432,9 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 /* aliases: +2 beside a keyword in Organise; tapped, a row of its aliases under it */
 .org-alias-count { margin-left: -4px; padding: 1px 6px; border: 1px solid var(--c, var(--line)); border-radius: 10px; background: transparent; color: var(--text-3); font-size: var(--fs-xs); align-self: center; }
 .org-alias-count[aria-expanded="true"] { color: var(--text); }
-.org-alias-row { flex-basis: 100%; margin: 4px 0 8px; padding: 8px 10px; border-left: 3px solid var(--c, var(--line)); background: var(--surface); border-radius: 0 8px 8px 0; }
 .org-alias-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .org-alias { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border: 1px solid var(--line); border-radius: 14px; font-size: var(--fs-s); }
 .org-alias-x { display: inline-flex; padding: 3px; border: 0; background: transparent; color: var(--danger); border-radius: 50%; }
-.org-main-pick { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-.org-main-row { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); }
-.org-main-n { margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); }
 /* after a keywords file: start from the file alone, in red */
 .org-from-file { margin: 0 0 8px; }
 .org-replace { color: var(--danger); border: 1px solid var(--danger); background: transparent; }
@@ -2588,9 +2578,6 @@ html[data-theme="day"] { color-scheme: light; }
 .org-kw-ok:focus-visible, .org-kw-no:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .org-kw-new { gap: 2px; }
 /* a keyword's list: its Concepts above the line, its aliases below */
-.org-kw-drop .kw-drop-sep { margin: 8px 0 6px; border: 0; border-top: 1px solid var(--line); }
-.org-kw-drop .org-alias-list { margin: 2px 0 2px; }
-.org-kw-drop .org-alias-list .concept-drop-hint { margin: 0; }
 
 /* a paper card's keywords: small, and as close together as they go (across and between lines) */
 .pcard-tags { gap: 0 4px; column-gap: 4px; row-gap: 0; margin-top: 1px; min-height: 0; }
@@ -2805,11 +2792,6 @@ html[data-theme="day"] .mode-choice-name { color: var(--text); }
 .edit-paper-field[hidden] { display: none; }
 
 /* Keywords tools: a name typed in place, in the tools' bar */
-.org-bar-tools.is-naming > :not(.org-name-row) { display: none; }
-.org-name-row { flex: 1 1 100%; min-width: 0; }
-.org-name-row .org-dialog-lead { margin: 0 0 8px; font-size: var(--fs-s); line-height: 1.4; color: var(--text-2); }
-.org-name-box { display: flex; align-items: center; gap: 6px; width: 100%; }
-.org-name-box input { flex: 1 1 auto; min-width: 0; font-size: var(--fs-input); }
 
 /* under a library's search box: the Concepts and keywords that match what is typed */
 .search-kw-row { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 16px 10px; flex: none; }

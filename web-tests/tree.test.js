@@ -1,5 +1,5 @@
 /*
- * Search logic, Tree (an experiment, the second subtab): + Concept first, then Concepts, their keywords (with how many
+ * Search logic, Keywords (the first subtab): the tree, the suggestions under it: + Concept first, then Concepts, their keywords (with how many
  * papers have each, and the other Concepts a keyword is in) and their aliases as a tree joined by solid lines, the
  * levels named over it in a stair. A tap on a branch folds it (remembered); a find box keeps what has the
  * letters typed. The toolbox on the left: the pencil (edit mode; a name held turns it on too, with that name chosen),
@@ -26,9 +26,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     S.setConcepts([{ name: 'Dementia', words: ['Tau', 'Sleep'] }, { name: 'Rest', words: ['Sleep'] }]);
   });
   await page.click('.tab[data-root=library]'); await wait(300);
-  ok((await page.$$eval('.view-library .search-tabs button', (n) => n.map((b) => b.textContent))).join('|') === 'Keywords|Tree|Authors|Journals|Simple', 'Tree is the second subtab (Simple, frozen here, last)');
-  ok(await page.textContent('.view-library .search-tabs .is-on') === 'Keywords', 'Keywords is still where the tab opens');
-  await page.click('.view-library .search-tabs [data-sub=tree]'); await wait(500);
+  ok((await page.$$eval('.view-library .search-tabs button', (n) => n.map((b) => b.textContent))).join('|') === 'Keywords|Authors|Journals|Simple', 'four subtabs, no Tree of its own (Simple last)');
+  ok(await page.textContent('.view-library .search-tabs .is-on') === 'Keywords', 'the tab opens on Keywords');
+  await wait(200);
   const T = '.view-library .kw-tree ';
   const TB = '.view-library .tree-toolbox ';
   // each line: how deep it is, then what it holds (the name, its paper count, the other Concepts it is in)
@@ -65,8 +65,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await lines()).indexOf('2 MAPT') < 0 && (await lines()).indexOf('1 Tau1 2') >= 0, 'the arrow folds its aliases (with a count)');
   await twistOf('concept', 'Rest').click(); await wait(200);
   ok((await lines()).indexOf('0 Rest1') >= 0, 'and a Concept');
-  await page.click('.view-library .search-tabs [data-sub=concepts]'); await wait(300);
-  await page.click('.view-library .search-tabs [data-sub=tree]'); await wait(400);
+  await page.click('.view-library .search-tabs [data-sub=authors]'); await wait(300);
+  await page.click('.view-library .search-tabs [data-sub=concepts]'); await wait(400);
   ok(await page.$$eval(T + '.tree-name.is-folded', (n) => n.length) === 2, 'folded still after leaving the subtab');
   await twistOf('kw', 'Tau').click(); await wait(150); await twistOf('concept', 'Rest').click(); await wait(150);
   const n0 = (await lines()).length;
@@ -245,12 +245,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.keyboard.press('Escape'); await wait(900);
   ok(sc === 120 && sc2 >= 120 && await page.evaluate(() => document.querySelector('[data-test-scroller]').scrollTop) === sc2, 'the box gone: back where it was');
   await page.click(TB + '.tree-tool-edit'); await wait(200);
-  await page.click('.view-library .search-tabs [data-sub=concepts]'); await wait(500);
-  ok((await page.$$eval('.view-library .concept-cloud .concept-name', (n) => n.map((c) => c.textContent))).join('|') === 'Dementia|Rest|Night', 'the Keywords subtab shows the same Concepts');
   // a keyword spelled as its Concept is the Concept itself: no leaf of its own name (deleting it took the Concept along)
   await page.evaluate(() => TESS.store.setConcepts(TESS.store.concepts().concat([{ name: 'Owls', words: ['Owls', 'Tau'] }])));
   await page.click('.tab[data-root=folders]'); await wait(200); await page.click('.tab[data-root=library]'); await wait(300);
-  await page.click('.view-library .search-tabs [data-sub=tree]'); await wait(400);
   const ow = await page.$$eval(T + '.tree-line', (n) => n.map((l) => (l.querySelectorAll('.tree-cell').length - 1) + ' ' + l.textContent.replace(/\s*\(\d+\)/g, '').replace(/\d+$/, '')));
   const at = ow.indexOf('0 Owls');
   ok(at >= 0 && ow[at + 1] === '1 Tau' && ow.slice(at + 1).every((x) => x !== '1 Owls'), 'the Concept Owls: no leaf named Owls under it: ' + ow.join(' / '));
@@ -266,7 +263,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // ---- leaving the tab and coming back: the subtab it was left on (kept while the app runs)
   await page.click('.tab[data-root=folders]'); await wait(400);
   await page.click('.tab[data-root=library]'); await wait(600);
-  ok(await page.$eval('.view-library .search-tabs .is-on', (b) => b.getAttribute('data-sub')) === 'tree' && await page.isVisible(T + '.tree-line'), 'back to Search logic: still on Tree');
+  ok(await page.$eval('.view-library .search-tabs .is-on', (b) => b.getAttribute('data-sub')) === 'concepts' && await page.isVisible(T + '.tree-line'), 'back to Search logic: still on Keywords');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
   console.log('tree: ' + passed + ' passed, ' + failed + ' failed');

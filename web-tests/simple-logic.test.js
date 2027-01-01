@@ -1,5 +1,5 @@
 /*
- * Two search logics, both bringing papers. Advanced's: Keywords, Tree, Authors, Journals. Simple's: one subtab, Simple,
+ * Two search logics, both bringing papers. Advanced's: Keywords, Authors, Journals. Simple's: one subtab, Simple,
  * with its own authors (all their papers; a switch: only as first, last or corresponding author), its own journals and
  * their keywords (any one will do). Each is changed in its own version and shown frozen in the other, marked (Advanced)
  * or (Simple). Read in the search results adds to the logic of the version in use.
@@ -33,8 +33,8 @@ async function twoLogics() {
     TESS.views.setMode('simple');
   });
   await page.click('.tab[data-root=library]'); await wait(500);
-  ok(await page.$$eval(vis + '.search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Simple|Keywords|Tree|Authors|Journals', 'Simple: its subtab, then the Advanced ones');
-  ok(await page.$$eval(vis + '.search-tabs button.is-frozen', (b) => b.length) === 4, 'the Advanced ones greyed');
+  ok(await page.$$eval(vis + '.search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Simple|Keywords|Authors|Journals', 'Simple: its subtab, then the Advanced ones');
+  ok(await page.$$eval(vis + '.search-tabs button.is-frozen', (b) => b.length) === 3, 'the Advanced ones greyed');
   // Read in the search results: into the Simple logic, at once
   await page.fill(vis + '.search-input', 'tau'); await page.waitForSelector(vis + '.read-btn', { timeout: 8000 }); await wait(800);
   const reads = page.locator(vis + '.read-btn');
@@ -73,7 +73,7 @@ async function twoLogics() {
   // Advanced: its own subtabs open, Simple's frozen; Read there goes into Advanced's logic
   await page.evaluate(() => TESS.views.setMode('advanced')); await wait(500);
   await page.fill(vis + '.search-input', ''); await wait(300);
-  ok(await page.$$eval(vis + '.search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Keywords|Tree|Authors|Journals|Simple', 'Advanced: its subtabs, then Simple');
+  ok(await page.$$eval(vis + '.search-tabs button', (b) => b.map((x) => x.textContent).join('|')) === 'Keywords|Authors|Journals|Simple', 'Advanced: its subtabs, then Simple');
   await page.click(vis + '.search-tabs [data-sub=simple]'); await wait(500);
   ok(!(await frozen(page)) && !(await page.isVisible(vis + '.frozen-note')) && await names(page) === 'Tau Strix|Tau Journal', 'Simple, in Advanced: last, and can be changed');
   await page.locator(vis + '.simple-row', { hasText: 'Tau Strix' }).locator('.logic-switch').click(); await wait(400);

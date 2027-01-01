@@ -99,13 +99,13 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   // the subtabs fit
   await page.click('.tab[data-root=library]'); await page.waitForTimeout(600);
   const tabs = await page.$$eval('.view-library .search-tabs button', (n) => n.map((b) => b.textContent + ':' + (b.scrollWidth > b.clientWidth)));
-  ok(tabs.length === 5 && tabs.every((t) => /:false$/.test(t)), 'the five subtabs fit a small phone: ' + tabs.join(' '));
+  ok(tabs.length === 4 && tabs.every((t) => /:false$/.test(t)), 'the four subtabs fit a small phone: ' + tabs.join(' '));
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing wider than the screen');
   const four = await page.$$eval('.view-library .org-bar-tools .org-tool', (n) => n.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), b.scrollWidth > b.clientWidth + 1]; }));
   ok(four.length === 4 && four.every((t) => t[0] === four[0][0] && t[1] <= 34 && !t[2]), 'the four tools in one narrow row: ' + JSON.stringify(four));
   // keywords light grey, Concepts white
   const ink = (sel, t) => page.locator(sel, { hasText: t }).first().evaluate((c) => getComputedStyle(c).color);
-  ok(await ink('.view-library .org-cloud .label-chip', /^GWAS$/) === 'rgb(198, 199, 207)' && await ink('.view-library .concept-chip', /Genomics$/) === 'rgb(255, 255, 255)', 'a keyword light grey, a Concept white');
+  ok(await ink('.view-library .kw-tree .tree-kw', /^GWAS$/) === 'rgb(198, 199, 207)' && await ink('.view-library .kw-tree .tree-concept', /^Genomics$/) === 'rgb(255, 255, 255)', 'a keyword light grey, a Concept white');
   await page.click('.tab[data-root=folders]'); await page.waitForTimeout(500);
   await page.click('.view-folders .feed-boxes'); await page.waitForTimeout(500);
   ok(await ink('.view-folders .pcard-tags .ltag', /^Amyloid$/) !== await ink('.view-folders .pcard-tags .ltag', /^Tau$/), 'on the papers each keyword in a colour of its own');

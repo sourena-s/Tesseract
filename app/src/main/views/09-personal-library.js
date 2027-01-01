@@ -197,7 +197,7 @@
   }
   /**
    * opts: { none: the No concept window, changed(newKey): called after an edit (the library draws again) }.
-   * fill(box, w) draws the tree (not while editing: then the Tree of the Keywords tab is there).
+   * fill(box, w) draws the tree (not while editing: then the tree of the Keywords tab is there).
    */
   function conceptWindow(anchor, title, fill, timed, key, opts) {
     closeConceptWindow();
@@ -205,7 +205,7 @@
     var doc = root.document;
     var box = h('div.cw-body.label-cloud');
     // no title (the chip it hangs from is its title): the window right under it, the tree's stem from its top edge;
-    // on the right small boxed buttons: close, and edit. Edit: the Tree of the Keywords tab itself, for this Concept
+    // on the right small boxed buttons: close, and edit. Edit: the tree of the Keywords tab itself, for this Concept
     // only, in edit mode, with all its tools (add, rename, merge, delete, move, undo) in that column
     var stem = h('span.cw-stem', { 'aria-hidden': 'true' });
     function tool(cls, ic, label, fn) {
@@ -215,7 +215,7 @@
       return b;
     }
     var w = { node: null, timer: null, outside: null, key: key, watch: null, editing: false, name: title, opts: opts, back: null };
-    // the tree in it: the Keywords tab's Tree itself, for this Concept only (its name on top), in view mode as in edit
+    // the tree in it: the Keywords tab's tree itself, for this Concept only (its name on top), in view mode as in edit
     // mode (its pencil, or a name held, for edit mode: then only its + chips and boxes come)
     var mine = null;   // its Tree's Back (in edit mode, the Keywords tab's Back goes to it)
     function onEditing(on) {

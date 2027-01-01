@@ -135,7 +135,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 250));
   await next();
   ok(await title() === 'Search' && await page.isVisible('.view-library'), 'step 12: the Search tab');
   await next();
-  ok(await title() === 'Keywords' && await page.isVisible('.view-library .org-inline .org-cloud'), 'step 13: the Keywords subtab, with the examples\u2019 keywords');
+  ok(await title() === 'Keywords' && await page.isVisible('.view-library .org-inline .kw-tree'), 'step 13: the Keywords subtab, with the examples\u2019 keywords');
   ok(/Neurodegeneration/.test(await page.textContent('.view-library .org-inline')), 'their Concepts there too');
   await next();
   ok(await title() === 'Authors', 'step 14: authors');
