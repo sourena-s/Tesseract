@@ -3273,21 +3273,9 @@ html[data-theme="day"] { --concept-ink: #111217; --kw-ink: #4a4d59; }
 .concept-window .cw-body { display: block !important; flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .concept-window.is-editing { min-height: 192px !important; }
 
-/* ================================================================ the chips' two sliders stand beside them: how recent at
-   the left, the topic (its words turned) at the right. They come and go with the chips; their height is their own
-   (--rails, measured): the split, dragged up, goes over them. */
+/* ================================================================ how recent: a slider lying under the filters' search */
 
 
-.lib-span.is-left { left: 5px; width: 42px; }
-.lib-span-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: color-mix(in srgb, var(--text-3) 26%, transparent); pointer-events: none; }
-.lib-span-ticks { position: absolute; left: 0; right: 0; top: 9px; bottom: 9px; }
-.lib-span-tick { position: absolute; left: 50%; padding: 1px 0; border: 0; background: var(--bg); color: var(--text-3); font: inherit; font-size: var(--fs-xs); line-height: 16px; white-space: nowrap; cursor: pointer; }
-.lib-span-tick:hover { color: var(--text); }
-.lib-span-tick.is-on { visibility: hidden; }
-.lib-span-knob { position: absolute; left: 50%; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 9px; background: #aeb0ba; color: #0e0f13;
-  font-size: var(--fs-xs); font-weight: 600; line-height: 18px; white-space: nowrap; pointer-events: none; transition: top .18s ease, transform .18s ease; }
-.lib-span.is-left .lib-span-knob { width: 42px; height: 18px; }
-html[data-theme="day"] .lib-span-knob { background: #4a4d59; color: #ffffff; }
 .lib-span-input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 .lib-span:has(.lib-span-input:focus-visible) .lib-span-knob { outline: 2px solid var(--text-2); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .lib-span-knob { transition: none; } }
@@ -3460,7 +3448,7 @@ html[data-theme="day"] .askp-n { color: #8A5A00; }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer > .drawer-panel, .drawer-scrim { transition: none !important; } }
 /* its parts: the search, the topics and the tools, the chips (the only part that scrolls), the foot */
 .drawer-panel > .drawer-find { flex: none; padding-right: 12px; }
-.drawer-bar { flex: none; display: flex; align-items: stretch; height: 40px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--line); }
+.drawer-bar { flex: none; display: flex; align-items: stretch; height: 40px; padding: 0 6px 0 3px; border-bottom: 1px solid var(--line); }
 .drawer-tabs { flex: 1 1 auto; display: flex; min-width: 0; }
 .topic-tab { position: relative; flex: none; padding: 0 9px; color: var(--text-3); font-size: var(--fs-s); font-weight: 500; white-space: nowrap; }
 .topic-tab:hover { color: var(--text); }
@@ -3471,8 +3459,7 @@ html[data-theme="day"] .askp-n { color: #8A5A00; }
 .drawer-tools .icon-btn { width: 36px; height: 36px; }
 .drawer-tools .icon-btn:disabled { opacity: .35; }
 .drawer-panel.is-net .topic-tab, .drawer-panel.is-net .chip-logic-btn, .drawer-panel.is-net .chip-all { visibility: hidden; }
-.drawer-panel > .labels-top.filter-panel { position: relative; flex: 1 1 auto; min-height: 0; max-height: none; display: flex; flex-direction: column; overflow: hidden; padding: 8px 6px 0 52px; border: 0; }
-.drawer-panel.is-net > .labels-top.filter-panel { padding-right: 8px; }
+.drawer-panel > .labels-top.filter-panel { position: relative; flex: 1 1 auto; min-height: 0; max-height: none; display: flex; flex-direction: column; overflow: hidden; padding: 10px 3px 0; border: 0; }
 .drawer-panel .labels-inner, .drawer-panel .labels-inner > .label-cloud:not(.year-row), .drawer-panel .feed-filters, .drawer-panel .filter-secs { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .drawer-panel .labels-inner > :not(.label-cloud):not(.feed-filters), .drawer-panel .labels-inner > .year-row { flex: none; }
 .drawer-panel .labels-inner > .label-cloud { gap: 0; }
@@ -3480,8 +3467,17 @@ html[data-theme="day"] .askp-n { color: #8A5A00; }
 .drawer-panel .kw-page { height: auto; max-height: none; }
 .drawer-panel .kw-page > .filter-sec { flex: 1 1 auto; }
 .drawer-panel .kw-page .filter-sec > .filter-body, .drawer-panel .kw-page .filter-sec > .label-cloud { padding-bottom: 14px; }
-/* how recent, beside the chips: as tall as it needs, not as the screen is */
-.lib-span { position: absolute; top: 8px; height: min(300px, calc(100% - 16px)); touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.lib-span { position: relative; flex: none; height: 36px; margin: 0 12px; touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.lib-span-line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: color-mix(in srgb, var(--text-3) 32%, transparent); pointer-events: none; }
+.lib-span-ticks { position: absolute; inset: 0; }
+/* (the words and the knob: STEP_W wide in views.js) */
+.lib-span-tick, .lib-span-knob { position: absolute; top: 50%; width: 42px; box-sizing: border-box; font-size: var(--fs-xs); text-align: center; white-space: nowrap; }
+.lib-span-tick { height: 36px; padding: 0; border: 0; background: none; color: var(--text-3); font-family: inherit; line-height: 36px; cursor: pointer; }
+.lib-span-tick > span { padding: 0 5px; background: var(--bg); }
+.lib-span-tick:hover { color: var(--text); }
+.lib-span-tick.is-on { visibility: hidden; }
+.lib-span-knob { height: 20px; border-radius: 10px; background: #aeb0ba; color: #0e0f13; font-weight: 600; line-height: 20px; pointer-events: none; transition: left .18s ease, transform .18s ease; }
+html[data-theme="day"] .lib-span-knob { background: #4a4d59; color: #ffffff; }
 .drawer-foot { flex: none; display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 0 12px 0 6px; border-top: 1px solid var(--line); touch-action: pan-y; }
 .star-pick { display: inline-flex; align-items: center; height: 36px; padding: 0 8px; color: var(--text-3); font-size: var(--fs-m); white-space: nowrap; }
 .star-pick .star-dot { flex: none; width: 15px; text-align: center; }
@@ -3505,6 +3501,6 @@ html[data-theme="day"] .askp-n { color: #8A5A00; }
 .filter-token-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filter-token .icon { flex: none; color: var(--text-3); }
 .filter-token.is-clear { border-color: transparent; background: none; padding: 0 6px; color: var(--text-2); font-weight: 500; }
-.drawer-panel .words-concepts { padding-top: 0 !important; margin-top: 0 !important; }
+.drawer-panel .words-concepts { padding-top: 3px !important; margin-top: 0 !important; }
 /* the first box of papers right under the search */
 .view-folders .boxes-host:first-child > .shelf-box:first-child, .view-feed .boxes-host:first-child > .shelf-box:first-child { margin-top: 0; }

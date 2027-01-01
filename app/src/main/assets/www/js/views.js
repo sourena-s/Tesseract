@@ -445,7 +445,7 @@
       watch: function () { var p = roots.folders.peek(); return p.path + '/' + p.page; },
       prep: function () { tourLib({ clear: true, open: true, page: 0 }); } },
     { tab: 'folders', sel: '.view-folders .time-span', title: 'Timeline slider',
-      text: 'At the left of the chips. Filters papers by how recently they were published.',
+      text: 'Above the chips. Filters papers by how recently they were published.',
       tryIt: 'Try it: slide to 1 mo, then back to All.',
       watch: function () { return String(roots.folders.peek().span); },
       prep: function () { tourLib({ clear: true, open: true }); } },
@@ -6789,10 +6789,10 @@
     function startSpan() { return demo || root.__feedAnyTime ? 0 : 31; }
     var feedSpan = spanSlider(spanAt(startSpan()), function (i) { if (SPANS[i][0] === within) return; within = SPANS[i][0]; draw(lastItems, lastWaiting); body.scrollTop = 0; });
     // the chips on top, then how recent, just above the papers
-    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow), feedSpan.node);
+    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
     var chipQuery = '';   // typed in the filters' own search: the chips that match
     var drawer = filterDrawer({ names: ['Keywords', 'Journals', 'Authors'], onPick: pickPage, onFind: function (t) { chipQuery = t; drawLabels(lastItems); },
-      tools: [netBtn, logicBtn], chips: labelsBox, clear: clearFilters });
+      tools: [netBtn, logicBtn], time: feedSpan.node, chips: labelsBox, clear: clearFilters });
     top.node.insertBefore(drawer.btn, top.node.firstChild);
     var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, ask.node, drawer.tokens, pullStrip, body, drawer.node);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)
@@ -9426,11 +9426,11 @@
 
   /**
    * What a library is filtered by, apart from its papers: a panel that comes in from the left over them (a phone or a
-   * tablet), or stands docked beside them (a wide screen, see placeChips). In it: a search of its own, the topics
-   * (Keywords, Journals, Authors) as tabs, its tools, the chips with how recent beside them, and at its foot the stars,
+   * tablet), or stands docked beside them (a wide screen, see placeChips). In it: a search of its own, how recent, the
+   * topics (Keywords, Journals, Authors) as tabs, its tools, the chips, and at its foot the stars,
    * Clear and how many papers are left.
    * o: names (the topics), onPick(i) a tab tapped, onFind(text) typed in its search, tools [buttons before All / None],
-   * chips (the box of chips), foot [buttons at its foot's left], clear() every filter off.
+   * time (the slider of how recent), chips (the box of chips), foot [buttons at its foot's left], clear() every filter off.
    * Gives: btn, the button for the left end of the library's top bar; node, for the library's screen; tokens, the row
    * under the search that names what is on (a tap takes it off).
    */
@@ -9465,7 +9465,7 @@
     var clear = h('button.drawer-clear', { type: 'button', onclick: guard(function () { o.clear(); }) }, 'Clear');
     var show = h('button.drawer-show', { type: 'button', onclick: guard(function () { if (!docked) set(false); }) });
     var grip = h('div.drawer-grip', { 'aria-hidden': 'true' }, h('span'));
-    var panel = h('aside.drawer-panel', { 'aria-label': 'Filters' }, find.node,
+    var panel = h('aside.drawer-panel', { 'aria-label': 'Filters' }, find.node, o.time,
       h('div.drawer-bar', tabs, h('div.drawer-tools', o.tools, chipAll)), o.chips,
       h('div.drawer-foot', o.foot || null, clear, show), grip);
     var scrim = h('div.drawer-scrim', { 'aria-hidden': 'true' });
@@ -10012,42 +10012,27 @@
     return w;
   }
 
-  function spanSlider(at, onSet) {
-    return timeMark(stepSlider(SPANS.map(function (x) { return [x[1], x[0] ? 'Published in the ' + x[2] : 'Published any time', x[2]]; }), at, onSet, 'Published within', 'left'));
-  }
-  function timeMark(sl) { sl.node.classList.add('time-span'); return sl; }
   /**
-   * A slider of steps, standing beside the chips: items [[word, its label, its value text]] from top to bottom, on a
-   * faint line; the knob, a pill, slides over them and takes in the word it is on. onSet(i) when slid or tapped.
+   * How recent: a slider of steps lying under the filters' search, from the last week at the left to all at the right.
+   * A faint line with the words on it; the knob, a pill, slides over them and takes in the word it is on. onSet(i) when
+   * slid or tapped.
    */
-  function stepSlider(items, at, onSet, ariaLabel, side) {
-    var last = Math.max(1, items.length - 1), now = at;
+  function spanSlider(at, onSet) {
+    var last = SPANS.length - 1, now = at;
     // (for the keyboard and screen readers; the finger and the mouse are followed below)
-    var input = h('input.lib-span-input', { type: 'range', min: '0', max: String(items.length - 1), step: '1', 'aria-label': ariaLabel, 'aria-orientation': 'vertical' });
-    function place(i) { var f = i / last * 100; return 'top:' + f + '%;transform:translate(-50%,-' + f + '%)'; }
-    var knobWord = h('span.lib-span-knob-word');
-    var knob = h('span.lib-span-knob', { 'aria-hidden': 'true' }, knobWord);
-    var ticks = h('div.lib-span-ticks', items.map(function (x, i) {
-      return h('button.lib-span-tick', { type: 'button', tabindex: '-1', style: place(i), 'aria-label': x[1] || x[0], onclick: guard(function () { choose(i); }) }, x[0]);
+    var input = h('input.lib-span-input', { type: 'range', min: '0', max: String(last), step: '1', 'aria-label': 'Published within' });
+    function place(i) { var f = i / last * 100; return 'left:' + f + '%;transform:translate(-' + f + '%,-50%)'; }
+    var knobWord = h('span.lib-span-knob-word'), knob = h('span.lib-span-knob', { 'aria-hidden': 'true' }, knobWord);
+    var ticks = h('div.lib-span-ticks', SPANS.map(function (x, i) {
+      return h('button.lib-span-tick', { type: 'button', tabindex: '-1', style: place(i), 'aria-label': x[0] ? 'Published in the ' + x[2] : 'Published any time', onclick: guard(function () { choose(i); }) }, h('span', x[1]));
     }), knob);
-    var node = h('div.lib-span.is-' + side, h('div.lib-span-line', { 'aria-hidden': 'true' }), ticks, input);
+    var node = h('div.lib-span.time-span', h('div.lib-span-line', { 'aria-hidden': 'true' }), ticks, input);
     function choose(i) { if (i !== now) onSet(i); }
     input.addEventListener('input', function () { onSet(Number(input.value)); });
-    // down the slider is on (a range by itself goes the other way)
-    input.addEventListener('keydown', guard(function (e) {
-      var d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-      if (!d) return;
-      e.preventDefault(); choose(Math.max(0, Math.min(items.length - 1, now + d)));
-    }));
     var finger = null;
-    function follow(e) {
-      // the word nearest to the finger
-      var best = now, far = Infinity;
-      Array.prototype.forEach.call(ticks.querySelectorAll('.lib-span-tick'), function (t, i) {
-        var b = t.getBoundingClientRect(), d = Math.abs((b.top + b.bottom) / 2 - e.clientY);
-        if (d < far) { far = d; best = i; }
-      });
-      choose(best);
+    function follow(e) {   // the word nearest to the finger
+      var b = ticks.getBoundingClientRect();
+      if (b.width) choose(Math.max(0, Math.min(last, Math.round((e.clientX - b.left - STEP_W / 2) / (b.width - STEP_W) * last))));
     }
     node.addEventListener('pointerdown', guard(function (e) {
       if (e.button) return;
@@ -10060,18 +10045,17 @@
     function paint(i) {
       now = i;
       input.value = String(i);
-      input.setAttribute('aria-valuetext', items[i][2] || items[i][0]);
-      knobWord.textContent = items[i][0];
-      // (the turned pill is longer than its word: moved so its word lies exactly on the one under it)
-      var f = i / last;
-      knob.setAttribute('style', side === 'right' ? 'top:calc(' + f * 100 + '% + ' + (f * 14 - 7) + 'px);transform:translate(-50%,-' + f * 100 + '%)' : place(i));
+      input.setAttribute('aria-valuetext', SPANS[i][2]);
+      knobWord.textContent = SPANS[i][1];
+      knob.setAttribute('style', place(i));
       Array.prototype.forEach.call(ticks.querySelectorAll('.lib-span-tick'), function (b, j) { b.classList.toggle('is-on', j === i); });
     }
     paint(at);
     return { node: node, paint: paint };
   }
+  var STEP_W = 42;   // a word's place on it, and the knob, as wide as in app.css
 
-  // top to bottom: the last week, then ever further back, then all
+  // left to right: the last week, then ever further back, then all
   var SPANS = [[7, '1 wk', 'last week'], [31, '1 mo', 'last month'], [183, '6 mo', 'last 6 months'],
     [366, '1 y', 'last year'], [731, '2 y', 'last 2 years'], [0, 'All', 'any time']];
   var SPAN_ALL = SPANS.length - 1;
@@ -10213,10 +10197,10 @@
     // how recent on top, then the page dots and the chips
     var slider = spanSlider(span, function (i) { setSpan(i); });
     var labelsBox = h('div.labels-top.filter-panel.lib-top',
-      h('div.labels-inner', h('div.feed-filters', h('div.filter-secs', kwPages))), slider.node);
+      h('div.labels-inner', h('div.feed-filters', h('div.filter-secs', kwPages))));
     var chipQuery = '';   // typed in the filters' own search: the chips that match
     var drawer = filterDrawer({ names: PAGES.map(function (pg) { return pg[1]; }), onPick: pickPage, onFind: function (t) { chipQuery = t; render(); },
-      tools: [logicBtn], chips: labelsBox, foot: [starPick], clear: clearFilters });
+      tools: [logicBtn], time: slider.node, chips: labelsBox, foot: [starPick], clear: clearFilters });
     top.node.insertBefore(drawer.btn, top.node.firstChild);
     var body = h('div.view-body.paper-list', { role: 'list' });
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
