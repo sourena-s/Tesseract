@@ -111,9 +111,9 @@
     var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
     var chipQuery = '';   // typed in the filters' own search: the chips that match
     var drawer = filterDrawer({ names: ['Keywords', 'Journals', 'Authors'], onPick: pickPage, onFind: function (t) { chipQuery = t; drawLabels(lastItems); },
-      tools: [netBtn, logicBtn], time: feedSpan.node, chips: labelsBox, clear: clearFilters });
+      tools: [netBtn, logicBtn], chips: labelsBox, clear: clearFilters });
     top.node.insertBefore(drawer.btn, top.node.firstChild);
-    var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, ask.node, drawer.tokens, pullStrip, body, drawer.node);
+    var el = h('section.view.view-feed.view-folders-like', top.node, feedSpan.node, kwRow.node, ask.node, drawer.tokens, pullStrip, body, drawer.node);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)
     picksFirst(body, function () {
       var p = {};
@@ -718,6 +718,7 @@
     /** What is on, the buttons beside the search, the pull circle. */
     function paintPanel() {
       paintFilter();
+      feedSpan.node.hidden = !lastItems.length;
       viewIcon(boxBtn, boxView);
       boxBtn.setAttribute('aria-pressed', boxView ? 'true' : 'false');
       boxBtn.setAttribute('aria-label', boxView ? 'Show the papers one by one' : 'Show the papers in boxes by ' + PAGE_TITLES[feedPage < 0 ? 0 : feedPage].toLowerCase());
@@ -727,7 +728,7 @@
       D.clear(timeRow);
     }
     var tokenNames = {};
-    /** What is on now, for the row under the search and the button's count: the chips (many: as one) or the network's author, and how recent. */
+    /** What is on now, for the row under the search and the button's count: the chips (many: as one) or the network's author. */
     function paintFilter() {
       var on = [], picks = simple() || netOn ? [] : picked.filter(function (k) { return !absorbedP(k); });
       function again() { draw(lastItems, lastWaiting); body.scrollTop = 0; }
@@ -739,12 +740,11 @@
         if (!picked.length) activeAt = -1;
         headMemo = null; again();
       } }); });
-      if (within && !simple()) { var t = SPANS[spanAt(within)][2]; on.push({ text: t.charAt(0).toUpperCase() + t.slice(1), time: true, off: function () { within = 0; feedSpan.paint(SPAN_ALL); again(); } }); }
       drawer.state(on);
     }
     function netName(key) { var net = publicNet(), d = net && net.nodes.filter(function (x) { return nodeKey(x) === key; })[0]; return d ? displayName(d.name) : 'An author'; }
     function clearFilters() {
-      picked = []; activeAt = -1; headMemo = null; netPick = null; within = 0; feedSpan.paint(SPAN_ALL);
+      picked = []; activeAt = -1; headMemo = null; netPick = null;
       draw(lastItems, lastWaiting); body.scrollTop = 0;
     }
     // a wide screen: the filters stand in the left column, the papers fill this one

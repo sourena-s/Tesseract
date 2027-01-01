@@ -2697,7 +2697,7 @@ html[data-theme="day"] .kw-tree .tree-drop { box-sizing: border-box; width: min(
 .profile-scan { margin: 10px auto 2px; display: inline-flex; align-items: center; gap: 6px; }
 /* ---- Simple or Advanced (body.is-simple: the Simple version). What Advanced adds is put away, never deleted:
    the chips and timeline over both libraries, their view buttons, a paper's keywords */
-.is-simple .drawer, .is-simple .drawer-btn, .is-simple .filter-tokens,
+.is-simple .drawer, .is-simple .drawer-btn, .is-simple .time-span, .is-simple .filter-tokens,
 .is-simple .feed-boxes, .is-simple .ribbon .feed-net-btn { display: none !important; }
 .is-simple .view-folders .pcard-tags > .ltag { display: none; }
 /* its link and pen on the citation's row (see placeCorner), as high as that row (the pen's box may stand out of it) */
@@ -3273,7 +3273,7 @@ html[data-theme="day"] { --concept-ink: #111217; --kw-ink: #4a4d59; }
 .concept-window .cw-body { display: block !important; flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .concept-window.is-editing { min-height: 192px !important; }
 
-/* ================================================================ how recent: a slider lying under the filters' search */
+/* ================================================================ how recent: a slider lying under a library's search bar */
 
 
 .lib-span-input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
@@ -3468,6 +3468,7 @@ html[data-theme="day"] .askp-n { color: #8A5A00; }
 .drawer-panel .kw-page > .filter-sec { flex: 1 1 auto; }
 .drawer-panel .kw-page .filter-sec > .filter-body, .drawer-panel .kw-page .filter-sec > .label-cloud { padding-bottom: 14px; }
 .lib-span { position: relative; flex: none; height: 36px; margin: 0 12px; touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.lib-span[hidden] { display: none; }
 .lib-span-line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: color-mix(in srgb, var(--text-3) 32%, transparent); pointer-events: none; }
 .lib-span-ticks { position: absolute; inset: 0; }
 /* (the words and the knob: STEP_W wide in views.js) */
@@ -3493,7 +3494,7 @@ html[data-theme="day"] .lib-span-knob { background: #4a4d59; color: #ffffff; }
 .drawer-grip { position: absolute; top: 0; bottom: 0; right: -18px; width: 18px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: ew-resize; }
 .drawer-grip span { width: 4px; height: 44px; border-radius: 2px; background: rgba(255, 255, 255, .55); }
 /* what is on: one row, each with its own cross; longer than the screen: swiped sideways */
-.filter-tokens { flex: none; display: flex; align-items: center; gap: 6px; padding: 2px 16px 6px; overflow-x: auto; scrollbar-width: none; }
+.filter-tokens { flex: none; display: flex; align-items: center; gap: 6px; padding: 2px 12px 4px; overflow-x: auto; scrollbar-width: none; }
 .filter-tokens::-webkit-scrollbar { display: none; }
 .filter-tokens[hidden], .filter-tokens.is-away { display: none; }
 .filter-token { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; max-width: 220px; padding: 0 8px 0 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 6px; background: var(--raised);
@@ -3504,3 +3505,5 @@ html[data-theme="day"] .lib-span-knob { background: #4a4d59; color: #ffffff; }
 .drawer-panel .words-concepts { padding-top: 3px !important; margin-top: 0 !important; }
 /* the first box of papers right under the search */
 .view-folders .boxes-host:first-child > .shelf-box:first-child, .view-feed .boxes-host:first-child > .shelf-box:first-child { margin-top: 0; }
+/* (the choosing bar is a little higher than the search bar: the slider sits just under it, nothing moves) */
+.view.is-picking > .time-span { transform: translateY(6px); }

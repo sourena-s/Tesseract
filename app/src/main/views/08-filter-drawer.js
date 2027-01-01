@@ -8,11 +8,11 @@
 
   /**
    * What a library is filtered by, apart from its papers: a panel that comes in from the left over them (a phone or a
-   * tablet), or stands docked beside them (a wide screen, see placeChips). In it: a search of its own, how recent, the
+   * tablet), or stands docked beside them (a wide screen, see placeChips). In it: a search of its own, the
    * topics (Keywords, Journals, Authors) as tabs, its tools, the chips, and at its foot the stars,
    * Clear and how many papers are left.
    * o: names (the topics), onPick(i) a tab tapped, onFind(text) typed in its search, tools [buttons before All / None],
-   * time (the slider of how recent), chips (the box of chips), foot [buttons at its foot's left], clear() every filter off.
+   * chips (the box of chips), foot [buttons at its foot's left], clear() every filter off.
    * Gives: btn, the button for the left end of the library's top bar; node, for the library's screen; tokens, the row
    * under the search that names what is on (a tap takes it off).
    */
@@ -47,7 +47,7 @@
     var clear = h('button.drawer-clear', { type: 'button', onclick: guard(function () { o.clear(); }) }, 'Clear');
     var show = h('button.drawer-show', { type: 'button', onclick: guard(function () { if (!docked) set(false); }) });
     var grip = h('div.drawer-grip', { 'aria-hidden': 'true' }, h('span'));
-    var panel = h('aside.drawer-panel', { 'aria-label': 'Filters' }, find.node, o.time,
+    var panel = h('aside.drawer-panel', { 'aria-label': 'Filters' }, find.node,
       h('div.drawer-bar', tabs, h('div.drawer-tools', o.tools, chipAll)), o.chips,
       h('div.drawer-foot', o.foot || null, clear, show), grip);
     var scrim = h('div.drawer-scrim', { 'aria-hidden': 'true' });
@@ -134,7 +134,7 @@
         paintAll();
       },
       allFrom: function (fn) { allOf = fn; },   // fn(): the shown page's own All / None
-      /** What is on: [{ text, label, off() }] (time: not counted on the button, the Public library starts with one), and how many papers are left. */
+      /** What is on: [{ text, label, off() }] (how recent is not among them: its slider is always in sight), and how many papers are left. */
       state: function (list, n0) {
         D.clear(tokens);
         list.forEach(function (t) {
@@ -142,7 +142,7 @@
         });
         if (list.length > 1) tokens.appendChild(h('button.filter-token.is-clear', { type: 'button', onclick: guard(function () { o.clear(); }) }, 'Clear'));
         tokens.hidden = !list.length;
-        var n = list.reduce(function (s, t) { return s + (t.time ? 0 : t.n || 1); }, 0);
+        var n = list.reduce(function (s, t) { return s + (t.n || 1); }, 0);
         count.hidden = !n; count.textContent = n > 99 ? '99+' : String(n);
         btn.setAttribute('aria-label', 'Filters' + (n ? ', ' + n + ' on' : ''));
         clear.disabled = !list.length;

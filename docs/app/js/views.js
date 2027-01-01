@@ -435,7 +435,7 @@
       watch: function () { var p = roots.folders.peek(); return String(p.boxes) + String(p.added); },
       prep: function () { tourLib({ clear: true }); } },
     { tab: 'folders', sel: '.view-folders .drawer-btn', title: 'Filters',
-      text: 'Opens your Concepts, keywords, journals and authors at the left, with the timeline and the stars. What you choose there shows under the search; tap it to take it off. Close the filters with the same button, or drag them back to the left.',
+      text: 'Opens your Concepts, keywords, journals and authors at the left, with the stars. What you choose there shows under the search; tap it to take it off. Close the filters with the same button, or drag them back to the left.',
       tryIt: 'Try it now.',
       watch: function () { return String(roots.folders.peek().open); },
       prep: function () { tourLib({ clear: true, open: false }); } },
@@ -445,10 +445,10 @@
       watch: function () { var p = roots.folders.peek(); return p.path + '/' + p.page; },
       prep: function () { tourLib({ clear: true, open: true, page: 0 }); } },
     { tab: 'folders', sel: '.view-folders .time-span', title: 'Timeline slider',
-      text: 'Above the chips. Filters papers by how recently they were published.',
+      text: 'Under the search bar. Filters papers by how recently they were published.',
       tryIt: 'Try it: slide to 1 mo, then back to All.',
       watch: function () { return String(roots.folders.peek().span); },
-      prep: function () { tourLib({ clear: true, open: true }); } },
+      prep: function () { tourLib({ clear: true, open: false }); } },
     { tab: 'folders', sel: '.view-folders .view-body .pcard', title: 'A paper box', far: true,
       text: 'Tap to read a paper\u2019s abstract, and find/read the PDF if it could be found. Swipe right for its Share button: the share box has your note, Send privately, Share publicly and Other apps, and who can open your whole Personal library. The pen edits the paper. Swipe left to remove it from your library: it turns red, and a tap keeps it. Hold to choose several papers and remove them together.',
       simple: 'Tap to read a paper\u2019s abstract, and find/read the PDF if it could be found. Swipe right for its Share button: the share box has your note, Send privately, Share publicly and Other apps. The pen edits the paper. Swipe left to remove it from your library: it turns red, and a tap keeps it. Hold to choose several papers and remove them together.',
@@ -6792,9 +6792,9 @@
     var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
     var chipQuery = '';   // typed in the filters' own search: the chips that match
     var drawer = filterDrawer({ names: ['Keywords', 'Journals', 'Authors'], onPick: pickPage, onFind: function (t) { chipQuery = t; drawLabels(lastItems); },
-      tools: [netBtn, logicBtn], time: feedSpan.node, chips: labelsBox, clear: clearFilters });
+      tools: [netBtn, logicBtn], chips: labelsBox, clear: clearFilters });
     top.node.insertBefore(drawer.btn, top.node.firstChild);
-    var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, ask.node, drawer.tokens, pullStrip, body, drawer.node);
+    var el = h('section.view.view-feed.view-folders-like', top.node, feedSpan.node, kwRow.node, ask.node, drawer.tokens, pullStrip, body, drawer.node);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)
     picksFirst(body, function () {
       var p = {};
@@ -7399,6 +7399,7 @@
     /** What is on, the buttons beside the search, the pull circle. */
     function paintPanel() {
       paintFilter();
+      feedSpan.node.hidden = !lastItems.length;
       viewIcon(boxBtn, boxView);
       boxBtn.setAttribute('aria-pressed', boxView ? 'true' : 'false');
       boxBtn.setAttribute('aria-label', boxView ? 'Show the papers one by one' : 'Show the papers in boxes by ' + PAGE_TITLES[feedPage < 0 ? 0 : feedPage].toLowerCase());
@@ -7408,7 +7409,7 @@
       D.clear(timeRow);
     }
     var tokenNames = {};
-    /** What is on now, for the row under the search and the button's count: the chips (many: as one) or the network's author, and how recent. */
+    /** What is on now, for the row under the search and the button's count: the chips (many: as one) or the network's author. */
     function paintFilter() {
       var on = [], picks = simple() || netOn ? [] : picked.filter(function (k) { return !absorbedP(k); });
       function again() { draw(lastItems, lastWaiting); body.scrollTop = 0; }
@@ -7420,12 +7421,11 @@
         if (!picked.length) activeAt = -1;
         headMemo = null; again();
       } }); });
-      if (within && !simple()) { var t = SPANS[spanAt(within)][2]; on.push({ text: t.charAt(0).toUpperCase() + t.slice(1), time: true, off: function () { within = 0; feedSpan.paint(SPAN_ALL); again(); } }); }
       drawer.state(on);
     }
     function netName(key) { var net = publicNet(), d = net && net.nodes.filter(function (x) { return nodeKey(x) === key; })[0]; return d ? displayName(d.name) : 'An author'; }
     function clearFilters() {
-      picked = []; activeAt = -1; headMemo = null; netPick = null; within = 0; feedSpan.paint(SPAN_ALL);
+      picked = []; activeAt = -1; headMemo = null; netPick = null;
       draw(lastItems, lastWaiting); body.scrollTop = 0;
     }
     // a wide screen: the filters stand in the left column, the papers fill this one
@@ -9426,11 +9426,11 @@
 
   /**
    * What a library is filtered by, apart from its papers: a panel that comes in from the left over them (a phone or a
-   * tablet), or stands docked beside them (a wide screen, see placeChips). In it: a search of its own, how recent, the
+   * tablet), or stands docked beside them (a wide screen, see placeChips). In it: a search of its own, the
    * topics (Keywords, Journals, Authors) as tabs, its tools, the chips, and at its foot the stars,
    * Clear and how many papers are left.
    * o: names (the topics), onPick(i) a tab tapped, onFind(text) typed in its search, tools [buttons before All / None],
-   * time (the slider of how recent), chips (the box of chips), foot [buttons at its foot's left], clear() every filter off.
+   * chips (the box of chips), foot [buttons at its foot's left], clear() every filter off.
    * Gives: btn, the button for the left end of the library's top bar; node, for the library's screen; tokens, the row
    * under the search that names what is on (a tap takes it off).
    */
@@ -9465,7 +9465,7 @@
     var clear = h('button.drawer-clear', { type: 'button', onclick: guard(function () { o.clear(); }) }, 'Clear');
     var show = h('button.drawer-show', { type: 'button', onclick: guard(function () { if (!docked) set(false); }) });
     var grip = h('div.drawer-grip', { 'aria-hidden': 'true' }, h('span'));
-    var panel = h('aside.drawer-panel', { 'aria-label': 'Filters' }, find.node, o.time,
+    var panel = h('aside.drawer-panel', { 'aria-label': 'Filters' }, find.node,
       h('div.drawer-bar', tabs, h('div.drawer-tools', o.tools, chipAll)), o.chips,
       h('div.drawer-foot', o.foot || null, clear, show), grip);
     var scrim = h('div.drawer-scrim', { 'aria-hidden': 'true' });
@@ -9552,7 +9552,7 @@
         paintAll();
       },
       allFrom: function (fn) { allOf = fn; },   // fn(): the shown page's own All / None
-      /** What is on: [{ text, label, off() }] (time: not counted on the button, the Public library starts with one), and how many papers are left. */
+      /** What is on: [{ text, label, off() }] (how recent is not among them: its slider is always in sight), and how many papers are left. */
       state: function (list, n0) {
         D.clear(tokens);
         list.forEach(function (t) {
@@ -9560,7 +9560,7 @@
         });
         if (list.length > 1) tokens.appendChild(h('button.filter-token.is-clear', { type: 'button', onclick: guard(function () { o.clear(); }) }, 'Clear'));
         tokens.hidden = !list.length;
-        var n = list.reduce(function (s, t) { return s + (t.time ? 0 : t.n || 1); }, 0);
+        var n = list.reduce(function (s, t) { return s + (t.n || 1); }, 0);
         count.hidden = !n; count.textContent = n > 99 ? '99+' : String(n);
         btn.setAttribute('aria-label', 'Filters' + (n ? ', ' + n + ' on' : ''));
         clear.disabled = !list.length;
@@ -10013,7 +10013,7 @@
   }
 
   /**
-   * How recent: a slider of steps lying under the filters' search, from the last week at the left to all at the right.
+   * How recent: a slider of steps lying under a library's search bar, always in sight, from the last week at the left to all at the right.
    * A faint line with the words on it; the knob, a pill, slides over them and takes in the word it is on. onSet(i) when
    * slid or tapped.
    */
@@ -10200,12 +10200,12 @@
       h('div.labels-inner', h('div.feed-filters', h('div.filter-secs', kwPages))));
     var chipQuery = '';   // typed in the filters' own search: the chips that match
     var drawer = filterDrawer({ names: PAGES.map(function (pg) { return pg[1]; }), onPick: pickPage, onFind: function (t) { chipQuery = t; render(); },
-      tools: [logicBtn], time: slider.node, chips: labelsBox, foot: [starPick], clear: clearFilters });
+      tools: [logicBtn], chips: labelsBox, foot: [starPick], clear: clearFilters });
     top.node.insertBefore(drawer.btn, top.node.firstChild);
     var body = h('div.view-body.paper-list', { role: 'list' });
     // + adds papers here, where they land (hidden while choosing papers and in someone else's library)
     // (papers are added from the three-stripe menu: Add papers)
-    var el = h('section.view.view-folders', top.node, kwRow.node, ask.node, drawer.tokens, body, drawer.node);
+    var el = h('section.view.view-folders', top.node, slider.node, kwRow.node, ask.node, drawer.tokens, body, drawer.node);
     var remark = picksFirst(body, function () {
       var p = {};
       path.forEach(function (k) {
@@ -10237,18 +10237,17 @@
       render(); body.scrollTop = 0;
       if (typeof o.page === 'number' && kwPages.children[o.page]) { libPage = o.page; kwPages.scrollLeft = kwPages.children[o.page].offsetLeft; paintPager(); render(); }
     };
-    /** What is on now, for the row under the search and the button's count: the chips (many: as one), how recent, the stars. */
+    /** What is on now, for the row under the search and the button's count: the chips (many: as one), the stars. */
     function paintFilter() {
       var on = [], picks = path.filter(function (k) { return !absorbed(k); });
       if (picks.length > 6) on.push({ text: plural(picks.length, ['keyword', 'journal', 'author'][activePage()] || 'chip'), n: picks.length, off: function () { headMemo = null; go([]); } });
       else picks.forEach(function (k) { var c = leavesOf(k); on.push({ text: c ? c.name : tokenNames[k] || k.replace(/^[cja]:|^\u0001/, ''), off: function () { toggleKey(k); } }); });
-      if (SPANS[span][0]) on.push({ text: SPANS[span][2].charAt(0).toUpperCase() + SPANS[span][2].slice(1), time: true, off: function () { setSpan(SPAN_ALL); } });
       if (starsOnly) on.push({ text: '\u2605\u2605\u2605'.slice(0, starsOnly), label: 'Only ' + plural(starsOnly, 'star'), off: function () { starsOnly = 0; paintStars(); render(); body.scrollTop = 0; } });
       drawer.state(on);
     }
     var tokenNames = {};
     function clearFilters() {
-      headMemo = null; starsOnly = 0; paintStars(); span = SPAN_ALL; slider.paint(span);
+      headMemo = null; starsOnly = 0; paintStars();
       go([]);
     }
     // a wide screen: the filters stand in the left column, the papers fill this one
@@ -10674,7 +10673,7 @@
       paintPager();
       paintFilter();
       labelsBox.hidden = !S.stats().count;
-      drawer.btn.hidden = false;
+      drawer.btn.hidden = slider.node.hidden = false;
     }
 
     /** A shelf: a large coloured box around its papers, the first few shown, then all on request. Loose papers: no box. */
@@ -10815,7 +10814,7 @@
       shown = 0; scopeIds = []; shownIds = [];
       if (!S.stats().count) {
         labelsBox.hidden = true;
-        drawer.btn.hidden = true; drawer.set(false); drawer.state([], 0);
+        drawer.btn.hidden = slider.node.hidden = true; drawer.set(false); drawer.state([], 0);
         body.appendChild(h('div.empty.bookcase-empty', h('h2.empty-title', 'Your library is empty'),
           h('p.empty-text', simple() ? 'Add papers with Import (links, DOIs, PDFs or a file), or find them in Search.'
             : 'Add papers with Import (links, DOIs, PDFs or a file), or find them with the search in Search logic. Their keywords appear here; tap one to see only its papers.'),
