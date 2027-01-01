@@ -108,10 +108,10 @@
     function startSpan() { return demo || root.__feedAnyTime ? 0 : 31; }
     var feedSpan = spanSlider(spanAt(startSpan()), function (i) { if (SPANS[i][0] === within) return; within = SPANS[i][0]; draw(lastItems, lastWaiting); body.scrollTop = 0; });
     // the chips on top, then how recent, just above the papers
-    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow), feedSpan.node);
+    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow));
     var chipQuery = '';   // typed in the filters' own search: the chips that match
     var drawer = filterDrawer({ names: ['Keywords', 'Journals', 'Authors'], onPick: pickPage, onFind: function (t) { chipQuery = t; drawLabels(lastItems); },
-      tools: [netBtn, logicBtn], chips: labelsBox, clear: clearFilters });
+      tools: [netBtn, logicBtn], time: feedSpan.node, chips: labelsBox, clear: clearFilters });
     top.node.insertBefore(drawer.btn, top.node.firstChild);
     var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, ask.node, drawer.tokens, pullStrip, body, drawer.node);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)

@@ -33,9 +33,9 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await page.click('.tab[data-root=feed]'); await page.click('.tab[data-root=folders]'); await wait(500);
   const F = '.view-folders ';
   await filters(page, '.view-folders');
-  const place = () => page.evaluate(() => { const b = (q) => document.querySelector('.view-folders ' + q).getBoundingClientRect(), c = b('.kw-page1 .label-chip'), l = b('.lib-span.is-left'), p = b('.drawer-panel'), f = b('.drawer-foot');
-    return { ok: l.left >= 0 && l.right <= b('.kw-pages').left + 6 && b('.topic-tab').bottom <= l.top && l.bottom <= f.top && b('.kw-pages').bottom <= f.top + 1 && Math.round(f.bottom) === innerHeight && p.right < innerWidth - 20, at: [l.top, l.bottom, b('.chip-all').left, b('.star-pick').left, f.top].map(Math.round).join() }; });
-  const p0 = await place(); ok(p0.ok, 'the timeline at the left of the chips, the topics over them, the stars at the foot: ' + JSON.stringify(p0));
+  const place = () => page.evaluate(() => { const b = (q) => document.querySelector('.view-folders ' + q).getBoundingClientRect(), c = b('.kw-page1 .label-chip'), l = b('.time-span'), p = b('.drawer-panel'), f = b('.drawer-foot');
+    return { ok: l.left >= 0 && l.width > p.width * .85 && l.height < 50 && l.top >= b('.drawer-find').bottom - 1 && l.bottom <= b('.topic-tab').top + 1 && b('.topic-tab').bottom <= c.top && c.left < p.left + 20 && b('.kw-pages').bottom <= f.top + 1 && Math.round(f.bottom) === innerHeight && p.right < innerWidth - 20, at: [l.top, l.bottom, b('.chip-all').left, b('.star-pick').left, f.top].map(Math.round).join() }; });
+  const p0 = await place(); ok(p0.ok, 'the search, the timeline lying under it, the topics, the chips from the left edge, the stars at the foot: ' + JSON.stringify(p0));
   for (const t of ['Journals', 'Keywords']) { await page.click(F + '.topic-tab[data-topic=' + t + ']'); await wait(500); ok((await place()).at === p0.at, t + ': nothing around the chips moves'); }
   await page.setViewportSize({ width: 390, height: 420 }); await wait(300); ok((await place()).ok, 'a low screen: all of it still there, nothing overlaps: ' + JSON.stringify(await place()));
   await page.setViewportSize({ width: 390, height: 760 }); await wait(300);
@@ -43,11 +43,11 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   await page.click(F + '.chip-all'); await wait(400); ok(await onNow() > 20 && await page.getAttribute(F + '.chip-all', 'data-icon') === 'close', 'all: every chip on, then it is a cross: ' + await onNow());
   await page.click(F + '.chip-all'); await wait(400); ok(await onNow() === 0 && await page.getAttribute(F + '.chip-all', 'data-icon') === 'check-all', 'the cross: every chip off');
   // slid with a finger; the arrow keys go the way the words stand
-  const at = () => page.textContent(F + '.lib-span.is-left .lib-span-knob-word'), sl = await page.locator(F + '.lib-span.is-left').boundingBox();
-  await page.mouse.move(sl.x + 20, sl.y + sl.height - 8); await page.mouse.down(); await page.mouse.move(sl.x + 20, sl.y + 8, { steps: 8 }); await page.mouse.up(); await wait(300);
-  ok(await at() === '1 wk', 'the timeline slid to its top: ' + await at());
-  await page.focus(F + '.lib-span.is-left .lib-span-input'); await page.keyboard.press('ArrowDown'); await wait(200); ok(await at() === '1 mo', 'arrow down: the next one below: ' + await at());
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown'); await wait(300); ok(await at() === 'All', 'and on to All');
+  const at = () => page.textContent(F + '.time-span .lib-span-knob-word'), sl = await page.locator(F + '.time-span').boundingBox();
+  await page.mouse.move(sl.x + sl.width - 8, sl.y + 18); await page.mouse.down(); await page.mouse.move(sl.x + 8, sl.y + 18, { steps: 8 }); await page.mouse.up(); await wait(300);
+  ok(await at() === '1 wk', 'the timeline slid to its left end: ' + await at());
+  await page.focus(F + '.time-span .lib-span-input'); await page.keyboard.press('ArrowRight'); await wait(200); ok(await at() === '1 mo', 'arrow right: the next one: ' + await at());
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight'); await wait(300); ok(await at() === 'All', 'and on to All');
 
   // ---- the chips' colours: the more papers, the brighter (night); alike for as many
   const heat = await page.evaluate(() => { const lum = (t) => { const e = [...document.querySelectorAll('.view-folders .label-chip')].filter((x) => x.textContent === t)[0]; const m = getComputedStyle(e).backgroundColor.match(/\d+/g).map(Number); return Math.round(m[0] * .3 + m[1] * .59 + m[2] * .11); }; return [lum('Sleep'), lum('Theme 3'), lum('Theme 4')]; });

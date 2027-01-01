@@ -137,7 +137,7 @@
       watch: function () { var p = roots.folders.peek(); return p.path + '/' + p.page; },
       prep: function () { tourLib({ clear: true, open: true, page: 0 }); } },
     { tab: 'folders', sel: '.view-folders .time-span', title: 'Timeline slider',
-      text: 'At the left of the chips. Filters papers by how recently they were published.',
+      text: 'Above the chips. Filters papers by how recently they were published.',
       tryIt: 'Try it: slide to 1 mo, then back to All.',
       watch: function () { return String(roots.folders.peek().span); },
       prep: function () { tourLib({ clear: true, open: true }); } },
