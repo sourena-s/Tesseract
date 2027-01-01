@@ -25,35 +25,26 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   await page.click('.tab[data-root=library]'); await wait(300);
   await page.evaluate(() => { const b = document.querySelector('.search-tabs [data-sub=concepts]'); if (!b.classList.contains('is-on')) b.click(); }); await wait(400);
-  const kw = (t) => page.locator('.view-library .org-cloud > .label-chip', { hasText: new RegExp('^' + t + '$') });
-  // three chosen, then Merge: which is the main keyword?
-  await kw('AD').dispatchEvent('contextmenu'); await wait(150);
-  await kw('Alzheimer').click(); await wait(150);
-  await kw('Alzheimer\u2019s disease').click(); await wait(150);
-  await page.click('.org-sel-tool.is-merge'); await wait(250);
-  const opts = await page.$$eval('.overlay-dialog .org-main-row', (n) => n.map((r) => r.textContent));
-  ok(opts.length === 3 && /Alzheimer\u2019s disease/.test(opts[0]) && /2 papers/.test(opts[0]), 'asked which is the main keyword, the most used first: ' + opts.join(' | '));
-  ok(/aliases/.test(await page.textContent('.overlay-dialog')), 'and told the others become aliases');
-  await page.click('.overlay-dialog .btn-primary'); await wait(250);
-  await page.click('.view-library .org-inline-apply button'); await wait(300);
-  await page.click('.overlay-dialog .dialog-buttons .btn-primary'); await wait(700);
+  const kw = (t) => page.locator('.view-library .kw-tree .tree-kw', { hasText: new RegExp('^' + t + '$') }).first();
+  // three chosen in the tree, then Merge: which name stays?
+  await page.click('.view-library .tree-tool-edit'); await wait(200);
+  for (const t of ['Alzheimer\u2019s disease', 'AD', 'Alzheimer']) { await kw(t).click(); await wait(150); }
+  await page.click('.view-library .tree-tool-merge'); await wait(250);
+  await page.locator('.dialog .tree-merge-pick', { hasText: 'Alzheimer\u2019s disease' }).locator('input').check();
+  ok(/aliases/.test(await page.textContent('.dialog')), 'told the others become aliases');
+  await page.click('.dialog .btn-primary'); await wait(700);
   let st = await page.evaluate(() => ({ tags: TESS.store.tagCounts().map((t) => t.tag + ':' + t.count), al: TESS.store.aliasesOf('Alzheimer\u2019s disease'), cs: TESS.store.concepts()[0].words }));
   ok(st.tags.filter((t) => t !== 'Dementia:0').join('|') === 'Alzheimer\u2019s disease:4|Tau:1', 'every paper carries the main name (and the Concept\u2019s own keyword): ' + st.tags.join(', '));
   ok(st.al.sort().join('|') === 'AD|Alzheimer', 'the others kept as its aliases: ' + st.al);
   ok(st.cs.join('|') === 'Alzheimer\u2019s disease', 'the Concept has the main name: ' + st.cs);
-  // a keyword tapped: its Concepts above a line, its aliases below, to forget one or add one; kept on Save
-  ok(!(await page.$('.view-library .org-alias-count')), 'no alias count beside the keyword');
-  await kw('Alzheimer\u2019s disease').click(); await wait(250);
-  ok(!(await page.$('.view-library .org-sel-tools:not([hidden])')), 'a tap does not start choosing');
-  ok(/AD/.test(await page.textContent('.org-kw-drop')) && /Alzheimer/.test(await page.textContent('.org-kw-drop .org-alias-list')), 'its aliases in a list under it');
-  ok(await page.$eval('.org-kw-drop', (d) => { const hr = d.querySelector('hr.kw-drop-sep'), c = d.querySelector('.concept-drop-list'), a = d.querySelector('.org-alias-list');
-    return !!hr && !!(c.compareDocumentPosition(hr) & 4) && !!(hr.compareDocumentPosition(a) & 4); }), 'its Concepts above the line, its aliases below');
-  ok((await page.$$eval('.org-kw-drop .concept-drop-row', (n) => n.filter((r) => !r.hidden).map((r) => r.textContent))).length === 1, 'the Concept it is in, ticked; no others until typed');
-  await page.locator('.org-kw-drop .org-alias', { hasText: 'Alzheimer' }).locator('.org-alias-x').click(); await wait(200);
-  await page.fill('.org-kw-drop .concept-drop-add:last-of-type input, .org-kw-drop input[placeholder="New alias"]', 'Senile dementia'); await page.keyboard.press('Enter'); await wait(250);
-  ok(await page.evaluate(() => TESS.store.aliasesOf('Alzheimer\u2019s disease').sort().join('|')) === 'AD|Alzheimer', 'nothing changed before Save');
-  await page.locator('.org-kw-drop .btn-primary').click(); await wait(300);
-  ok(await page.evaluate(() => TESS.store.aliasesOf('Alzheimer\u2019s disease').join('|')) === 'AD|Senile dementia', 'Save: one forgotten, one added');
+  // under its keyword in the tree: one deleted, one added
+  await page.click('.view-library .tree-tool-edit'); await wait(150); await page.click('.view-library .tree-tool-edit'); await wait(200);   // (nothing chosen)
+  await page.locator('.view-library .kw-tree .tree-alias', { hasText: /^Alzheimer$/ }).first().click(); await wait(150);
+  await page.click('.view-library .tree-tool-delete'); await wait(250); await page.click('.dialog .btn-danger'); await wait(400);
+  await kw('Alzheimer\u2019s disease').click(); await wait(200);
+  await page.locator('.view-library .kw-tree .tree-add', { hasText: 'alias' }).click(); await wait(200);
+  await page.keyboard.type('Senile dementia'); await page.keyboard.press('Enter'); await wait(400);
+  ok(await page.evaluate(() => TESS.store.aliasesOf('Alzheimer\u2019s disease').sort().join('|')) === 'AD|Senile dementia', 'one forgotten, one added');
   // the reading logic finds a paper by an alias, and says the main name
   const words = await page.evaluate(() => {
     const L = TESS.logic, C = TESS.store.concepts();

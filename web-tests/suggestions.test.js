@@ -294,7 +294,7 @@ async function suggesting() {
   await page.click('.tab[data-root=feed]'); await wait(700);
   const seen = [];
   for (const t of ['feed', 'folders', 'library']) { await page.click('.tab[data-root=' + t + ']'); await wait(500); seen.push(await page.textContent('.view:not(.is-hidden)')); }
-  ok(!/Suggestion|Bring little|Kept, not read|papers noted/i.test(seen.join(' ')), 'no hint of them on the libraries or the search logic');
+  ok(!/Keywords to add|Bring little|Kept, not read|papers noted/i.test(seen.join(' ')), 'no hint of them on the libraries or the search logic');
   // the Simple version: the same
   await page.evaluate(() => TESS.views.setMode('simple')); await wait(600);
   await page.click('.tab[data-root=folders]'); await wait(500);

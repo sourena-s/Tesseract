@@ -1,6 +1,6 @@
 /*
- * Organise: typing a keyword for a Concept narrows the unticked keywords as you type (the ticked stay), and a new one
- * comes just after the last ticked. Clear takes the changes away for this visit; the app's own suggestions are
+ * The suggestions under the tree of Keywords: worked out again when the tree is changed (what is unticked stays so);
+ * UK / US for the keywords chosen in the tree. Clear takes the changes away for this visit; the app's own suggestions are
  * worked out again next visit (nothing is kept). The Public library shows no banner for its new papers.
  * Run: node web-tests/organise-tidy.test.js   (needs Playwright)
  */
@@ -23,25 +23,36 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   await page.click('.tab[data-root=library]'); await wait(300);
   await page.evaluate(() => { const b = document.querySelector('.search-tabs [data-sub=concepts]'); if (!b.classList.contains('is-on')) b.click(); }); await wait(400);
-  // a Concept opened: its own keywords; the others come once three letters are typed
-  await page.locator('.view-library .concept-chip', { hasText: 'Cells' }).click(); await wait(250);
-  const visible = () => page.$$eval('.org-concept-drop .concept-drop-row', (n) => n.filter((r) => !r.hidden).map((r) => r.querySelector('.concept-drop-word').textContent + (r.querySelector('input').checked ? '*' : '')));
-  let v = await visible();
-  ok(v.join() === 'Glia*', 'opened: only the Concept\u2019s own keywords: ' + v);
-  await page.fill('.org-concept-drop .org-chip-edit', 'gl'); await page.dispatchEvent('.org-concept-drop .org-chip-edit', 'input'); await wait(100);
-  v = await visible();
-  ok(v.join() === 'Glia*', 'two letters: not yet: ' + v);
-  await page.type('.org-concept-drop .org-chip-edit', 'i'); await wait(100);
-  v = await visible();
-  ok(v[0] === 'Glia*' && v.indexOf('Microglia') >= 0 && v.indexOf('Tau') < 0, 'three letters: the ticked stay, and the others that have them: ' + v);
-  await page.type('.org-concept-drop .org-chip-edit', 'ax'); await wait(100);
-  v = await visible();
-  ok(v.join() === 'Glia*', 'with each key: ' + v);
-  await page.fill('.org-concept-drop .org-chip-edit', 'Oligodendrocyte'); await page.keyboard.press('Enter'); await wait(150);
-  const rows = await page.$$eval('.org-concept-drop .concept-drop-row', (n) => n.map((r) => r.querySelector('.concept-drop-word').textContent + (r.querySelector('input').checked ? '*' : '') + (r.hidden ? '(hidden)' : '')));
-  ok(rows[0] === 'Glia*' && rows[1] === 'Oligodendrocyte*', 'a new keyword comes just after the last ticked: ' + rows.slice(0, 3));
-  ok((await visible()).join() === 'Glia*,Oligodendrocyte*', 'entered: the box empty again, the others away again: ' + (await visible()));
-  await page.locator('.org-concept-drop button', { hasText: 'Cancel' }).click(); await wait(200);
+  // the suggestions are at the bottom, under the tree
+  ok(await page.evaluate(() => { const t = document.querySelector('.view-library .kw-tree'), s = document.querySelector('.view-library .org-suggestions'); return t.getBoundingClientRect().bottom <= s.getBoundingClientRect().top && /Suggestions/.test(s.textContent); }), 'the suggestions under the tree');
+  // a change in the tree: the app's own suggestions worked out again; what was unticked stays unticked
+  const sugs = () => page.$$eval('.view-library .org-ai-chips .org-change', (n) => n.map((w) => (w.querySelector('input').checked ? '[x] ' : '[ ] ') + w.textContent));
+  const T = '.view-library .kw-tree ', TB = '.view-library .tree-toolbox ';
+  const kw = (t) => page.locator(T + '.tree-kw', { hasText: new RegExp('^' + t + '$') }).first();
+  await page.locator('.view-library .org-change', { hasText: 'Neuron + Neurons' }).locator('input').uncheck(); await wait(150);
+  await page.click(TB + '.tree-tool-edit'); await wait(200);
+  await page.locator(T + '.tree-add', { hasText: /^keyword$/ }).first().click(); await wait(200);
+  await page.keyboard.type('Tumor'); await page.keyboard.press('Enter'); await wait(900);
+  let v = await sugs();
+  ok(v.some((x) => /^\[ \] Neuron \+ Neurons/.test(x)), 'unticked before the tree was changed, unticked still: ' + v.join(' | '));
+  await page.keyboard.press('Escape'); await wait(200);
+  await kw('Neurons').click(); await wait(150);
+  await page.click(TB + '.tree-tool-delete'); await wait(300); await page.click('.dialog .btn-danger'); await wait(900);
+  v = await sugs();
+  ok(!v.some((x) => /Neurons/.test(x)), 'deleted in the tree: its suggestion goes: ' + v.join(' | '));
+  await page.click('.toast-action'); await wait(900);
+  ok((await sugs()).some((x) => /Neuron \+ Neurons/.test(x)), 'Undo: it is back');
+  await page.locator('.view-library .org-change', { hasText: 'Neuron + Neurons' }).locator('input').uncheck(); await wait(150);
+  // UK / US: for the keywords chosen in the tree, as changes to apply
+  await page.click('.view-library .org-tool[aria-label="UK / US"]'); await wait(200);
+  ok(/Choose keywords in the tree first/.test(await page.evaluate(() => document.body.textContent)), 'UK / US with nothing chosen: says what to do');
+  await kw('Tumor').click(); await wait(150);
+  await page.click('.view-library .org-tool[aria-label="UK / US"]'); await wait(300);
+  await page.locator('.sheet .action', { hasText: 'British' }).click(); await wait(300);
+  ok((await sugs()).some((x) => /^\[x\] Tumor \u2192 tumour/i.test(x)), 'British spelling for the one chosen: ' + (await sugs()).join(' | '));
+  await page.click('.view-library .org-inline-apply button'); await wait(300);
+  await page.click('.overlay-dialog .dialog-buttons .btn-primary'); await wait(800);
+  ok(await page.evaluate(() => TESS.store.tagCounts().some((t) => /^tumour$/i.test(t.tag))) && await kw('[Tt]umour').count() === 1, 'applied: in the tree at once');
   // the app's own suggestions: worked out each time; Clear takes them away for good, Show them again brings them back
   const n0 = await page.$$eval('.view-library .org-ai-chips .org-change', (n) => n.length);
   ok(n0 >= 1, 'the app\u2019s own suggestions (Neuron + Neurons): ' + n0);

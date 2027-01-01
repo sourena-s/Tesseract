@@ -113,69 +113,16 @@ async function phone() {
   for (let k = 0; k < 3; k++) { await page.evaluate(() => TESS.views.back()); await page.waitForTimeout(200); }
   await page.click('.tab[data-root=library]'); await page.waitForTimeout(400);
   const subs = await page.$$eval('.search-tabs button', (n) => n.map((x) => x.textContent));
-  ok(subs.join('|') === 'Keywords|Tree|Authors|Journals|Simple', 'Search logic has four subtabs, and Simple\u2019s: ' + subs);
+  ok(subs.join('|') === 'Keywords|Authors|Journals|Simple', 'Search logic has three subtabs, and Simple\u2019s: ' + subs);
   await page.evaluate(() => { const b = document.querySelector('.search-tabs [data-sub=concepts]'); if (!b.classList.contains('is-on')) b.click(); }); await page.waitForTimeout(500);
-  ok(await page.isVisible('.view-library .org-inline .org-cloud'), 'Keywords and Concepts open in the subtab');
+  ok(await page.isVisible('.view-library .org-inline .kw-tree'), 'Keywords and Concepts open in the subtab');
   ok(await page.evaluate(() => { const b = document.querySelector('.view-library .org-inline-apply'); const n = document.querySelectorAll('.view-library .org-list .org-chip.is-on').length; return n ? !b.hidden : b.hidden; }), 'Apply only when there is something to apply (no Nothing chosen)');
   ok(!(await page.isVisible('.view-library .reading-lead')), 'without the reading lead');
   ok(!(await page.$('.view-library .org-tool.is-add')) && await page.isVisible('.view-library .org-ai-models'), 'no Add in the tools; Setup AI models under them');
-  // a new keyword, typed in place at the end of the keywords
-  await page.click('.view-library .org-new-kw'); await page.waitForTimeout(200);
-  ok(await page.isVisible('.view-library .org-cloud .org-chip-edit') && !(await page.$('.overlay-dialog')), 'New keyword: a box in place, no dialog');
-  ok(await page.isVisible('.view-library .org-kw-new .org-kw-ok') && await page.isVisible('.view-library .org-kw-new .org-kw-no'), 'a green tick and a red cross beside it');
-  await page.fill('.view-library .org-cloud .org-chip-edit', 'Never mind'); await page.click('.view-library .org-kw-new .org-kw-no'); await page.waitForTimeout(200);
-  ok(!/Never mind/.test(await page.textContent('.view-library .org-list')) && await page.isVisible('.view-library .org-new-kw'), 'the cross leaves it: the chip back, nothing added');
-  await page.click('.view-library .org-new-kw'); await page.waitForTimeout(200);
-  await page.fill('.view-library .org-cloud .org-chip-edit', 'Owl vision'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
-  ok(await page.isVisible('.view-library .org-inline-apply button'), 'now there is something to apply');
-  ok(/Owl vision/.test(await page.textContent('.view-library .org-list')), 'it is a change to apply: ' + await page.textContent('.view-library .org-list'));
-  // a new Concept, in place: a name (not a keyword yet: it becomes one) and keywords ticked
-  await page.click('.view-library .org-new-concept'); await page.waitForTimeout(200);
-  ok(await page.isVisible('.view-library .org-new-concept-box input') && !(await page.$('.sheet')), 'New Concept: its name typed in place, as New keyword');
-  await page.fill('.view-library .org-new-concept-box input', 'Big papers'); await page.click('.view-library .org-new-concept-box .org-kw-ok'); await page.waitForTimeout(200);
-  // its list in place, with nothing in it yet: the box that finds keywords has the focus, and lists them from three letters on
-  ok(await page.isVisible('.view-library .org-concept-drop') && !(await page.$('.org-concept-drop .concept-drop-row:not([hidden])')), 'ticked: its list in place, no keyword in it yet');
-  ok(await page.evaluate(() => document.activeElement === document.querySelector('.org-concept-drop .concept-drop-add input')), 'the box to find keywords has the focus');
-  const someKw = await page.evaluate(() => TESS.store.tagCounts()[0].tag);
-  await page.keyboard.type(someKw.slice(0, 3)); await page.waitForTimeout(150);
-  ok(await page.isVisible('.view-library .org-concept-drop .concept-drop-row'), 'three letters typed: the keywords that have them');
-  await page.locator('.org-concept-drop .concept-drop-row:not([hidden]) input').first().check();
-  await page.locator('.org-concept-drop .btn-primary').click(); await page.waitForTimeout(400);
-  const cs = await page.evaluate(() => ({ c: TESS.store.concepts().map((c) => c.name + ':' + c.words.length), k: TESS.store.tagCounts().map((t) => t.tag) }));
-  ok(cs.c.indexOf('Big papers:1') >= 0 && cs.k.indexOf('Big papers') >= 0, 'made, and its name added as a keyword: ' + JSON.stringify(cs));
-  ok(await page.$eval('.view-library .concept-chip', (c) => getComputedStyle(c).borderTopStyle) === 'dashed' && /^\d/.test(await page.$eval('.view-library .concept-chip', (c) => c.textContent)), 'Concept chips: dashed, their count first');
-  await page.click('.view-library .org-new-concept'); await page.waitForTimeout(200);
-  await page.fill('.view-library .org-new-concept-box input', 'big Papers'); await page.click('.view-library .org-new-concept-box .org-kw-ok'); await page.waitForTimeout(300);
-  ok(await page.isVisible('.view-library .org-new-concept-box input') && !(await page.$('.org-concept-drop')), 'the same name again: the box stays to change it');
-  await page.click('.view-library .org-new-concept-box .org-kw-no'); await page.waitForTimeout(200);
-  ok(await page.evaluate(() => TESS.store.concepts().filter((c) => /big papers/i.test(c.name)).length) === 1, 'the same name again: not made twice');
-  await page.screenshot({ path: '/tmp/kw-tab.png' });
-  // an existing Concept, tapped: the same list in place, its keywords first and ticked, a box at the bottom
-  await page.locator('.view-library .concept-chip').first().click(); await page.waitForTimeout(300);
-  ok(await page.isVisible('.view-library .org-concept-drop') && !(await page.$('.sheet')), 'a Concept tapped: its list in place, no sheet');
-  ok(await page.evaluate(() => !document.activeElement || document.activeElement.tagName !== 'INPUT'), 'no box takes the focus');
-  const firstRow = await page.$eval('.org-concept-drop .concept-drop-row', (r) => r.querySelector('input').checked);
-  ok(firstRow, 'its own keywords first, ticked');
-  await page.fill('.org-concept-drop .concept-drop-add input', 'Owl pellets'); await page.click('.org-concept-drop .concept-drop-add .org-kw-ok'); await page.waitForTimeout(150);
-  await page.locator('.org-concept-drop .btn-primary').click(); await page.waitForTimeout(300);
-  ok(await page.evaluate(() => TESS.store.concepts().some((c) => c.words.indexOf('Owl pellets') >= 0)), 'a keyword typed at the bottom, saved with it');
-  ok(await page.evaluate(() => TESS.store.tagCounts().some((t) => t.tag === 'Owl pellets')) && await page.locator('.view-library .org-cloud > .label-chip', { hasText: /^Owl pellets$/ }).count() === 1,
-    'and it is one of your keywords now, among their chips');
-  // chosen keywords: Delete, Merge and Rename beside the search box, in colour; gone when nothing is chosen
-  await page.locator('.view-library .org-cloud .label-chip:not(.label-add)').first().dispatchEvent('contextmenu'); await page.waitForTimeout(200);
-  ok(await page.isVisible('.view-library .ribbon .org-sel-tools .org-sel-tool.is-delete') && await page.isVisible('.view-library .ribbon .org-sel-tool.is-rename'), 'a keyword chosen: the tools beside the search box');
-  ok(!(await page.$('.view-library .org-bar-tools .org-tool[aria-label=Delete]')), 'and not in the toolbox');
-  await page.locator('.view-library .org-cloud .label-chip.is-on').first().click(); await page.waitForTimeout(200);
-  ok(!(await page.isVisible('.view-library .org-sel-tools')), 'nothing chosen: the tools go');
-  // a new keyword: a green tick beside the box saves it
-  await page.click('.view-library .org-new-kw'); await page.waitForTimeout(200);
-  ok(await page.isVisible('.view-library .org-kw-new .org-kw-ok'), 'New keyword: a box with a green tick');
-  await page.fill('.view-library .org-kw-new input', 'Barn owls'); await page.click('.view-library .org-kw-ok'); await page.waitForTimeout(300);
-  ok(/Barn owls/.test(await page.textContent('.view-library .org-list')), 'the tick saves it as a change');
   // a Concept in a logic line: its keywords open below it, in place; switched and added there
   await page.evaluate(() => {
     const S = TESS.store;
-    S.addTag('Microglia');
+    S.addTag('Microglia'); S.addTag('Big papers'); S.addTag('Owl vision');
     S.setConcepts(S.concepts().concat([{ name: 'Rest', words: ['Tau', 'Big papers'] }]));
     const id = S.addFollow(TESS.online.authorFollow({ id: 'A77', name: 'Strix Varia' }, []));
     S.setFollowKeywords(id, ['@Rest, Owl vision']);
@@ -309,38 +256,29 @@ async function conceptChanges() {
     S.setFollowKeywords(id, ['@Tumor, Glia', '@Rest', '@Memory group, @Rest']);   // Tumor: the other spelling
   });
   await page.click('.tab[data-root=library]'); await page.waitForTimeout(600);
-  const chip = (name) => page.locator('.view-library .concept-chip', { hasText: name });
-  // a Concept tapped: its list right under it, the chips after it below the list
-  await chip('Tumour').click(); await page.waitForTimeout(200);
-  ok(await page.$eval('.view-library .org-concept-drop', (d) => d.parentNode.classList.contains('concept-cloud') && d.previousElementSibling.textContent.indexOf('Tumour') >= 0), 'a Concept tapped: its list right under its chip');
-  ok(await page.evaluate(() => { const d = document.querySelector('.org-concept-drop'), r = [...document.querySelectorAll('.concept-chip')].find((c) => /Rest/.test(c.textContent)); return r.getBoundingClientRect().top >= d.getBoundingClientRect().bottom - 1; }), 'the chips after it move below the list');
-  await page.locator('.org-concept-drop .btn-quiet', { hasText: 'Cancel' }).click(); await page.waitForTimeout(150);
-  // the name typed in place, in the tools' bar (no dialog)
-  async function nameIt(v) {
-    ok(await page.isVisible('.org-name-row input') && !(await page.$('.overlay-dialog')), 'the name typed in place, not in a dialog');
-    await page.fill('.org-name-row input', v); await page.click('.org-name-row .org-kw-ok'); await page.waitForTimeout(250);
-    ok(!(await page.$('.org-name-row')), 'and the box goes when it is done');
-  }
-  // rename Tumour to Growth (held to choose it, then Rename beside the search box)
-  await chip('Tumour').dispatchEvent('contextmenu'); await page.waitForTimeout(150);
-  await page.click('.org-sel-tool.is-rename'); await nameIt('Growth');
+  const TB = '.view-library .tree-toolbox ';
+  const concept = (name) => page.locator('.view-library .kw-tree .tree-concept', { hasText: new RegExp('^' + name + '$') }).first();
+  await page.click(TB + '.tree-tool-edit'); await page.waitForTimeout(200);
+  // rename Tumour to Growth
+  await concept('Tumour').click(); await page.waitForTimeout(150);
+  await page.click(TB + '.tree-tool-rename'); await page.waitForTimeout(250);
+  await page.keyboard.press('Control+A'); await page.keyboard.type('Growth'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  await concept('Growth').click(); await page.waitForTimeout(150);   // (chosen still: let go)
   // merge Rest and Memory group into a new name
-  await chip('Rest').dispatchEvent('contextmenu'); await page.waitForTimeout(150);
-  await chip('Memory group').click(); await page.waitForTimeout(150);
-  ok(await page.$eval('.org-sel-tool.is-merge', (b) => !b.disabled) && await page.$eval('.org-sel-tool.is-rename', (b) => b.disabled), 'two Concepts chosen: Merge, not Rename');
-  await page.click('.org-sel-tool.is-merge'); await nameIt('Rest and memory');
-  await page.click('.view-library .org-inline-apply button'); await page.waitForTimeout(300);
-  await page.click('.overlay-dialog .dialog-buttons .btn-primary'); await page.waitForTimeout(700);
+  await concept('Rest').click(); await page.waitForTimeout(150);
+  await concept('Memory group').click(); await page.waitForTimeout(150);
+  ok(!(await page.isDisabled(TB + '.tree-tool-merge')) && await page.isDisabled(TB + '.tree-tool-rename'), 'two Concepts chosen: Merge, not Rename');
+  await page.click(TB + '.tree-tool-merge'); await page.waitForTimeout(250);
+  await page.fill('.dialog .tree-merge-new', 'Rest and memory'); await page.click('.dialog .btn-primary'); await page.waitForTimeout(700);
   let st = await page.evaluate(() => ({ cs: TESS.store.concepts().map((c) => c.name + ':' + c.words.join('+')).sort(), kw: TESS.store.follows()[0].keywords, tags: TESS.store.tagCounts().map((t) => t.tag) }));
   ok(st.cs.join('|') === 'Growth:Tau|Rest and memory:Sleep+Memory', 'renamed, and merged with both their keywords: ' + st.cs);
   ok(st.kw[0] === '@Growth, Glia', 'the logic follows the rename, whatever its spelling there (Tumor): ' + st.kw[0]);
   ok(st.kw.length === 2 && st.kw[1] === '@Rest and memory', 'and the merge: a group holding both holds it once, and the same group twice is kept once: ' + st.kw.slice(1));
   ok(st.tags.indexOf('Growth') >= 0 && st.tags.indexOf('Rest and memory') >= 0, 'the new names are keywords too');
   // delete a Concept the logic still uses: done, and said
-  await chip('Growth').dispatchEvent('contextmenu'); await page.waitForTimeout(150);
-  await page.click('.org-sel-tool.is-delete'); await page.waitForTimeout(150);
-  await page.click('.view-library .org-inline-apply button'); await page.waitForTimeout(300);
-  await page.click('.overlay-dialog .dialog-buttons .btn-primary'); await page.waitForTimeout(400);
+  await concept('Growth').click(); await page.waitForTimeout(150);
+  await page.click(TB + '.tree-tool-delete'); await page.waitForTimeout(250);
+  await page.click('.dialog .btn-danger'); await page.waitForTimeout(400);
   const toast = await page.textContent('.toast').catch(() => '');
   st = await page.evaluate(() => TESS.store.concepts().map((c) => c.name));
   ok(st.indexOf('Growth') < 0 && /matches nothing now/.test(toast), 'deleted; the search logic that used it is pointed out: ' + toast);

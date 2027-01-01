@@ -77,9 +77,9 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
   }
   await page.click('.concept-window .cw-close'); await wait(300);
 
-  // ---- the Tree
+  // ---- the tree in Keywords
   await filters(page, '.view-folders', false);
-  await page.click('.tab[data-root=library]'); await page.click('.search-tabs [data-sub=tree]');
+  await page.click('.tab[data-root=library]');
   await wait(250); await bring('Theme 12', 450); await wait(1500);
   ok(await top('Theme 12') === 450, 'scrolled right after it opened: it stays there: ' + await top('Theme 12'));
   let s = await during('Theme 12', () => page.click('.view-library .tree-tool-edit'));

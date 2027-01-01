@@ -61,10 +61,10 @@
         : 'Papers, authors, journals and people on the network. Your own papers are in the Personal library.';
       // the search box above is for searching; the subtabs are the Search logic: the keywords and Concepts it is written
       // with, the authors and the journals you read (tapped again: back to the search). Two searches, both bringing
-      // papers: Advanced's (Keywords, Tree, Authors, Journals) and Simple's (its subtab; a switch turns it off). In the
+      // papers: Advanced's (Keywords, Authors, Journals) and Simple's (its subtab; a switch turns it off). In the
       // Simple version Advanced's subtabs are frozen; in Advanced, Simple's subtab comes last and can be changed
       // (the reading network, the graph of the authors you read, is My network's last subtab: Graph)
-      var adv = [['concepts', 'Keywords'], ['tree', 'Tree'], ['authors', 'Authors'], ['journals', 'Journals']];
+      var adv = [['concepts', 'Keywords'], ['authors', 'Authors'], ['journals', 'Journals']];
       (simple() ? [['simple', 'Simple']].concat(adv.map(function (t) { return [t[0], t[1], true]; })) : adv.concat([['simple', 'Simple']])).forEach(function (t) {
         seg.appendChild(h('button', { type: 'button', role: 'tab', 'data-sub': t[0], 'class': (sub === t[0] ? 'is-on' : '') + (t[2] ? ' is-frozen' : ''), 'aria-selected': sub === t[0] ? 'true' : 'false',
           onclick: guard(function () { showSub(sub === t[0] ? 'search' : t[0]); }) }, t[1]));
@@ -87,7 +87,6 @@
     function showSub(name) {
       if (name === 'reading') name = 'authors';
       if (name !== sub) keepScroll();
-      if (name !== 'concepts') Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
       sub = name;
       drawSeg();
       var reading = sub !== 'search';
@@ -122,22 +121,19 @@
           TESS.people.simplePane(readHost);
           return;
         }
-        // Keywords and Concepts: made, merged and renamed here (by hand or with AI), drawn afresh on each visit
+        // Keywords: the Concepts, their keywords and their aliases as a tree, the suggestions under it; drawn afresh on each visit
         var concepts = sub === 'concepts';
         readView.hidden = concepts; orgHost.hidden = !concepts;
-        if (concepts) { openOrganise(orgHost); return; }
+        if (concepts) { openKeywords(orgHost); return; }
         D.clear(orgHost);
-        // Tree (an experiment): Concepts, their keywords and their aliases as a tree, each level added to in place
-        if (sub === 'tree') { readView.hidden = true; orgHost.hidden = false; openKeywordTree(orgHost); return; }
-        Array.prototype.forEach.call(doc.querySelectorAll('.org-sel-tools'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
         readLead.textContent = sub === 'journals'
           ? 'The journals whose new papers come to your Public library, and the keywords they must have. Find more with the search above.'
           : 'The authors whose new papers come to your Public library (nobody is told), and the keywords they must have. Find more with the search above.';
         TESS.people.readingPane(readHost, sub === 'journals' ? 'journal' : 'author', demo ? S : null);
       },
       onBack: function () {
-        // the Tree: Back stops a move, puts a box away, ends edit mode first
-        if (sub === 'tree' && treeBack && treeBack()) return true;
+        // the tree: Back stops a move, puts a box away, ends edit mode first
+        if (sub === 'concepts' && treeBack && treeBack()) return true;
         if (sub !== 'search') { showSub('search'); return true; }
         if (lib.q) { setQuery(''); return true; }
         return false;
