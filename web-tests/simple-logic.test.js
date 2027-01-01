@@ -7,7 +7,7 @@
  * Run: node web-tests/simple-logic.test.js   (needs Playwright)
  */
 'use strict';
-const { openApp, MEMBER, openGraph, splitTap } = require('./harness');
+const { openApp, MEMBER, openGraph, filters } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -119,14 +119,17 @@ async function networkPick() {
   await page.evaluate(() => TESS.views.back()); await wait(300);
   await page.click('.tab[data-root=feed]'); await wait(900);
   const n = () => page.$$eval('.view-feed .view-body .pcard', (x) => x.length);
+  await filters(page, '.view-feed');
   await page.click('.view-feed .feed-net-btn'); await wait(600);
   await page.locator('.view-feed .feed-net-node.has-papers').first().click(); await wait(500);
   ok(await n() === 1, 'an author tapped in the network: only their papers');
-  await splitTap(page, '.view-feed'); await wait(500);
-  ok(await n() === 3, 'the network folded away: every paper again');
-  await splitTap(page, '.view-feed'); await wait(500);
-  ok(!(await page.$('.view-feed .feed-net-node.is-on')), 'opened again: no author tapped');
+  await filters(page, '.view-feed', false);
+  ok(await n() === 1 && await page.textContent('.view-feed .filter-token') === 'Bubo Strix', 'the filters closed: still that author, named under the search');
+  await page.locator('.view-feed .filter-token').first().click(); await wait(500);
+  ok(await n() === 3 && !(await page.$('.view-feed .feed-net-node.is-on')), 'tapped there: every paper again');
+  await filters(page, '.view-feed');
   await page.locator('.view-feed .feed-net-node.has-papers').first().click(); await wait(500);
+  await filters(page, '.view-feed', false);
   await page.click('.tab[data-root=folders]'); await wait(400); await page.click('.tab[data-root=feed]'); await wait(900);
   ok(await n() === 3, 'left and come back: every paper');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));

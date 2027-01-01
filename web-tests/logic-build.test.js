@@ -18,7 +18,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.evaluate(() => {
     const S = TESS.store, M = TESS.model;
     const l = [];
-    for (let i = 0; i < 12; i++) l.push(M.normalizeRef({ type: 'article', title: 'Filler paper number ' + i, doi: '10.4444/f' + i, tags: ['Sleep'], abstract: ('Long abstract text that goes on. ').repeat(40) }));
+    for (let i = 0; i < 40; i++) l.push(M.normalizeRef({ type: 'article', title: 'Filler paper number ' + i, doi: '10.4444/f' + i, tags: ['Sleep'], abstract: ('Long abstract text that goes on. ').repeat(40) }));
     l.push(M.normalizeRef({ type: 'article', title: 'Tau and microglia', doi: '10.4444/t', tags: ['Tau', 'Amyloid', 'Microglia'], authors: ['Noctua, A'], journal: 'Brain' }));
     S.importRefs(l);
     S.addAliases('Tau', ['MAPT']);
@@ -61,8 +61,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click('.tab[data-root=library]'); await wait(300); await page.click('.tab[data-root=folders]'); await wait(700);
   // (tapped as the other tests tap the square beside it)
   const tapAll = () => page.evaluate(() => document.querySelector('.view-folders .kw-page .filter-all').click());
-  const grip = page.locator('.view-folders .split-knob:visible').first();
-  if ((await grip.getAttribute('aria-expanded')) !== 'true') { await grip.click(); await wait(400); }
   await tapAll(); await wait(400);
   const onAll = await page.$$eval('.view-folders .kw-page:nth-child(1) .label-chip', (n) => n.map((c) => c.classList.contains('is-on')));
   ok(onAll.length >= 2 && onAll.every(Boolean), 'All: every chip of the page on: ' + onAll);
@@ -83,7 +81,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(await card.locator('.pcard-tags').isVisible(), 'tapped: as it was');
 
   // a long abstract closed by a tap low on it: the title comes to the finger
-  const f = page.locator('.view-folders .pcard', { hasText: 'Filler paper number 9' }).first();
+  const f = page.locator('.view-folders .pcard', { hasText: 'Filler paper number 25' }).first();
   await f.scrollIntoViewIfNeeded();
   await f.locator('.pcard-title').click(); await wait(500);
   await f.evaluate((c) => { const sc = c.closest('.view-body'); sc.scrollTop += c.querySelector('.pcard-title').getBoundingClientRect().top - sc.getBoundingClientRect().top - 20; }); await wait(200);

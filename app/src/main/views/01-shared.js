@@ -3,7 +3,7 @@
   // =====================================================================
 
   // a paper's priority: one to three stars (0 none). Set by a swipe in the Public library or in a paper's form; filtered
-  // by the stars button on the Personal library's split bar; not drawn on the papers themselves
+  // by the stars button in the Personal library's filters; not drawn on the papers themselves
   var PRIORITY = ['No priority', 'Low priority', 'Medium priority', 'High priority'];
 
   function displayName(name) {
@@ -113,7 +113,7 @@
       simple: 'Tab 1: the papers you have saved, with their abstracts and the notes and PDFs you have added to each.',
       note: 'The papers, keywords and authors in this tour are examples. Your own library is not changed, and it comes back when the tour ends.',
       simpleNote: 'The papers and authors in this tour are examples. Your own library is not changed, and it comes back when the tour ends.',
-      prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
+      prep: function () { tourLib({ clear: true, open: false, boxes: false }); } },
     { tab: 'folders', sel: '.view-folders .ribbon-search', title: 'Search',
       text: 'Search your saved papers by title, author, journal, keyword or note.',
       simple: 'Search your saved papers by title, author, journal or note.',
@@ -126,8 +126,13 @@
       tryIt: 'Try it: tap this button to change the view.',
       watch: function () { var p = roots.folders.peek(); return String(p.boxes) + String(p.added); },
       prep: function () { tourLib({ clear: true }); } },
-    { tab: 'folders', sel: '.view-folders .kw-pages', title: 'Topics',
-      text: 'Create keywords to sort and find papers faster. "Concepts" are meta-keywords that group several keywords; for example, the Concept "Neurodegeneration" can include Alzheimer\u2019s, Parkinson\u2019s and ALS. Tap a keyword to toggle. Swipe the chips to the left for other topics: journals, then authors (or tap a dot above them). The brighter a chip, the more papers have it.',
+    { tab: 'folders', sel: '.view-folders .drawer-btn', title: 'Filters',
+      text: 'Opens your Concepts, keywords, journals and authors at the left, with the timeline and the stars. What you choose there shows under the search; tap it to take it off. Close the filters with the same button, or drag them back to the left.',
+      tryIt: 'Try it now.',
+      watch: function () { return String(roots.folders.peek().open); },
+      prep: function () { tourLib({ clear: true, open: false }); } },
+    { tab: 'folders', sel: '.view-folders .kw-pages', tall: 230, title: 'Topics',
+      text: 'Create keywords to sort and find papers faster. "Concepts" are meta-keywords that group several keywords; for example, the Concept "Neurodegeneration" can include Alzheimer\u2019s, Parkinson\u2019s and ALS. Tap a keyword to toggle. Swipe the chips to the left for other topics: journals, then authors (or tap their names above). The brighter a chip, the more papers have it.',
       tryIt: 'Try it: tap Neurodegeneration, then swipe sideways here to see the keywords.',
       watch: function () { var p = roots.folders.peek(); return p.path + '/' + p.page; },
       prep: function () { tourLib({ clear: true, open: true, page: 0 }); } },
@@ -135,11 +140,6 @@
       text: 'At the left of the chips. Filters papers by how recently they were published.',
       tryIt: 'Try it: slide to 1 mo, then back to All.',
       watch: function () { return String(roots.folders.peek().span); },
-      prep: function () { tourLib({ clear: true, open: true }); } },
-    { tab: 'folders', sel: '.view-folders .fold-handle', title: 'Screen split',
-      text: 'Tap the dots on the line to fit the split to the chips, and again for the bottom of the screen. Drag them to put it anywhere else, or up to fold the chips away. On the line: papers by stars, and how they are shown. Beside the search: every chip on, or all off.',
-      tryIt: 'Try it now.',
-      watch: function () { return String(roots.folders.peek().open); },
       prep: function () { tourLib({ clear: true, open: true }); } },
     { tab: 'folders', sel: '.view-folders .view-body .pcard', title: 'A paper box', far: true,
       text: 'Tap to read a paper\u2019s abstract, and find/read the PDF if it could be found. Swipe right for its Share button: the share box has your note, Send privately, Share publicly and Other apps, and who can open your whole Personal library. The pen edits the paper. Swipe left to remove it from your library: it turns red, and a tap keeps it. Hold to choose several papers and remove them together.',
@@ -150,7 +150,7 @@
     { tab: 'folders', sel: '.view-folders .ribbon-menu', title: 'Menu',
       text: 'The same menu on every tab: Add papers (a file, links or DOIs, a folder of PDFs, a backup, a pasted citation), Libraries (yours and those shared with you), AI services, Export and settings (backups, the OpenAlex key, the theme), your account and this tour.',
       simple: 'The same menu on every tab: Add papers (a file, links or DOIs, a folder of PDFs, a backup, a pasted citation), Export and settings (backups, the OpenAlex key, the theme), your account, this tour, and the Advanced version, which has everything else.',
-      prep: function () { tourLib({ clear: true, open: true, boxes: false }); } },
+      prep: function () { tourLib({ clear: true, open: false, boxes: false }); } },
     { tab: 'feed', sel: '.tab[data-root=feed]', title: 'Public library',
       text: 'Tab 2: new papers appear here based on the keywords, authors and journals you read in your own search logic, checked twice a day. If you have joined the Tesseract network (off by default), papers shared by people you follow come here too. Each paper says what brought it: an author wrote it, a journal published it, and the keywords or Concepts it matched. At the bottom: papers you moved to your Personal library, then corrections and notices (a withdrawal in red), then papers out of scope.',
       simple: 'Tab 2: papers from your network come here. If you have joined the Tesseract network (off by default), these are the papers shared by people you follow, and the papers sent to you. At the bottom: papers you moved to your Personal library, then corrections and notices (a withdrawal in red), then papers out of scope.',
@@ -186,7 +186,7 @@
     { tab: 'network', sel: '.view-network .ribbon-menu', title: 'Account', text: 'Account settings and security.', simple: true },
     { tab: 'folders', sel: '.view-folders .ribbon-menu', title: 'Help', text: 'Take this tour again at any time from the menu.',
       simple: 'Take this tour again at any time from the menu. The menu also has the Advanced version: keywords and Concepts, a search logic that brings you new papers, AI and the reading network.',
-      prep: function () { tourLib({ clear: true, open: true, boxes: false }); } }
+      prep: function () { tourLib({ clear: true, open: false, boxes: false }); } }
   ];
 
   // ---- the tour's example library: in memory, made anew for each tour, gone when it ends
@@ -203,7 +203,6 @@
     }
     var AZ = 'Alzheimer\u2019s', PK = 'Parkinson\u2019s';
     store.setMeta('private_flat', '1');           // one by one, by publication date
-    store.setMeta('library_filter_open', '1');    // the topics open
     store.importRefs([
       paper(2, ['Albert Einstein'], 'On the electrodynamics of moving bodies', 'Annalen der Physik', ['Relativity', 'Electromagnetism'],
         'An example for the tour. Special relativity: the laws of physics are the same for all observers in uniform motion, and the speed of light is the same for all of them.'),
@@ -492,6 +491,7 @@
         var b = el.getBoundingClientRect();
         r.left = Math.min(r.left, b.left); r.top = Math.min(r.top, b.top); r.right = Math.max(r.right, b.right); r.bottom = Math.max(r.bottom, b.bottom);
       });
+      if (st.tall) r.bottom = Math.min(r.bottom, r.top + st.tall);   // (a tall part: its top, the words under it)
       return r;
     }
     function tidy() {
@@ -510,6 +510,7 @@
       doc.removeEventListener('scroll', onScroll, true);
       root.removeEventListener('resize', place);
       tidy();
+      if (openDrawer) openDrawer.set(false);
       if (rootName !== 'folders') showRoot('folders');   // while S is still the examples: leaving a tab marks theirs, not yours
       endDemo();
       afterTourList.splice(0).forEach(function (fn) { guard(fn)(); });
@@ -826,7 +827,7 @@
     view.el.appendChild(pick.bar);
     view.el.classList.add('is-picking');
     if (view.canMove && S.getMeta('drag_hint', '') !== '1') { S.setMeta('drag_hint', '1'); D.toast('Drag a chosen paper onto a label, or tap Edit to change its keywords.'); }
-    // (id null: started from the button on the split line, none chosen yet)
+    // (id null: started from the button beside the search, none chosen yet)
     if (id !== null) { pick.from[id] = from; setPicked(id, true); }
     showCount();
   }

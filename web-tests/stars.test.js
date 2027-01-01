@@ -5,7 +5,7 @@
  * Run: node web-tests/stars.test.js   (Playwright)
  */
 'use strict';
-const { openApp } = require('./harness');
+const { filters, openApp } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -61,8 +61,9 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   // ---- Personal library: the stars button on the split bar
   await page.click('.tab[data-root=folders]'); await wait(800);
   if (await page.$('.view-folders .feed-boxes[aria-pressed=true]')) { await page.click('.view-folders .feed-boxes'); await wait(500); }   // one by one
-  const pick = '.view-folders .fold-handle .star-pick';
-  ok(await page.isVisible(pick), 'a stars button on the split bar');
+  await filters(page, '.view-folders');
+  const pick = '.view-folders .drawer-foot .star-pick';
+  ok(await page.isVisible(pick), 'a stars button at the foot of the filters');
   const spots = () => page.$$eval(pick + ' > span', (n) => n.map((x) => Math.round(x.getBoundingClientRect().left * 2)).join()), sp0 = await spots();
   ok(await page.textContent(pick) === '\u2606\u2606\u2606All', 'at first: three hollow stars, All');
   const titles = () => page.evaluate(() => Array.from(document.querySelectorAll('.view-folders .pcard .pcard-title')).map((n) => n.textContent).sort().join(' | '));
@@ -71,7 +72,7 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   await page.click(pick); await wait(400);
   ok(await titles() === 'Second paper on owls', 'one star: ' + await titles());
   ok(await page.$eval(pick, (b) => b.querySelectorAll('.star-dot.is-on').length) === 1, 'one star lit on the button');
-  ok(await page.$eval('.view-folders .fold-handle', (n) => n.classList.contains('has-filter') || n.classList.contains('is-open')), 'the bar shows a filter is on');
+  ok(await page.textContent('.view-folders .drawer-count') === '1' && await page.$eval('.view-folders .filter-tokens', (n) => n.textContent) === '\u2605', 'counted, and named under the search');
   ok(await spots() === sp0 && await page.textContent(pick) === '\u2605\u2606\u2606All', 'nothing on it moves, the star fills');
   await page.click(pick); await wait(400);
   ok(await titles() === 'Third paper on owls', 'two stars');
@@ -80,8 +81,7 @@ const ME = `window.__netFn = { status: function (b, net) { return [200, { email:
   await page.click(pick); await wait(400);
   ok(await titles() === all && /All/.test(await page.textContent(pick)), 'and back to all');
   ok(!/[\u2605\u2606]/.test(await page.textContent('.view-folders .view-body')), 'no stars on the papers');
-  const pb = await page.$eval(pick, (b) => { const f = b.closest('.fold-handle'), y = b.getBoundingClientRect(), a = b.parentNode.getBoundingClientRect(), r = { top: y.top, bottom: y.bottom, left: a.left, right: a.right }, g = f.querySelector('.split-knob').getBoundingClientRect(), p = f.getBoundingClientRect(); return [r.top, r.bottom, g.top, g.bottom, Math.round((r.left + r.right) / 2 - (p.left + p.right) / 2)]; });
-  ok(Math.abs((pb[0] + pb[1]) / 2 - (pb[2] + pb[3]) / 2) <= 1 && Math.abs(pb[4]) < 3, 'on the line, in its middle, the grips at its two ends: ' + pb);
+  await filters(page, '.view-folders', false);
 
   // ---- the paper's form: its stars, small, to change
   const owl = await ref('10.7777/owl');

@@ -60,7 +60,7 @@
   }
 
   // ---- a wide desktop (a computer's browser, not a phone or tablet): two columns. The left one holds the chips of
-  // the library shown on the right (its Concepts, keywords, journals and authors, the whole height: no split), or
+  // the library shown on the right (its filters, docked there), or
   // Search logic, or My network, with those three tabs under it. The right one holds the Personal or the Public
   // library (their papers only) with those two tabs under it, and the screens opened over them.
   var wide = false, leftName = 'chips', leftBar = null, chipCol = null, chipsOf = null;
@@ -78,7 +78,7 @@
     if (want && !want.chipParts) want = null;
     if (chipsOf && chipsOf !== want) { chipsOf.chipParts.home(); chipsOf = null; }
     if (want && chipsOf !== want) {
-      if (!chipCol) { chipCol = h('section.view.chipcol', { 'aria-label': 'Chips' }); }
+      if (!chipCol) { chipCol = h('section.view.chipcol', { 'aria-label': 'Filters' }); }
       if (!chipCol.parentNode) doc.getElementById('views').insertBefore(chipCol, doc.getElementById('views').firstChild);
       D.clear(chipCol);
       want.chipParts.away(chipCol);
@@ -89,6 +89,7 @@
       chipCol.classList.toggle('is-pinned', on);
       chipCol.classList.toggle('is-hidden', !on);
     }
+    paintLeft();
   }
   function pinLeft(name) {
     var old = pinned();
@@ -108,6 +109,7 @@
   /** A tab chosen under the left column. */
   function showLeft(name) {
     if (name !== 'chips' && !roots[name]) return;
+    if (leftShut) setLeftShut(false);
     if (name === leftName) { if (roots[name] && roots[name].onReselect) roots[name].onReselect(); return; }
     pinLeft(name);
     historyTab(roots[name] ? name : rootName);   // the address names the tab chosen
@@ -117,6 +119,7 @@
     var w = wideScreen();
     if (w === wide || !roots.feed) return;
     wide = w;
+    if (wide) leftShut = OWN.getMeta('left_shut', '') === '1';
     doc.body.classList.toggle('is-wide', wide);
     if (wide) {
       // the right column: the library on screen (the Personal one when Search logic or My network was): that one goes left
@@ -170,7 +173,7 @@
     }
     // the Simple version: the third tab only searches (no search logic under it)
     if (left) {
-      var lbar = h('nav.tabbar.tabbar-left', { role: 'tablist', 'aria-label': 'Left column' }, simpleMode ? null : tab('chips', 'tag', 'Keywords'),
+      var lbar = h('nav.tabbar.tabbar-left', { role: 'tablist', 'aria-label': 'Left column' }, simpleMode ? null : tab('chips', 'sidebar', 'Filters'),
         simpleMode ? tab('library', 'search', 'Search') : tab('library', 'searchlogic', 'Search logic'), roots.network ? tab('network', 'network', 'My network') : null);
       if (leftBar && leftBar.parentNode) leftBar.parentNode.replaceChild(lbar, leftBar); else doc.getElementById('app').appendChild(lbar);
       leftBar = lbar;
@@ -190,6 +193,7 @@
   function push(view) {
     if (tourOn) { D.toast('Not during the tour'); return; }   // the tour stays on the four tabs
     endPick();
+    if (openDrawer) openDrawer.set(false);
     var cur = top();
     if (cur) {
       cur.scroll = cur.body ? cur.body.scrollTop : 0;
@@ -221,6 +225,7 @@
     if (modeAsking) return false;   // the first start's question (Simple or Advanced?): Back leaves the app, and it is asked again
     if (tourOn) { tourOn.end(); return true; }   // back ends the tour
     if (D.closeTopOverlay()) return true;
+    if (openDrawer) { openDrawer.set(false); return true; }
     if (pick) { endPick(); return true; }
     var cur = top();
     if (cur && cur.onBack && cur.onBack()) return true;

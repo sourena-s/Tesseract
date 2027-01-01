@@ -164,7 +164,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
       ok(/chipcol/.test(c.left) && /view-folders/.test(c.right) && /chipcol.*Personal library/.test(c.chips) && !c.split && c.lb === 'chips,library,network' && c.rb === 'folders,feed' && c.lon === 'chips' && c.ron === 'folders',
         'computer: the chips left, the Personal library right, three tabs and two: ' + JSON.stringify(c));
       ok(await page.evaluate(() => { const i = document.querySelector('.chipcol input.search-input'), b = document.querySelector('.chipcol .labels-top'), t = document.querySelector('.tabbar-left');
-        return !!i && i.placeholder === 'Search Concepts and keywords' && !!document.querySelector('.view-folders:not(.is-hidden) input.search-input') && Math.abs(b.getBoundingClientRect().bottom - t.getBoundingClientRect().top) < 4; }), 'computer: a search box for each column (the chips\u2019 on the left, the papers\u2019 on the right), the chips down to the tabs');
+        return !!i && i.placeholder === 'Find a keyword' && !!document.querySelector('.view-folders:not(.is-hidden) input.search-input') && Math.abs(b.closest('.drawer-panel').getBoundingClientRect().bottom - t.getBoundingClientRect().top) < 4; }), 'computer: a search box for each column (the chips\u2019 on the left, the papers\u2019 on the right), the chips down to the tabs');
       await page.click('.tabbar:not(.tabbar-left) .tab[data-root=feed]'); await page.waitForTimeout(400);
       c = await cols();
       ok(/chipcol/.test(c.left) && /view-feed/.test(c.right) && /Public library/.test(c.chips) && !c.split && c.ron === 'feed', 'computer: the Public library right: its chips left: ' + JSON.stringify(c));
@@ -174,8 +174,14 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
       await page.click('.tabbar-left .tab[data-root=chips]'); await page.waitForTimeout(400);
       c = await cols();
       ok(/chipcol/.test(c.left) && /view-feed/.test(c.right) && c.lon === 'chips', 'computer: back to the chips: ' + JSON.stringify(c));
+      // the button at the left of the papers puts the left column away, and brings it back
+      const wide = () => page.evaluate(() => [Math.round(document.querySelector('.view-feed').getBoundingClientRect().left), [...document.querySelectorAll('.tabbar .tab')].filter((t) => t.offsetWidth).length, document.querySelector('.view-feed .drawer-btn').getAttribute('aria-expanded')].join());
+      await page.click('.view-feed .drawer-btn'); await page.waitForTimeout(300);
+      ok(await wide() === '0,4,false', 'computer: the filters put away: the papers over the whole width, four tabs: ' + await wide());
+      await page.click('.view-feed .drawer-btn'); await page.waitForTimeout(300);
+      ok(/^[1-9]\d+,5,true$/.test(await wide()), 'computer: and back: ' + await wide());
       await page.setViewportSize({ width: 900, height: 900 }); await page.waitForTimeout(400);
-      ok(await page.evaluate(() => !document.body.classList.contains('is-wide') && !!document.querySelector('.view-feed > .labels-top') && !document.querySelector('.chipcol .labels-top')), 'computer: narrower: the chips back in their library');
+      ok(await page.evaluate(() => !document.body.classList.contains('is-wide') && !!document.querySelector('.view-feed > .drawer .labels-top') && !document.querySelector('.chipcol .labels-top')), 'computer: narrower: the chips back in their library');
       await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(400);
       ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), 'computer: nothing wider than the screen');
     }

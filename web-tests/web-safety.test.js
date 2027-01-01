@@ -117,6 +117,12 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await again.keyboard.press('Escape');
   await again.waitForTimeout(250);
   ok(!(await again.$('.overlay')), 'Esc closes the sheet');
+  // the filters' drawer is a step back too
+  if (!(await again.evaluate(() => document.body.classList.contains('is-wide')))) {
+    await again.click('.view-folders .drawer-btn'); await again.waitForTimeout(350);
+    await again.goBack(); await again.waitForTimeout(400);
+    ok(await again.evaluate(() => !document.querySelector('.view-folders .drawer').classList.contains('is-on')) && await again.$('.view-folders:not(.is-hidden)'), 'Back closes the filters, and stays');
+  }
   await again.keyboard.press('3');
   await again.waitForTimeout(300);
   ok(/#search$/.test(again.url()), 'key 3 opens Search, and the address names the tab');

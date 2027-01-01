@@ -64,9 +64,9 @@ async function firstStart() {
   });
   await page.click('.tab[data-root=feed]'); await wait(500);
   ok(/Read authors and journals in Search/.test(await page.textContent('.view-feed .empty-text')) && !/Search logic/.test(await page.textContent('.view-feed .empty-text')), 'an empty Public library: papers come from your network');
-  ok(await shown(page, '.view-feed .labels-top, .view-feed .fold-handle, .view-feed .feed-boxes, .view-feed .feed-net-btn') === 0, 'the Public library: no filters, no view buttons');
+  ok(await shown(page, '.view-feed .labels-top, .view-feed .drawer-btn, .view-feed .filter-tokens, .view-feed .feed-boxes, .view-feed .feed-net-btn') === 0, 'the Public library: no filters, no view buttons');
   await page.click('.tab[data-root=folders]'); await wait(900);
-  ok(await shown(page, '.view-folders .labels-top, .view-folders .fold-handle, .view-folders .feed-boxes') === 0, 'the Personal library: no chips, no timeline, no boxes button');
+  ok(await shown(page, '.view-folders .labels-top, .view-folders .drawer-btn, .view-folders .filter-tokens, .view-folders .feed-boxes') === 0, 'the Personal library: no chips, no timeline, no boxes button');
   ok(await shown(page, '.view-folders .pcard') === 2 && await shown(page, '.view-folders .shelf-box') === 0, 'its papers one by one');
   const first = page.locator('.view-folders .pcard', { hasText: 'Owl sight' }).first();
   ok(await first.evaluate((c) => [...c.querySelectorAll('.pcard-tags > .ltag')].every((k) => getComputedStyle(k).display === 'none')), 'a paper\u2019s keywords are not shown');
@@ -119,7 +119,7 @@ async function firstStart() {
   ok(await page.evaluate(() => TESS.views.mode() === 'advanced' && !document.body.classList.contains('is-simple') && TESS.store.getMeta('app_mode', '') === 'advanced'), 'the menu: Advanced');
   ok(await tabs(page) === 'Personal library|Public library|Search logic|My network', 'the tab is Search logic again');
   ok(/Advanced version/.test(await page.textContent('#toasts')) && await page.$('#toasts .toast-action'), 'said, with Undo');
-  ok(await shown(page, '.view-folders .fold-handle') === 1 && await shown(page, '.view-folders .feed-boxes') === 1, 'the chips, the timeline and the boxes button are back');
+  ok(await shown(page, '.view-folders .drawer-btn') === 1 && await shown(page, '.view-folders .feed-boxes') === 1, 'the chips, the timeline and the boxes button are back');
   ok(await shown(page, '.view-folders .shelf-box') > 0, 'and the boxes, as they were set');
   ok(await page.evaluate(() => TESS.store.concepts().length === 1 && TESS.store.tagCounts().length === 4), 'the keywords and the Concept (with its own keyword) were kept');
   const adv = await menu(page, 'folders');
@@ -214,7 +214,7 @@ async function network() {
   await page.click('.tab[data-root=feed]'); await wait(2500);
   const pub = page.locator('.view-feed .pcard', { hasText: 'A paper Bob shared' }).first();
   ok(await pub.count() === 1 && /Bob Barnowl/.test(await pub.locator('.pcard-tags').textContent()), 'the Public library: the paper Bob shared, and who shared it');
-  ok(await shown(page, '.view-feed .labels-top, .view-feed .fold-handle') === 0, 'no filters over it');
+  ok(await shown(page, '.view-feed .labels-top, .view-feed .drawer-btn, .view-feed .filter-tokens') === 0, 'no filters over it');
   // the share box: your note, send, share, other apps; not who opens your whole library
   await page.click('.tab[data-root=folders]'); await wait(700);
   await page.evaluate(() => { const r = TESS.store.all({})[0]; TESS.views.back(); void r; });

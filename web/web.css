@@ -30,9 +30,7 @@ body.is-wide .tabbar:not(.tabbar-left) .tab[data-root="library"], body.is-wide .
 body.is-wide #views .chipcol.is-pinned:not(.is-hidden) { display: flex; flex-direction: column; overflow: hidden; }
 /* its name is for screen readers: the tabs under both columns say which library this is, and the two search boxes line up */
 .chipcol-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.chipcol > .ribbon { padding-right: 12px; }
-.chipcol .labels-top.filter-panel { padding-top: 12px; }
-.chipcol .fold-handle, .chipcol .search-kw-row { flex: none; }
+.chipcol .search-kw-row { flex: none; }
 /* searching, side by side: the Concept trees and the keywords on one grid (columns set by views.js, rows a chip high) */
 .chipcol .label-cloud.grid-on { display: grid !important; grid-template-columns: repeat(var(--gcols, 3), minmax(0, 1fr)); grid-auto-rows: 26px;
   grid-auto-flow: row dense; column-gap: 10px; row-gap: 0; align-items: center; justify-items: start; }
@@ -40,15 +38,8 @@ body.is-wide #views .chipcol.is-pinned:not(.is-hidden) { display: flex; flex-dir
 .chipcol .grid-on .chip-tree { margin-left: 8px; }
 .chipcol .grid-on .chip-tree-line { height: 26px; min-height: 0; }
 .chipcol .grid-on .label-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chipcol .fold-handle .fold-btn, .chipcol .fold-handle.has-topics .fold-btn { display: none; }
-.chipcol .labels-top.filter-panel { flex: 1 1 auto; min-height: 0; max-height: none; border-bottom: 0; }
-.chipcol .labels-top.filter-panel.is-open { display: flex; flex-direction: column; }
+
 /* the chips fill the column down to its tabs (on a phone their window is a third of the screen) */
-.chipcol .labels-inner, .chipcol .labels-inner > .label-cloud:not(.year-row), .chipcol .feed-filters, .chipcol .filter-secs { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
-.chipcol .labels-inner > .label-cloud { gap: 0; }
-.chipcol .labels-inner > .lib-pager, .chipcol .labels-inner > .year-row, .chipcol .labels-inner > :not(.label-cloud):not(.feed-filters), .chipcol .labels-inner > .year-row { flex: none; }
-.chipcol .kw-pages { height: auto !important; flex: 1 1 auto; min-height: 0; }
-.chipcol .kw-page { height: auto; max-height: none !important; }
 /* wide: every screen fills its column; on a very wide window papers stop at 1120px, in the middle, and an abstract at a
    comfortable line */
 body.is-wide .view-body > *, body.is-wide .lib-head > *, body.is-wide .footer-bar > * { max-width: 1120px; margin-left: auto; margin-right: auto; }
@@ -115,3 +106,15 @@ html.is-iphone.is-standalone[data-theme="day"] body::before { content: ''; posit
   .sheet-grip { display: none; }
   .dialog { max-width: 420px; border: 1px solid var(--line); }
 }
+
+/* a library's filters: inside the page's frame on a narrower window; docked in the left column on a wide screen, whose
+   button puts the whole column away (the papers then take the full width, and the four tabs stand together) */
+@media (min-width: 1000px) { body:not(.is-wide) .drawer { left: calc(50% - 390px); right: calc(50% - 390px); } }
+.drawer-panel.is-docked { flex: 1 1 auto; }
+.drawer-panel.is-docked .drawer-shut, .drawer-panel.is-docked .drawer-grip { display: none; }
+.drawer-panel.is-docked > .drawer-find { padding-left: 12px; }
+.drawer-panel.is-docked .drawer-show { padding: 0 6px; background: none; color: var(--text-2); font-weight: 500; cursor: default; }
+body.is-wide.is-left-shut { --left: 0px; }
+body.is-wide.is-left-shut #views .view.is-pinned, body.is-wide.is-left-shut .tabbar.tabbar-left:not([hidden]) { display: none !important; }
+body.is-wide.is-left-shut .tabbar:not(.tabbar-left) .tab[data-root="library"], body.is-wide.is-left-shut .tabbar:not(.tabbar-left) .tab[data-root="network"] { display: flex; }
+body.is-wide.is-left-shut .view > .ribbon { max-width: none; }

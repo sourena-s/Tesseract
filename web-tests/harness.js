@@ -77,16 +77,14 @@ async function pullToRefresh(page) {
 }
 module.exports.pullToRefresh = pullToRefresh;
 
-/** Drags the split knob of view v (e.g. '.view-folders') up (dir -1) or down (dir 1) by px (160 unless given): the split
- * goes where the finger lets go (near the top it folds, near the bottom the chips alone). */
-async function dragFold(page, v, dir, px) {
-  const b = await page.$eval(v + ' .fold-handle .split-knob', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-  const d = dir * (px || 160);
-  await page.mouse.move(b.x, b.y); await page.mouse.down();
-  await page.mouse.move(b.x, b.y + d / 4, { steps: 3 }); await page.mouse.move(b.x, b.y + d, { steps: 8 });
-  await page.mouse.up();
+/** A library's filters (its drawer at the left): opened, or closed. v: '.view-folders' or '.view-feed'. */
+async function filters(page, v, open) {
+  const is = await page.$eval(v + ' .drawer', (d) => d.classList.contains('is-on'));
+  if (is === (open !== false)) return;
+  await page.click(v + (is ? ' .drawer-shut' : ' .drawer-btn'));
+  await page.waitForTimeout(350);
 }
-module.exports.dragFold = dragFold;
+module.exports.filters = filters;
 
 /** A member signed in to the network (for openApp: Object.assign({ ... }, MEMBER)), and the way to My network's Graph subtab. */
 const MEMBER = {
@@ -101,10 +99,4 @@ async function openGraph(page) {
   await page.click('.view-network .net-tabs [data-section=graph]'); await page.waitForTimeout(900);
 }
 module.exports.openGraph = openGraph;
-/** Folds view v's chips away, or (folded) opens them in between: by dragging a grip (a tap on a grip does nothing). */
-async function splitTap(page, v) {
-  const open = await page.$eval(v + ' .fold-handle', (f) => f.classList.contains('is-open'));
-  await dragFold(page, v, open ? -1 : 1, open ? 900 : 140);
-  await page.waitForTimeout(150);
-}
-module.exports.splitTap = splitTap;
+
