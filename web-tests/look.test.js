@@ -10,6 +10,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
+const { filters } = require('./harness');
 
 const APP = path.join(__dirname, '..', 'docs', 'app');
 let passed = 0, failed = 0;
@@ -62,7 +63,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const paper = await box(page, '.view-folders');
   ok(paper.width > col.width * 1.2 && Math.abs(paper.x - col.width) < 2, 'the papers on the wider side: ' + col.width + ' / ' + paper.width);
   const star = await box(page, '.chipcol .star-pick'), chip = await box(page, '.chipcol .label-chip');
-  ok(chip.y >= star.y + star.height, 'the first chips clear of the stars button');
+  ok(chip.y + chip.height < star.y && star.y > 700, 'the stars at the foot of the filters');
   await page.locator('.view-folders .ribbon-menu').click(); await page.waitForTimeout(400);
   const over = await box(page, '.overlay-sheet'), sheet = await box(page, '.sheet');
   ok(over.x === 0 && over.width === 1440, 'the menu dims the whole window: ' + over.x + ', ' + over.width);
@@ -81,6 +82,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const cs = colours.map((x) => x.split(':')[1]);
   ok(cs.length >= 5 && new Set(cs).size === cs.length, 'every Concept a colour of its own: ' + colours.join(' '));
   ok(colours.indexOf('Dementia:#17b8a0') >= 0 && colours.indexOf('Sleep:#f5b52a') >= 0, 'the first of each keeps the colour it had');
+  await filters(page, '.view-folders');
   // a Concept's window: names on one line, the Concept's name at its left edge
   const g = await page.locator('.view-folders .label-chip.is-concept', { hasText: /^Genomics$/ }).first().boundingBox();
   await page.mouse.move(g.x + 10, g.y + 8); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); await page.waitForTimeout(500);
@@ -89,10 +91,11 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   ok(await page.$eval('.concept-window .tree-concept', (x) => x.getBoundingClientRect().left - x.closest('.concept-window').getBoundingClientRect().left) < 16, 'no branch before the Concept');
   await page.click('.concept-window .cw-close'); await page.waitForTimeout(200);
   // searching: a keyword under its Concept is not cut in two
-  await page.fill('.view-folders .search-input', 'geno'); await page.waitForTimeout(800);
+  await page.fill('.view-folders .drawer-find .search-input', 'geno'); await page.waitForTimeout(800);
   const cut = await page.$$eval('.view-folders .chip-tree .label-chip', (n) => n.filter((c) => c.textContent.indexOf(' ') < 0 && c.getBoundingClientRect().height > 26).map((c) => c.textContent));
   ok(cut.length === 0, 'no word cut in two: ' + cut.join());
-  await page.fill('.view-folders .search-input', '');
+  await page.fill('.view-folders .drawer-find .search-input', '');
+  await filters(page, '.view-folders', false);
   // the subtabs fit
   await page.click('.tab[data-root=library]'); await page.waitForTimeout(600);
   const tabs = await page.$$eval('.view-library .search-tabs button', (n) => n.map((b) => b.textContent + ':' + (b.scrollWidth > b.clientWidth)));
@@ -114,13 +117,6 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await page.reload(); await page.waitForSelector('.view-folders'); await page.waitForTimeout(1500);
   const lm = await page.evaluate(() => JSON.parse(TESS.store.getMeta('label_colours', '{}')));
   ok(lm.sleep === sleepWas && lm.amyloid !== lm.sleep && lm.tau !== lm.gwas, 'keywords on one paper in different colours: ' + JSON.stringify(lm));
-  // a tap on a grip: right under the last chip; again: the bottom of the screen; again: back under the chips
-  const split = () => page.evaluate(() => { const v = document.querySelector('.view-folders'), p = v.querySelector('.labels-top').getBoundingClientRect(); const b = Math.max.apply(null, [...v.querySelectorAll('.kw-page1 .label-chip')].map((c) => c.getBoundingClientRect().bottom)); const least = parseInt(v.style.getPropertyValue('--rails'), 10); return { over: p.height <= least + 1 ? Math.round(p.bottom - b) : 0, gap: Math.round(p.bottom - b), full: v.classList.contains('split-full') }; });
-  const grip = page.locator('.view-folders .split-knob.is-right');
-  await grip.click(); await page.waitForTimeout(400); let sp = await split();
-  ok(!sp.full && sp.gap >= 0 && sp.gap <= Math.max(14, sp.over), 'a tap on a grip: no more room under the chips than the sliders need: ' + JSON.stringify(sp));
-  await grip.click(); await page.waitForTimeout(400); ok((await split()).full, 'again: the bottom of the screen');
-  await grip.click(); await page.waitForTimeout(400); sp = await split(); ok(!sp.full && sp.gap <= Math.max(14, sp.over), 'again: back under the chips');
   // the Public library: the last month first, then what was chosen
   const at = () => page.$eval('.view-feed .time-span .lib-span-knob-word', (k) => k.textContent);
   await page.click('.tab[data-root=feed]'); await page.waitForTimeout(400); ok(await at() === '1 mo', 'the Public library starts at the last month');

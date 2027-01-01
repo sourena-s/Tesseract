@@ -395,7 +395,7 @@
   }
 
   /**
-   * The view switch on the split line, in both libraries: its icon shows the view (the boxes, compact by author and
+   * The view switch beside the search, in both libraries: its icon shows the view (the boxes, compact by author and
    * date; or the papers one by one, newest first: a stopwatch with an arrow pointing down), not a colour.
    */
   /**

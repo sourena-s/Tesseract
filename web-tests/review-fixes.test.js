@@ -9,7 +9,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { chromium, devices } = require('playwright');
-const { openApp, MEMBER, openGraph } = require('./harness');
+const { filters, openApp, MEMBER, openGraph } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -56,9 +56,6 @@ async function phone() {
   // ---- a Journals chip: the journals you read are read once, not once per paper
   const chip = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const fold = document.querySelector('.view-feed .split-knob');
-    if (fold.getAttribute('aria-expanded') !== 'true') fold.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-    await wait(300);
     const c = document.querySelector('.view-feed .kw-page2 .label-chip');
     if (!c) return null;
     window.__follows = 0;
@@ -372,10 +369,11 @@ async function networkInPublic() {
   ok(/Public library/.test(await page.textContent('.rg-use')) && await page.evaluate(() => !!TESS.store.getMeta('public_network', '')), 'Use this network in the Public library: chosen, kept on this device');
   await page.evaluate(() => TESS.views.back()); await page.waitForTimeout(300);
   await page.click('.tab[data-root=feed]'); await page.waitForTimeout(900);
-  ok(await page.isVisible('.view-feed .feed-net-btn'), 'the Public library: a network button beside the search');
+  await filters(page, '.view-feed');
+  ok(await page.isVisible('.view-feed .feed-net-btn'), 'the Public library: a network button in the filters');
   await page.click('.view-feed .feed-net-btn'); await page.waitForTimeout(600);
   ok(await page.isVisible('.view-feed .feed-net-graph') && !(await page.$$eval('.view-feed .labels-top .label-chip', (n) => n.filter((x) => x.offsetParent).length)), 'tapped: the network in place of the chips');
-  ok(await page.evaluate(() => { const g = (s) => getComputedStyle(document.querySelector('.view-feed .lib-span' + s)).display; return getComputedStyle(document.querySelector('.view-feed .lib-pager')).display === 'none' && g('.is-left') !== 'none'; }), 'the topics\u2019 dots gone, the timeline kept');
+  ok(await page.evaluate(() => { const g = (s) => getComputedStyle(document.querySelector('.view-feed .lib-span' + s)).display; return getComputedStyle(document.querySelector('.view-feed .topic-tab')).visibility === 'hidden' && g('.is-left') !== 'none'; }), 'the topics gone, the timeline kept');
   const red = await page.$$eval('.view-feed .feed-net-node.has-papers text', (n) => n.map((x) => x.textContent));
   ok(red.join() === 'Strix', 'the authors with papers here in red: ' + red);
   await page.locator('.view-feed .feed-net-node.has-papers').first().click(); await page.waitForTimeout(500);

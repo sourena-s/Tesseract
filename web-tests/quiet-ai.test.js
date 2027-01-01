@@ -1,11 +1,11 @@
 /*
  * The pen's form asks every AI set up which of your keywords and Concepts (by name) fit the paper, with a bar while
  * they answer, and switches their picks on. Messages that only confirm are hidden for now, tooltips too; messages
- * that say why something did not work still show. The grip tapped twice says how it works.
+ * that say why something did not work still show.
  * Run: node web-tests/quiet-ai.test.js   (needs Playwright)
  */
 'use strict';
-const { openApp, splitTap } = require('./harness');
+const { openApp } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -93,17 +93,6 @@ async function quiet() {
   ok(/Undo/.test(await page.evaluate(() => document.getElementById('toasts').textContent)), 'a message with a button shows');
   ok(await page.evaluate(() => !document.querySelector('[title]')), 'no tooltips');
   ok(await page.evaluate(() => { const e = TESS.dom.h('button', { title: 'Edit' }); return !e.title && e.getAttribute('aria-label') === 'Edit'; }), 'a tooltip\u2019s words kept for screen readers');
-  // the toggle, tapped: folds and opens (no hint any more)
-  await page.evaluate(() => TESS.store.importRefs([TESS.model.normalizeRef({ type: 'article', title: 'A', doi: '10.4444/a', tags: ['Sleep'] })]));
-  await page.click('.tab[data-root=library]'); await page.waitForTimeout(300); await page.click('.tab[data-root=folders]'); await page.waitForTimeout(600);
-  const grip = page.locator('.view-folders .split-knob:visible').first();
-  if ((await grip.getAttribute('aria-expanded')) !== 'true') { await splitTap(page, '.view-folders'); await page.waitForTimeout(300); }
-  await grip.click(); await page.waitForTimeout(300);
-  ok((await page.getAttribute('.view-folders .split-knob', 'aria-expanded')) === 'true', 'a tap on a grip: nothing');
-  await splitTap(page, '.view-folders'); await page.waitForTimeout(300);
-  ok((await page.getAttribute('.view-folders .split-knob', 'aria-expanded')) === 'false', 'dragged up: folded');
-  await splitTap(page, '.view-folders'); await page.waitForTimeout(300);
-  ok((await page.getAttribute('.view-folders .split-knob', 'aria-expanded')) === 'true' && !(await page.$('.view-folders .fold-hint')), 'again: open, no hint');
   ok(!app.errors.length, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();
 }

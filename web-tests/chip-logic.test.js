@@ -4,7 +4,7 @@
  * Run: node web-tests/chip-logic.test.js
  */
 'use strict';
-const { openApp } = require('./harness');
+const { filters, openApp } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -37,7 +37,8 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
     await pageTo(v); await wait(600);
     if (v === '.view-folders' && await page.$(v + ' .view-body .shelf-box')) { await page.click(v + ' .feed-boxes'); await wait(600); }
     const L = v + ' .chip-logic-btn';
-    ok(await page.isVisible(L) && await page.getAttribute(L, 'data-icon') === (v === '.view-folders' ? 'logic-or' : 'logic-and'), v + ': the logic button beside the view switch');
+    await filters(page, v);
+    ok(await page.isVisible(L) && await page.getAttribute(L, 'data-icon') === (v === '.view-folders' ? 'logic-or' : 'logic-and'), v + ': the logic button in the filters');
     await tapChip(v, 'Dementia'); await tapChip(v, 'Eyes');
     if (v === '.view-folders') {
       const or = await titles(v);
@@ -54,6 +55,7 @@ function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' +
       await page.click(L); await wait(500);
       await tapChip(v, 'Dementia'); await tapChip(v, 'Eyes');
     }
+    await filters(page, v, false);
   }
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();

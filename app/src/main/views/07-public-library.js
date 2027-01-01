@@ -5,25 +5,14 @@
   function buildFeed() {
     var body = h('div.view-body.paper-list', { role: 'list' });
     var feedQuery = '';
-    // beside the menu: Filter (shows or hides the filters), check for new papers, and switch every filter off
-    var filterOpen = false;
-    // (an author tapped in the network filters only while the network shows: folded away, every paper again; it once
-    // stayed, unseen, and the Public library showed one author's papers whatever was refreshed)
-    var splitFull = false;   // the split all the way down: the chips alone
-    function setSplit(open, full) {
-      filterOpen = open; splitFull = open && full;
-      if (!filterOpen && netPick) { netPick = null; draw(lastItems, lastWaiting); return; }
-      drawLabels(lastItems);
-    }
-    // a tap: folded up opens to the middle; the middle folds up; all the way down comes back to the middle
-    var fold = foldHandle(function () { setSplit(!filterOpen || splitFull, false); }, ['Keywords', 'Journals', 'Authors'], guard(function (i) {
-      // a topic's dot: that page's chips, and the boxes by it
+    // a topic's tab: that page's chips, and the boxes by it
+    function pickPage(i) {
       if (i === feedPage) return;
       var pg = feedPagesNow;
       if (pg && pg.isConnected && pg.clientWidth && pg.slideTo) { pg.slideTo(i); return; }
-      feedPage = i;   // the filters folded away: the papers alone
-      draw(lastItems, lastWaiting, true, true);
-    }));
+      feedPage = i;
+      draw(lastItems, lastWaiting);
+    }
     // pulled down at the top of the papers: a yellow circle turns in the space opened above them while every author,
     // journal and keyword you read is searched online (as the menu's Check for new papers now)
     function refreshAll() {
@@ -47,16 +36,15 @@
       // start and its end; while searching it turns on by itself
       if (state === 'busy') cube.spin(); else { cube.stop(); cube.draw(Math.min(1, px / PULL_MAX) * Math.PI / 2); }
     }
-    // on the split line: the papers one by one, or in boxes by the filter page shown
+    // beside the search: the papers one by one, or in boxes by the filter page shown
     var boxView = S.getMeta('public_boxes', '') === '1', pageTimer = null;
     var boxBtn = D.iconButton('groups', 'Show the papers in boxes', guard(function () {
       boxView = !boxView; S.setMeta('public_boxes', boxView ? '1' : ''); draw(lastItems, lastWaiting); body.scrollTop = 0;
     }), 'feed-boxes');
-    // beside it: the network chosen in the reading network (if any), shown in place of the chips and their topics
+    // in the filters: the network chosen in the reading network (if any), shown in place of the chips and their topics
     var netOn = S.getMeta('public_net_on', '') === '1', netPick = null;
     var netBtn = D.iconButton('network', 'Show the network', guard(function () {
       netOn = !netOn; netPick = null; S.setMeta('public_net_on', netOn ? '1' : '');
-      if (netOn) filterOpen = true;
       draw(lastItems, lastWaiting); body.scrollTop = 0;
     }), 'feed-net-btn');
     var logicBtn = logicButton(function () { draw(lastItems, lastWaiting); body.scrollTop = 0; });
@@ -69,8 +57,7 @@
       if (ask.input(q)) { kwRow.update(''); if (feedQuery) { feedQuery = ''; render(); } return; }   // /api first: a question to the AI
       feedQuery = q; kwRow.update(q); render();
     }, function () { openMainMenu(); }, 'Menu',
-      [netBtn, logicBtn, fold.chipAll]);
-    fold.alls.appendChild(boxBtn);   // on the split line, in its middle
+      [boxBtn]);
     // a search that starts with /api: the AI is asked which of the papers here fit (all that are stored, not only
     // those drawn so far)
     var askItems = {};   // by key: the papers it was asked about
@@ -121,11 +108,12 @@
     function startSpan() { return demo || root.__feedAnyTime ? 0 : 31; }
     var feedSpan = spanSlider(spanAt(startSpan()), function (i) { if (SPANS[i][0] === within) return; within = SPANS[i][0]; draw(lastItems, lastWaiting); body.scrollTop = 0; });
     // the chips on top, then how recent, just above the papers
-    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', fold.pager, cloud, timeRow), feedSpan.node);
-    // a tap or a hold on an empty place among the chips: the split all the way down, then all the way up
-    emptyTapSplits(labelsBox, function () { if (!chipsAway) fold.toggle(); });
-    var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, ask.node, labelsBox, fold.node, pullStrip, body);
-    fold.sizes(labelsBox, el, 'public_split_px', setSplit);
+    var labelsBox = h('div.labels-top.filter-panel', h('div.labels-inner', cloud, timeRow), feedSpan.node);
+    var chipQuery = '';   // typed in the filters' own search: the chips that match
+    var drawer = filterDrawer({ names: ['Keywords', 'Journals', 'Authors'], onPick: pickPage, onFind: function (t) { chipQuery = t; drawLabels(lastItems); },
+      tools: [netBtn, logicBtn], chips: labelsBox, clear: clearFilters });
+    top.node.insertBefore(drawer.btn, top.node.firstChild);
+    var el = h('section.view.view-feed.view-folders-like', top.node, kwRow.node, ask.node, drawer.tokens, pullStrip, body, drawer.node);
     var picked = [];       // chips switched on (every chip starts off, and nothing is filtered)
     picksFirst(body, function () {
       var p = {};
@@ -523,6 +511,7 @@
       netBtn.classList.toggle('is-on', netOn);
       netBtn.setAttribute('aria-pressed', netOn ? 'true' : 'false');
       // (the Simple version: no filters, boxes or network; they are hidden, and nothing is filtered: see draw)
+      drawer.panel.classList.toggle('is-net', netOn && !simple());
       el.classList.toggle('is-net', netOn && !simple());
       if (netOn && !simple()) { cloud.appendChild(netGraph(net, items)); paintPanel(); return; }
       var seen = {}, groups = { shared: [], published: [], journal: [], search: [] };
@@ -578,8 +567,8 @@
             onclick: guard(function () {
               if (held) { held = false; return; }   // the click that ends a hold
               if (onTap) { onTap(src.key); return; }
-              // among the matches of the search: the search box empties and this chip alone is on
-              if (found) { top.set(''); feedQuery = ''; kwRow.update(''); picked = withLeavesP([src.key]); activeAt = i; headMemo = null; render(); body.scrollTop = 0; return; }
+              // among the matches of the filters' search: that search empties and this chip alone is on
+              if (found) { drawer.clearFind(); chipQuery = ''; picked = withLeavesP([src.key]); activeAt = i; headMemo = null; render(); body.scrollTop = 0; return; }
               // on or off; on a page other than the one that filters, that filter goes and this chip alone is on
               if (activeAt !== i) { picked = []; activeAt = i; on = false; }
               // a Concept: its leaves come on with it and go with it
@@ -649,8 +638,12 @@
       items.forEach(function (x) { for (var i = 0; i < 3; i++) filedUnder(x, i, true).forEach(function (f) { used[f.key] = (used[f.key] || 0) + 1; }); });
       function mostFirst(a, b) { return (used[b.key] || 0) - (used[a.key] || 0); }
       cons.sort(mostFirst); tags.sort(mostFirst); groups.journal.sort(mostFirst); authors.sort(mostFirst);
-      var lists = [cons.concat(tags), groups.journal, authors];
-      var empty = ['No Concepts or keywords on these papers.', 'No journal here.', 'You do not read or follow any author yet. Find them with the search in Search logic.'];
+      tokenNames = {};
+      [cons, tags, groups.journal, authors].forEach(function (l) { l.forEach(function (t) { tokenNames[t.key] = t.name; }); });
+      var said = U.fold(chipQuery || '').trim();
+      function fits(t) { return !said || U.fold(t.name).indexOf(said) >= 0; }
+      var lists = [cons.concat(tags), groups.journal.filter(fits), authors.filter(fits)];
+      var empty = said ? ['', 'No journal has these letters.', 'No author has these letters.'] : ['No Concepts or keywords on these papers.', 'No journal here.', 'You do not read or follow any author yet. Find them with the search in Search logic.'];
       var secs = lists.map(function (list, i) {
         return section(PAGE_NAMES[i], i === 0 ? wordChips(cons, tags) : list.length ? chipsOf(list, i) : [h('p.kw-hint', empty[i])], list, i);
       });
@@ -665,7 +658,7 @@
         // a keyword spelled exactly as a Concept: merged into it (the Concept's chip stands for both)
         tags = tags.filter(function (t) { return !same[t.key]; });
         tags.forEach(function (t) { tagAt[t.key] = t; });
-        var q = U.fold((chipsAway ? chipQuery : feedQuery) || '').trim();   // (side by side: the chips' own search box)
+        var q = said;   // (trees and keywords from three letters on)
         if (q.length < 3 || simple()) {
           // the Concepts only, each one chip (its tree in a window when tapped or held), then No concept
           var row = chipsOf(cons, 0);
@@ -694,13 +687,12 @@
       }
       var pages = h('div.kw-pages.feed-pages', secs.map(function (sec, i) { return holdHead(h('div.kw-page' + (i ? '.kw-page' + (i + 1) : '.kw-page1'), sec)); }));
       if (feedPage < 0) feedPage = 0;
-      fold.label(PAGE_NAMES[feedPage]);
+      drawer.label(PAGE_NAMES[feedPage]);
       pages.addEventListener('scroll', function () {
         var i = Math.round(pages.scrollLeft / (pages.clientWidth || 1));
         if (i === feedPage || i < 0 || i >= secs.length) return;
         feedPage = i;
-        kwRow.node.classList.toggle('is-muted', (filterOpen || chipsAway) && i === 0 && !simple());
-        fold.label(PAGE_NAMES[i]);
+        drawer.label(PAGE_NAMES[i]);
       }, { passive: true });
       // once the strip has stopped (drawing mid-swipe would stop it): the papers below follow the page; the chips
       // stay as they are (they do not change with the page), so nothing flashes
@@ -712,7 +704,7 @@
         if (picked.length || within || (boxView && !feedQuery)) draw(lastItems, lastWaiting, true, true);
       }));
       feedPagesNow = pages;
-      fold.allFrom(function () { var pg = !(netOn && !simple()) && feedPagesNow && feedPagesNow.children[feedPage]; return pg ? pg.querySelector('.filter-all') : null; });
+      drawer.allFrom(function () { var pg = !(netOn && !simple()) && feedPagesNow && feedPagesNow.children[feedPage]; return pg ? pg.querySelector('.filter-all') : null; });
       // each chip's colour: how many of these papers have it (No concept stays grey)
       Array.prototype.forEach.call(pages.children, function (pg) { heatChips([pg], function (k) { return used[k]; }, function (k) { return k === NONE_P; }); });
       cloud.appendChild(h('div.feed-filters', h('div.filter-secs', pages)));
@@ -723,10 +715,9 @@
       if (startAt) { toPage(); if (!pages.clientWidth) root.setTimeout(toPage, 0); }
       paintPanel();
     }
-    /** The filters' frame as things stand: open or folded, the buttons beside the search, the pull circle. */
+    /** What is on, the buttons beside the search, the pull circle. */
     function paintPanel() {
-      if (!filterOpen) splitFull = false;
-      fold.paint(filterOpen, (netOn ? !!netPick : picked.length) || within, splitFull && !chipsAway);
+      paintFilter();
       viewIcon(boxBtn, boxView);
       boxBtn.setAttribute('aria-pressed', boxView ? 'true' : 'false');
       boxBtn.setAttribute('aria-label', boxView ? 'Show the papers one by one' : 'Show the papers in boxes by ' + PAGE_TITLES[feedPage < 0 ? 0 : feedPage].toLowerCase());
@@ -734,33 +725,32 @@
       if (refreshing) paintPull(PULL_REST, 'busy');
       else if (pullBusy) paintPull(0, 'back');
       D.clear(timeRow);
-      labelsBox.hidden = false;
-      var open = filterOpen || chipsAway;   // (in the left column of a wide screen: always open)
-      if (chipsAway) fold.paint(true, (netOn ? !!netPick : picked.length) || within);
-      labelsBox.classList[open ? 'add' : 'remove']('is-open');
-      el.classList.toggle('has-filter-open', open && !chipsAway);
-      el.classList.toggle('split-full', open && splitFull && !chipsAway);
-      labelsBox.setAttribute('aria-hidden', open ? 'false' : 'true');
-      if ('inert' in labelsBox) labelsBox.inert = !open;
-      kwRow.node.classList.toggle('is-muted', open && feedPage <= 0 && !simple());
     }
-    // a wide screen: the chips and their sliders go to the left column, the papers fill this one
-    var chipsAway = false, chipBar = null, chipQuery = '';
+    var tokenNames = {};
+    /** What is on now, for the row under the search and the button's count: the chips (many: as one) or the network's author, and how recent. */
+    function paintFilter() {
+      var on = [], picks = simple() || netOn ? [] : picked.filter(function (k) { return !absorbedP(k); });
+      function again() { draw(lastItems, lastWaiting); body.scrollTop = 0; }
+      if (netOn && netPick && !simple()) on.push({ text: netName(netPick), off: function () { netPick = null; again(); } });
+      if (picks.length > 6) on.push({ text: plural(picks.length, ['keyword', 'journal', 'author'][activeAt] || 'chip'), n: picks.length, off: function () { picked = []; activeAt = -1; headMemo = null; again(); } });
+      else picks.forEach(function (k) { on.push({ text: k === NONE_P ? 'No concept' : tokenNames[k] || k.slice(2), off: function () {
+        var lv = leavesP(k);
+        picked = picked.filter(function (x) { return x !== k && !(lv && lv.keys.indexOf(x) >= 0); });
+        if (!picked.length) activeAt = -1;
+        headMemo = null; again();
+      } }); });
+      if (within && !simple()) { var t = SPANS[spanAt(within)][2]; on.push({ text: t.charAt(0).toUpperCase() + t.slice(1), time: true, off: function () { within = 0; feedSpan.paint(SPAN_ALL); again(); } }); }
+      drawer.state(on);
+    }
+    function netName(key) { var net = publicNet(), d = net && net.nodes.filter(function (x) { return nodeKey(x) === key; })[0]; return d ? displayName(d.name) : 'An author'; }
+    function clearFilters() {
+      picked = []; activeAt = -1; headMemo = null; netPick = null; within = 0; feedSpan.paint(SPAN_ALL);
+      draw(lastItems, lastWaiting); body.scrollTop = 0;
+    }
+    // a wide screen: the filters stand in the left column, the papers fill this one
     view.chipParts = {
-      away: function (col) {
-        chipsAway = true;
-        col.appendChild(h('p.chipcol-title', 'Public library'));
-        // a search box of its own above the chips (Concepts and keywords); the papers keep theirs on the right
-        if (!chipBar) chipBar = ribbon('Search Concepts and keywords', function (t) { chipQuery = t; drawLabels(lastItems); }, null);
-        col.appendChild(chipBar.node); col.appendChild(fold.node); col.appendChild(labelsBox);
-        drawLabels(lastItems);
-      },
-      home: function () {
-        chipsAway = false;
-        el.insertBefore(labelsBox, pullStrip); el.insertBefore(fold.node, pullStrip);
-        el.insertBefore(kwRow.node, el.firstChild); el.insertBefore(top.node, el.firstChild);
-        drawLabels(lastItems);
-      }
+      away: function (col) { col.appendChild(h('p.chipcol-title', 'Public library')); drawer.dock(col); drawLabels(lastItems); },
+      home: function () { drawer.undock(); drawLabels(lastItems); }
     };
 
     /** The Concepts a paper has: any of a Concept's keywords among its keyword tags, or in its title, abstract or journal. */
@@ -1220,6 +1210,7 @@
       }
       // new papers of this update first (whatever their date), then the rest by date; low priority at the bottom
       list.sort(function (a, b) { return (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0) || whenOf(b.at) - whenOf(a.at); });
+      drawer.count(list.length);
       if (!list.length) {
         var inTime = within && !plain ? SPANS[spanAt(within)][2] : '';
         body.appendChild(h('p.case-status.search-note', (feedQuery ? 'Nothing here matches \u201c' + feedQuery + '\u201d' + (waiting ? ' yet' : '') : inTime && !picked.length && !netPick ? 'No papers' : 'No papers for these choices') + (inTime ? ' in the ' + inTime : '') + '.'));
@@ -1341,14 +1332,8 @@
       if (sig !== shownSig || markedThisVisit) { shownSig = sig; markedThisVisit = false; render(); }
       if (S.follows().length) checkFeed(false);
     });
-    view.foldFilters = function () {
-      if (!filterOpen) return null;
-      var was = splitFull;
-      filterOpen = false;
-      if (netPick) { netPick = null; draw(lastItems, lastWaiting); } else drawLabels(lastItems);
-      return function () { filterOpen = true; splitFull = was; drawLabels(lastItems); };
-    };
     view.onHide = function () {
+      drawer.set(false);
       removeDoomed();   // saved papers swiped left leave your Personal library now
       S.setFeedState(null, 1, 0);
       S.setMeta('feed_updates', '[]');
@@ -1361,7 +1346,7 @@
     // S is another library now (the tour's examples, or yours again): nothing chosen, nothing marked, drawn from it
     view.reload = function () {
       picked = []; activeAt = -1; headMemo = null; feedPage = -1; within = startSpan(); feedSpan.paint(spanAt(within)); netPick = null;
-      filterOpen = false; boxView = S.getMeta('public_boxes', '') === '1';
+      drawer.set(false); boxView = S.getMeta('public_boxes', '') === '1';
       low = lowMap(); lowNow = {}; lowOpen = false; copiedNow = {}; openBoxes = {};
       shown = PAGE; noMore = false; loadingMore = false; refreshing = false;
       feedQuery = ''; top.set(''); ask.clear();

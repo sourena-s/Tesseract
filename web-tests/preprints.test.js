@@ -5,7 +5,7 @@
  * Run: node web-tests/preprints.test.js
  */
 'use strict';
-const { openApp } = require('./harness');
+const { openApp, filters } = require('./harness');
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
 const json = (o) => ({ status: 200, body: JSON.stringify(o) });
@@ -109,8 +109,8 @@ const ppr = (title, last, doi) => ({ source: 'PPR', title, doi, pubYear: '2024',
   // ---- names longer than the screen
   await page.evaluate(() => { const T = ['Genome-wide association study of late-onset neurodegenerative disease', 'Glymphaticclearanceandparavascularcerebrospinalfluidtransportofamyloid'];
     TESS.store.insert({ title: 'Long names', authors: ['A B'], year: 2025, tags: T }); TESS.store.setConcepts([{ name: 'Genomics and related fields of human disease research', words: ['Genomics and related fields of human disease research'].concat(T) }]); });
-  await page.click('.tab[data-root=folders]'); await wait(500); await page.fill('.view-folders .search-input', 'genom'); await wait(900);
-  const out = await page.evaluate(() => [...document.querySelectorAll('.view-folders .label-chip, .view-folders .ltag')].filter((e) => { const r = e.getBoundingClientRect(), p = e.closest('.kw-page'); const pr = p && p.getBoundingClientRect(); if (!r.width || (pr && (pr.left > 5 || pr.right < 5))) return false; return r.right > innerWidth; }).map((e) => e.textContent));
+  await page.click('.tab[data-root=folders]'); await wait(500); await filters(page, '.view-folders'); await page.fill('.view-folders .drawer-find .search-input', 'genom'); await wait(900);
+  const out = await page.evaluate(() => [...document.querySelectorAll('.view-folders .label-chip, .view-folders .ltag')].filter((e) => { const r = e.getBoundingClientRect(), p = e.closest('.kw-page'); const pr = p && p.getBoundingClientRect(); if (!r.width || (pr && (pr.left > 200 || pr.right < 60))) return false; return r.right > (p ? e.closest('.drawer-panel').getBoundingClientRect().right : innerWidth); }).map((e) => e.textContent));
   ok(out.length === 0 && await page.$('.view-folders .chip-tree .label-chip'), 'no chip or keyword past the screen: ' + out.join());
   ok(app.errors.length === 0, 'no page errors: ' + app.errors.join(' | '));
   await app.browser.close();

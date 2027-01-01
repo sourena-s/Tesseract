@@ -517,6 +517,7 @@
       ['path', { d: 'M14.4 9.3 4.2 19.8' }], ['path', { d: 'M11 20.3c1-.7 2-.7 3 0s2 .7 3 0' }]],
     // a rolled scroll
     scroll: [['path', { d: 'M8 4.5h9a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-1V17a2.5 2.5 0 0 1-2.5 2.5H7a2.5 2.5 0 0 1-2.5-2.5v-1H8z' }], ['path', { d: 'M10.5 10.5h3M10.5 13.5h3' }]],
+    sidebar: [['rect', { x: 3.5, y: 4.5, width: 17, height: 15, rx: 2.5 }], ['path', { d: 'M9.5 4.5v15M5.9 8h1.3M5.9 11h1.3' }]],
     menu: [['path', { d: 'M4 7h16M4 12h16M4 17h16' }]],
     // levels: three steps, each further in
     levels: [['path', { d: 'M3 6h9M7 12h9M11 18h9' }], ['circle', { cx: 4.5, cy: 12, r: .6 }]],

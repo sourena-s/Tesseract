@@ -9,7 +9,7 @@
 'use strict';
 const { chromium } = require('playwright');
 if (process.env.CHROME) { const launch = chromium.launch.bind(chromium); chromium.launch = (o) => launch(Object.assign({ executablePath: process.env.CHROME }, o || {})); }
-const { openApp, dragFold, splitTap } = require('./harness');
+const { openApp } = require('./harness');
 
 let passed = 0, failed = 0;
 function ok(c, label) { if (c) passed++; else { failed++; console.log('FAIL  ' + label); } }
@@ -77,10 +77,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 250));
   ok(await title() === 'Search', 'Back goes a step back');
   await next();
 
-  // ---- step 4: the topics, open
+  // ---- step 4: the filters' button, and the topics in them
+  await next();
+  ok(await title() === 'Filters' && await page.isVisible('.view-folders .drawer-btn'), 'step 4: the filters button');
+  await page.click('.view-folders .drawer-btn'); await wait(600);
+  ok(await tried() === true && await page.$('.view-folders .drawer.is-on'), 'tapped: open, and ticked');
   await next();
   ok(await title() === 'Topics' && await page.isVisible('.view-folders .kw-pages'), 'step 4: the topics are open');
-  const ringOn = await page.evaluate(() => { const a = document.querySelector('.tour-ring').getBoundingClientRect(), b = document.querySelector('.view-folders .kw-pages').getBoundingClientRect(); return Math.abs(a.top - b.top) < 12 && Math.abs(a.bottom - b.bottom) < 12; });
+  const ringOn = await page.evaluate(() => { const a = document.querySelector('.tour-ring').getBoundingClientRect(), b = document.querySelector('.view-folders .kw-pages').getBoundingClientRect(); return Math.abs(a.top - b.top) < 12 && Math.abs(a.bottom - b.top - 230) < 16; });
   ok(ringOn, 'the ring is around the topics');
   const chips = await page.$$eval('.view-folders .kw-page1 .label-chip.is-concept', (c) => c.map((x) => x.textContent));
   ok(chips.slice(0, 3).sort().join() === 'Life sciences,Neurodegeneration,Physics' && chips[3] === 'No concept', 'the example Concepts: ' + chips);
@@ -95,13 +99,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 250));
   const tick = await page.locator('.view-folders .lib-span-tick', { hasText: '1 mo' }).boundingBox();
   await page.mouse.click(tick.x + tick.width / 2, tick.y + tick.height / 2); await wait(700);
   ok(await tried() === true, 'the timeline moved: ticked');
-
-  // ---- step 6: the fold
-  await next();
-  ok(await title() === 'Screen split', 'step 6: the fold');
-  await splitTap(page, '.view-folders'); await wait(600);
-  ok(await tried() === true && !(await page.$('.view-folders .labels-top.is-open')), 'a grip dragged up: folded, and ticked');
-  ok(/Tap the dots.*Drag them/.test(await page.textContent('.tour-card, .tour')), 'the step says what a tap and a drag of a grip do');
 
   // ---- step 7: a paper, tapped and swiped (the Third-person library step is gone)
   await next();

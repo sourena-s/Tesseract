@@ -72,6 +72,8 @@ them, deploy by hand (this computer is signed in and linked to the project):
   (`aiPostFiles`), so they never pass through JavaScript; `pdfFullText` gives the text for services that take no PDF.
 - Asking the AI about chosen papers: the window is `08-ask-papers.js` (opened by `view.askAbout` from the choosing bar), the request
   `TESS.tagger.askPapers`; it and `findPapers` share `readPapers`. The Public library's cards are choosable for this only.
+- The filters of both libraries: `filterDrawer` in `08-filter-drawer.js` (over the papers, or docked in the left column of a wide
+  screen, `placeChips`); there is no split screen any more. `openDrawer` is a step for Back (`depthNow` in the browser part).
 - A preprint's published version: `offerPublished` (`08-published.js`) is called where a paper is opened, edited or added; the
   search is `TESS.records.findPublished`, the merge `S.intoPublished`. What was answered is in the setting `published_asks`.
 - `supabase/migrations`: one new migration per server change; a changed SQL function is redefined in full there.

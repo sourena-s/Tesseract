@@ -97,8 +97,6 @@ body.has-tabs #toasts { padding-bottom: 150px; }
 /* folders */
 
 
-
-
 .folders { padding: 2px 0 8px; border-bottom: 1px solid var(--line); }
 .folder { display: flex; align-items: center; width: 100%; min-height: 50px; padding: 6px 16px; }
 .folder:active { background: var(--surface); }
@@ -603,8 +601,6 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 .view-folders, .view-feed { --shelf-ink: #F4F1EA; --shelf-sub: #D2CDC3; --shelf-label: #8E8A82; --shelf-line: #26262A; }
 
 
-
-
 .bookcase { background: #000; }
 .shelf { position: relative; padding: 22px 0 0; }
 
@@ -615,10 +611,6 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 .shelf { display: flex; flex-direction: column; }
 
 
-
-
-
-
 /* a book: a plain rectangle, title from the top left, author and year in the bottom right corner */
 .book { position: relative; flex: none; display: flex; flex-direction: column; width: 236px; height: 56px; margin-top: 3px; padding: 6px 10px 5px 12px; text-align: left; border-radius: 1px;
   background: var(--leather); color: var(--shelf-ink); transition: opacity 0.12s; }
@@ -626,9 +618,6 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 .book:active { opacity: 0.75; }
 .book.is-fresh::after { content: ''; position: absolute; right: 7px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--amber); }
 .book:focus-visible { outline: 1px solid var(--shelf-ink); outline-offset: 2px; }
-
-
-
 
 
 .case-status { color: var(--shelf-sub); }
@@ -650,9 +639,6 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 .pick-all { margin-right: 4px; }
 .pick-move { display: inline-flex; align-items: center; margin-right: 2px; }
 .pick-move .icon { margin-right: 6px; }
-
-
-
 
 
 .org-list { margin-top: 8px; }
@@ -693,13 +679,6 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 .org-timing { margin: 2px 0 0; font-size: var(--fs-s); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .org-log { margin: 8px 0; padding: 0 0 0 18px; font-size: var(--fs-s); color: var(--text-2); }
 .org-log li { margin: 2px 0; }
-
-
-
-
-
-
-
 
 
 .sender-note { margin: 0 0 8px; padding: 8px 12px; border-left: 3px solid var(--amber); background: var(--raised); border-radius: 0 8px 8px 0; font-size: var(--fs-body); line-height: 1.45; white-space: pre-wrap; }
@@ -914,12 +893,6 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 .labels-top.is-editing { background: rgba(255, 255, 255, .025); }
 
 
-
-
-
-
-
-
 /* a paper sent in a message thread: the Public library's paper box */
 .msg-card { display: flex; flex-direction: column; align-items: flex-start; width: 88%; margin: 4px 0; }
 .msg-card.is-mine { align-self: flex-end; align-items: flex-end; }
@@ -929,8 +902,6 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 /* editing tags: a smaller Done */
 
 .pick-share .icon, .pick-delete .icon { flex: none; }
-
-
 
 
 /* the note editor */
@@ -1003,8 +974,6 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 .org-tool.is-frozen, .org-tool:disabled { opacity: .35; }
 
 
-
-
 .org-changes-head { display: flex; align-items: center; justify-content: space-between; }
 .org-tick-all { font-size: var(--fs-s); }
 
@@ -1036,8 +1005,6 @@ html[data-theme="day"] .toast-action { color: var(--amber); }
 /* Add tags / Add note: the height of the PDF button */
 .pcard-tags > .ltag-add, .pcard-corner > .ltag-add { box-sizing: border-box; height: 20px; line-height: 18px; padding-top: 0; padding-bottom: 0; }
 /* Label with AI in the tag picker */
-
-
 
 
 /* the wand tile: the icon alone */
@@ -1198,27 +1165,17 @@ p.kw-or { margin: 4px 0; }
 .read-all-row { flex-direction: row; width: auto; gap: 10px; font-size: var(--fs-body); color: var(--text-1); margin: 6px 0 10px; padding: 0; }
 .read-kw [hidden] { display: none; }
 /* the filter panel slides open and shut */
-.labels-top.filter-panel { display: grid; grid-template-rows: 0fr; max-height: none; overflow: hidden; padding-top: 0; padding-bottom: 0;
-  border-bottom-color: transparent; transition: grid-template-rows .28s ease, padding .28s ease, border-color .28s ease; }
-.labels-top.filter-panel.is-open { grid-template-rows: 1fr; padding-top: 2px; padding-bottom: 10px; border-bottom-color: var(--line); }
 .filter-panel .labels-inner { min-height: 0; overflow: hidden; }
 .filter-panel.is-open .labels-inner { overflow-y: auto; }
 /* open, the filters take a third of the height and the papers two thirds; shut, the papers all of it */
-.view.has-filter-open > .labels-top.filter-panel { flex: 1 1 0; min-height: 0; max-height: none; }
-.view.has-filter-open > .view-body { flex: 2 1 0; min-height: 0; }
+
+
 /* tablets and desktops: the chips stop at 180 px (scrolling inside), so the papers get the rest of a tall screen */
-@media (min-width: 700px) {
-  .view.has-filter-open > .labels-top.filter-panel { flex: 0 1 auto; max-height: 180px; }
-  .view.has-filter-open > .view-body { flex: 1 1 0; }
-}
-@media (prefers-reduced-motion: reduce) { .labels-top.filter-panel { transition: none; } }
+
 .pv-more { color: var(--text-3); }
 .oa-steps { margin: 0 0 14px 20px; padding: 0; color: var(--text-2); font-size: var(--fs-body); line-height: 1.5; }
 .oa-status .is-warn { color: #e0a96f; }
 /* Personal library: an open paper folds the tags away */
-.view-folders .labels-top { transition: max-height .26s ease, padding .26s ease, opacity .2s ease, border-color .26s ease; }
-.view-folders.has-open .labels-top { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; overflow: hidden; border-bottom-color: transparent; }
-@media (prefers-reduced-motion: reduce) { .view-folders .labels-top { transition: none; } }
 /* the PDF button as a progress bar while its PDF is fetched */
 .pcard-pdf.is-busy { position: relative; overflow: hidden; min-width: 84px; justify-content: center; }
 .pcard-pdf.is-busy .pdf-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 34%; background: rgba(120, 160, 230, .35); animation: pdf-seek 1.3s ease-in-out infinite alternate; }
@@ -1420,15 +1377,9 @@ html[data-theme="day"] .pcard-copied { color: #1a7f45; }
    (broken where each word is); the knob, a grey pill, slides along and takes in the word it is on */
 
 
-
-
-
-
 /* the range itself is invisible on top: it takes the drags and taps */
 
 
-
-@media (prefers-reduced-motion: reduce) {  }
 .shelf-box { --c: #888; margin: 12px 10px 4px; padding: 0 0 6px; border: 2px solid var(--c); border-radius: 12px;
   background: color-mix(in srgb, var(--c) 7%, transparent); }
 .shelf-box.is-uncategorised { border-style: dashed; }
@@ -1495,9 +1446,7 @@ button.badge-preprint.is-link { background: color-mix(in srgb, #9B8CFF 16%, tran
 .ribbon .ribbon-menu, .ribbon .icon-btn { width: 40px; height: 40px; }
 
 /* the filters: little room between the chips, the time strip and the papers */
-.labels-top.filter-panel.is-open { padding-bottom: 4px; }
 .filter-panel .filter-head.is-toggle { padding: 2px 2px 2px; }
-.kw-page { max-height: calc((100vh - 150px) / 3 - 40px); max-height: calc((100dvh - 150px) / 3 - 40px); min-height: 44px; }
 /* no line at the side of the topic pages */
 .kw-page { padding-left: 10px; }
 .kw-page.kw-page1 { flex-basis: calc(100% - 10px); padding-right: 8px; }
@@ -1510,23 +1459,10 @@ button.badge-preprint.is-link { background: color-mix(in srgb, #9B8CFF 16%, tran
 /* the Notify and Global keywords ticks of what you read: just a tick and its word, no rounded box around them */
 .logic-tick, .logic-tick.is-on { border: 0; border-radius: 0; background: none; padding-left: 0; padding-right: 6px; }
 /* open, the filters take only what their chips need (at most a third of the height), the papers the rest */
-.view.has-filter-open > .labels-top.filter-panel { flex: 0 1 auto; max-height: 34vh; }
-.view.has-filter-open > .view-body { flex: 1 1 0; }
-
 
 
 /* where the chips meet the papers: a faint line with a round arrow button in the middle (no filter icon on top) */
-.labels-top.filter-panel, .labels-top.filter-panel.is-open { border-bottom-color: transparent; }
-.fold-handle { flex: none; display: flex; align-items: center; gap: 8px; height: 20px; padding: 0 12px; }
-.fold-handle[hidden] { display: none; }
-.fold-line { flex: 1; height: 1px; background: var(--line); }
-.fold-btn { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 20px; padding: 0; border: 1px solid var(--line);
-  border-radius: 10px; background: var(--surface); color: var(--text-3); cursor: pointer; transition: color .2s, border-color .2s; }
-.fold-btn .icon { transition: transform .28s ease; }
-.fold-handle.is-open .fold-btn .icon { transform: rotate(180deg); }
-.fold-btn:active { background: var(--raised); }
-.fold-handle.has-filter .fold-btn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 60%, transparent); }
-@media (prefers-reduced-motion: reduce) { .fold-btn .icon { transition: none; } }
+
 
 /* Personal library shelves: folded by default; the arrow on the right opens and folds the box with its papers */
 .shelf-box { padding-bottom: 0; }
@@ -1576,7 +1512,7 @@ html[data-theme="day"] .lib-top .label-chip.is-on, html[data-theme="day"] .feed-
 .shelf-box.is-uncategorised .shelf-name { color: var(--text-2); }
 
 /* the fold handle carries the name of the filter page shown (it decides the shelves) */
-.fold-btn { width: auto; min-width: 40px; gap: 4px; padding: 0 8px 0 10px; }
+
 .fold-label { font-size: var(--fs-xs); line-height: 14px; color: var(--text-2); }
 .fold-label[hidden] { display: none; }
 
@@ -1629,17 +1565,13 @@ html[data-theme="day"] .pcard { border-color: #c4c7d2; }
 .view-folders > .view-body, .view-feed > .view-body { margin-top: 6px; }
 
 /* the library button on the fold handle's line (the topic button stays in the middle) */
-.fold-handle { position: relative; }
-.star-pick { position: absolute; left: 12px; top: 0; height: 20px; padding: 0 7px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
-  color: var(--text-3); font-size: var(--fs-xs); line-height: 18px; letter-spacing: -1px; cursor: pointer; z-index: 1; }
+
+
 /* the stars button on the Personal library's split bar (all papers, then only one, two or three stars) */
 /* (on the thick line, as the grip: its middle on the line; see the grip's rule at the end) */
-.star-pick .star-dot.is-on { color: var(--amber); }
-.star-pick.is-on { border-color: color-mix(in srgb, var(--amber) 60%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--bg)); }
-.star-pick .star-dot { flex: none; width: 11px; text-align: center; }
-.star-pick .star-all { flex: none; margin-left: 5px; font-weight: 500; letter-spacing: .02em; color: var(--text-2); }
-.star-pick.is-on .star-all { color: var(--text-3); opacity: .55; }
-.is-visit .star-pick { display: none; }   /* their stars are not shared: nothing to filter by */
+
+
+   /* their stars are not shared: nothing to filter by */
 /* a Public library paper swiped right: three stars, lit as each mark is passed */
 .swipe-stars { display: inline-flex; flex-direction: column; align-items: center; gap: 0; font-size: var(--fs-xl); line-height: 20px; color: var(--amber); }
 .swipe-stars:empty { display: none; }
@@ -1714,9 +1646,6 @@ html[data-theme="day"] .pcard { border-color: #c4c7d2; }
 .logic-head > .logic-name { flex: 1; min-width: 0; padding-left: 10px; }
 
 
-
-
-
 .logic-ticks { grid-template-columns: max-content minmax(0, 1fr); }
 .logic-ticks.is-keys { grid-template-columns: minmax(0, 1fr); }
 .logic-switch { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 30px; padding: 0; background: none; border: 0; color: var(--text-2); font: inherit; font-size: var(--fs-s); cursor: pointer; justify-self: start; }
@@ -1754,8 +1683,6 @@ html[data-theme="day"] .pcard { border-color: #c4c7d2; }
 
 .logic-head > .logic-fresh { display: block; }
 .logic-head > .logic-name { margin-right: 0; white-space: pre-wrap; }
-
-
 
 
 /* the name is the notify switch: white when off, bright yellow with "(bell) Notify me" when on */
@@ -2182,7 +2109,6 @@ html[data-theme="day"] .year-chip { --on: #55555c; }
 
 /* the strip of topic pages: its height eases to the page's own once a swipe has settled */
 .kw-pages { transition: height .18s ease; will-change: scroll-position; }
-@media (prefers-reduced-motion: reduce) { .kw-pages { transition: none; } }
 /* Personal library: the pen to edit a paper always there (not only while choosing); its Share button, swiped right */
 .view-folders .pick-tools { display: contents; }
 
@@ -2201,8 +2127,6 @@ html[data-theme="day"] .year-chip { --on: #55555c; }
 /* the topics: one page at a time, chosen with the slider (no swiping); the new page's chips come in from a little above */
 .kw-pages { transition: none; }
 /* the separator: the topic slider, then one wide arrow under it (the whole width), then (topics open) a thick line */
-
-
 
 
 .view-feed .filter-head.kw-head, .view-feed .filter-panel .filter-head.kw-head { top: 10.5px; }
@@ -2279,15 +2203,6 @@ html[data-theme="day"] .rg-ring { stroke: #1e8e3e; }
 .rg-rescan { display: block; margin: 8px 0 0 auto; height: 30px; padding: 0 12px; font-size: var(--fs-m); }
 /* the fold grip under the sliders: dragged (not tapped) to open or fold the chips; two bars say it is to be dragged */
 
-.fold-grip { display: inline-flex; flex-direction: column; gap: 3px; transition: transform .15s ease; }
-.fold-grip-bar { display: block; width: 17px; height: 3px; border-radius: 2px; background: var(--text-3); }
-.fold-btn.is-pulling .fold-grip { transition: none; }
-.fold-btn.is-pulling .fold-grip-bar { background: var(--text); }
-
-.fold-handle.has-filter .fold-grip-bar { background: var(--amber); }
-.fold-btn.is-nudge .fold-grip { animation: grip-nudge .45s ease; }
-@keyframes grip-nudge { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(4px); } 60% { transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { .fold-btn.is-nudge .fold-grip { animation: none; } }
 
 /* All / None for every keyword or Concept: a plain yellow word, no border, no button look */
 .kw-all, .kw-all.is-on { display: inline; min-height: 0; height: auto; padding: 2px 4px; margin: 0; border: none !important; outline: none !important; background: none !important;
@@ -2306,7 +2221,6 @@ html[data-theme="day"] .rg-ring { stroke: #1e8e3e; }
 
 /* the chip windows: always the same height when open, whichever topic and however few chips, so the split under them
    never moves; the cross in the same place on every topic, and it does not slide in with a topic's chips */
-.kw-pages { height: calc((100vh - 150px) / 3 - 40px) !important; height: calc((100dvh - 150px) / 3 - 40px) !important; min-height: 44px; align-items: stretch !important; }
 .kw-page { height: 100%; max-height: none !important; }
 .kw-page1 { flex-basis: 100% !important; padding-right: 0 !important; }
 
@@ -2504,9 +2418,8 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 /* a Concept the AI chose: a border of its own (the AI's green) */
 .label-chip.concept-chip.is-ai { box-shadow: none; border: 2px solid #3fa45b !important; }
 /* the grip tapped twice: how it works, in one line just above it */
-.fold-handle { position: relative; }
-.fold-hint { position: absolute; left: 50%; bottom: calc(100% - 2px); transform: translateX(-50%); white-space: nowrap; z-index: 5;
-  padding: 3px 10px; border-radius: 10px; background: var(--raised); color: var(--text); font-size: var(--fs-xs); box-shadow: var(--lift); pointer-events: none; }
+
+
 /* help lines hidden for now (README, Hidden messages) */
 .help-note { display: none !important; }
 .pick-bar .pick-join[hidden] { display: none; }
@@ -2570,15 +2483,11 @@ html[data-theme="day"] .swipe-low-word { color: var(--danger); }
 .filter-all { padding: 2px 4px; border: 0; background: transparent; color: var(--text-2, var(--text)); opacity: .8; font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; }
 .filter-all:active { opacity: .5; }
 /* the chips use the whole width (small margins); All / None is on the split line */
-.labels-top.filter-panel { padding-left: 4px; padding-right: 4px; }
 .kw-page, .kw-page.kw-page1, .filter-secs .kw-page { flex-basis: 100%; padding-left: 4px; padding-right: 4px; }
 .kw-page .filter-body { padding-left: 0; padding-right: 0; }
 .filter-head.kw-head.has-all + .filter-body { padding-right: 0; }
 /* the toggle of the chip window: small, on the middle of the thick line (a tap opens or folds) */
 
-
-
-.fold-grip { flex-direction: row; gap: 0; }
 
 /* ------------------------------------------------------------------ review, December 2026: settings in groups, the
    search screen on one grid, and the loose ends of spacing. Rows of text start 20px from the edge and boxes 16px, as
@@ -2788,8 +2697,7 @@ html[data-theme="day"] .kw-tree .tree-drop { box-sizing: border-box; width: min(
 .profile-scan { margin: 10px auto 2px; display: inline-flex; align-items: center; gap: 6px; }
 /* ---- Simple or Advanced (body.is-simple: the Simple version). What Advanced adds is put away, never deleted:
    the chips and timeline over both libraries, their view buttons, a paper's keywords */
-.is-simple .view-folders > .labels-top, .is-simple .view-folders > .fold-handle,
-.is-simple .view-feed > .labels-top, .is-simple .view-feed > .fold-handle,
+.is-simple .drawer, .is-simple .drawer-btn, .is-simple .filter-tokens,
 .is-simple .feed-boxes, .is-simple .ribbon .feed-net-btn { display: none !important; }
 .is-simple .view-folders .pcard-tags > .ltag { display: none; }
 /* its link and pen on the citation's row (see placeCorner), as high as that row (the pen's box may stand out of it) */
@@ -2990,25 +2898,16 @@ html[data-theme="day"] .pv-sup { color: #b0730c; }
 /* ---- the split bar: three places (folded up, the middle, all the way down) */
 /* the chip window: a third of the tallest the screen has been this way round (views.js sets --chips-h), so the
    keyboard coming and going does not move the split */
-.kw-pages { height: var(--chips-h, calc((100dvh - 150px) / 3 - 40px)) !important; }
 /* all the way down: the chips alone, down to the bar */
-.view.split-full > .view-body, .view.split-full > .pull-refresh { display: none !important; }
-.view.split-full > .labels-top.filter-panel { flex: 1 1 auto !important; min-height: 0; max-height: none !important; display: flex; flex-direction: column; }
-.view.split-full .labels-inner, .view.split-full .labels-inner > .label-cloud:not(.year-row), .view.split-full .feed-filters, .view.split-full .filter-secs { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
-.view.split-full .labels-inner > :not(.label-cloud):not(.feed-filters), .view.split-full .labels-inner > .year-row { flex: none; }
-.view.split-full .kw-pages { height: auto !important; flex: 1 1 auto; min-height: 0; }
-.view.split-full .kw-page { height: auto; }
-.view.split-full .fold-btn .icon { transform: rotate(180deg); }
+
+
 /* all the way up or down: its button bright yellow */
-.fold-handle .fold-btn.is-edge { background: #ffd60a !important; border-color: #ffd60a !important; color: #111 !important; }
+
 /* the topic (Keywords, Journals, Authors): a button beside the search box, tapped through in turn */
-.topic-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; color: var(--amber); }
-.topic-btn .topic-word { display: none; font-size: var(--fs-s); font-weight: 600; }
-body.is-wide .chipcol .topic-btn { width: auto; padding: 0 10px; }
-body.is-wide .chipcol .topic-btn .topic-word { display: inline; }
-body.is-simple .topic-btn { display: none !important; }
+
+
 /* all the way down: the split bar stays at the bottom, its yellow button clear of the tabs */
-.view-feed.is-net .topic-btn { display: none !important; }
+
 /* a tree takes its own row: the other chips below it, not beside it */
 .label-cloud > .chip-tree-box.is-on-tree { flex: 0 0 100%; margin-right: 0; }
 /* ORCID beside an author: the same green iD, small and raised like a superscript */
@@ -3154,15 +3053,10 @@ body.is-simple .chip-logic-btn { display: none; }
 /* out of edit mode: tall enough for its two buttons with the same room below as above */
 .concept-window:not(.is-editing) { min-height: 84px !important; }
 
-.chipcol .split-knob, body.is-simple .split-knob { display: none !important; }
+
 /* put anywhere: the chips take the height the knob left them, the papers the rest */
-.view.split-free > .labels-top.filter-panel { flex: 0 1 var(--split-px) !important; min-height: 0; max-height: none !important; display: flex; flex-direction: column; }
-.view.split-free .labels-inner, .view.split-free .labels-inner > .label-cloud:not(.year-row), .view.split-free .feed-filters, .view.split-free .filter-secs { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
-.view.split-free .labels-inner > :not(.label-cloud):not(.feed-filters), .view.split-free .labels-inner > .year-row { flex: none; }
-.view.split-free .kw-pages { height: auto !important; flex: 1 1 auto; min-height: 0; }
-.view.split-free .kw-page { height: auto; }
-.view.split-free > .view-body { flex: 1 1 0; min-height: 0; }
-.view.is-split-drag .labels-top.filter-panel, .view.is-split-drag .kw-pages { transition: none !important; }
+
+
 /* the split line: plain to see whether open, folded or all the way down */
 /* folded up: the topic slider away, the time slider stays */
 
@@ -3194,12 +3088,6 @@ body.is-simple .chip-logic-btn { display: none; }
 
 /* ---- the split: a slim grip at each end of the time slider's row (either thumb), dragged to put the split anywhere;
    a tap does nothing. Faint a few seconds after it was last touched. The stars in the middle of the line. */
-
-
-.split-knob-grip { display: grid; grid-template-columns: 3px 3px; gap: 3px 4px; }
-.split-knob-grip span { display: block; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
-
-
 
 
 /* an open paper: its dots (and their window) stay at the header's foot, not under the abstract */
@@ -3388,14 +3276,9 @@ html[data-theme="day"] { --concept-ink: #111217; --kw-ink: #4a4d59; }
 /* ================================================================ the chips' two sliders stand beside them: how recent at
    the left, the topic (its words turned) at the right. They come and go with the chips; their height is their own
    (--rails, measured): the split, dragged up, goes over them. */
-.labels-top.filter-panel { position: relative; }
-.labels-top.filter-panel.is-open { min-height: min(var(--rails, 216px), calc(100% - 100px)) !important; padding: 0 8px 0 50px !important; }
-.view.split-free > .labels-top.filter-panel.is-open { min-height: 0 !important; }
-.view-feed.is-net .labels-top.filter-panel.is-open { padding-right: 8px !important; }
-.view.split-free > .labels-top.filter-panel.is-open { flex-shrink: 1 !important; }
-.lib-span { position: absolute; top: 5px; height: calc(var(--rails, 216px) - 10px); touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+
+
 .lib-span.is-left { left: 5px; width: 42px; }
-.labels-top.filter-panel:not(.is-open) > .lib-span { display: none; }
 .lib-span-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: color-mix(in srgb, var(--text-3) 26%, transparent); pointer-events: none; }
 .lib-span-ticks { position: absolute; left: 0; right: 0; top: 9px; bottom: 9px; }
 .lib-span-tick { position: absolute; left: 50%; padding: 1px 0; border: 0; background: var(--bg); color: var(--text-3); font: inherit; font-size: var(--fs-xs); line-height: 16px; white-space: nowrap; cursor: pointer; }
@@ -3410,18 +3293,7 @@ html[data-theme="day"] .lib-span-knob { background: #4a4d59; color: #ffffff; }
 @media (prefers-reduced-motion: reduce) { .lib-span-knob { transition: none; } }
 
 /* the split: a line from side to side right where the chips are cut off; under it a grip at each end, the buttons in the middle */
-.fold-handle.has-topics { position: relative; z-index: 3; flex: none; display: flex; gap: 0; height: 27px; margin: 0; padding: 0; border: 0; overflow: visible; }
-.fold-handle.has-topics[hidden] { display: none; }
-.fold-handle.has-topics::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--text-3); }
-.fold-handle .split-knob { position: absolute; top: -4px; right: 0; z-index: 4; width: 32px; height: 36px; padding: 0; margin: 0;
-  display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-2);
-  touch-action: none; cursor: ns-resize; -webkit-user-select: none; user-select: none; transition: opacity .6s ease, color .15s ease; }
-.fold-handle .split-knob.is-left { right: auto; left: 0; }
-.fold-handle .split-knob.is-faint { opacity: .6; }
-.fold-handle .split-knob:hover, .fold-handle .split-knob.is-dragging { opacity: 1; color: var(--text); }
-.fold-handle .split-knob.is-dragging { cursor: grabbing; }
-.chipcol .split-knob, body.is-simple .split-knob { display: none !important; }
-.chipcol .fold-handle.has-topics::before { top: auto; bottom: 0; background: var(--line); }
+
 
 /* ================================================================ a chip's colour: how many of this library's papers have
    it, viridis, from dark purple (few) to yellow (many), with the ink that reads on it; views.js sets them. On: an amber edge,
@@ -3433,33 +3305,26 @@ body.cw-open .label-chip[style*="--heat"]:not(.is-linked):not(#_) { background: 
 
 /* the split line never leaves the screen: whatever the chips' height, room is kept for it under them; at the bottom it is
    held to the foot of the screen */
-.view.has-filter-open > .labels-top.filter-panel.is-open { max-height: calc(100% - 76px) !important; }
-.view.split-full > .labels-top.filter-panel.is-open { margin-bottom: 33px; }
-.view.split-full > .fold-handle.has-topics { position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; }
+
 
 /* on the line, in its middle: papers by their stars, and how they are shown */
-.split-alls { position: relative; flex: none; align-self: flex-start; margin-top: 4px; z-index: 3; display: flex; gap: 8px; padding: 0 3px; background: var(--bg); }
-.split-alls:not(:has(> :not([hidden]))) { display: none; }
-.split-alls > .star-pick { position: relative; left: auto; top: auto; bottom: auto; transform: none; flex: none; display: flex; align-items: center; justify-content: center; letter-spacing: 0; box-sizing: border-box; width: 72px; height: 20px; margin: 0; padding: 0;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text-2); font-size: var(--fs-xs); font-weight: 500; line-height: 18px; white-space: nowrap; cursor: pointer; }
-.split-alls > .feed-boxes { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 72px; height: 20px; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text-2); }
-.split-alls > .feed-boxes .icon { width: 16px; height: 16px; }
+
+
 /* (a finger needs more than 20px: the room around counts too, clear of the search box above) */
-.split-alls > button::after { content: ''; position: absolute; left: -3px; right: -3px; top: -3px; bottom: -10px; }
+
 .filter-head.kw-head.has-all { display: none !important; }
 
 /* the whole line is dots up to the buttons, all of it the grip, wherever the split is */
-.fold-handle.has-topics { touch-action: none; cursor: ns-resize; }
+
 /* (whole dots only, from the edge to the buttons, as many on either side) */
-.split-dots { flex: 1 1 0; min-width: 0; align-self: flex-start; height: 18px; margin-top: 5px; background: radial-gradient(circle, var(--text-2) 1.4px, transparent 1.9px) center / 7px 6px; background-repeat: round; opacity: .6; pointer-events: none; }
-.fold-handle.has-topics > .split-dots:first-of-type { margin-left: 11px; }
-.fold-handle.has-topics > .split-alls + .split-dots { margin-right: 11px; }
-.view > .fold-handle.has-topics.is-snapped:not(.is-full)::before { display: none; }   /* at the top no chips are cut off */
-.chipcol .fold-handle.has-topics { cursor: default; }
-.chipcol .split-dots { visibility: hidden; }
-.fold-handle.has-topics .split-knob-grip { visibility: hidden; }
+
+
+
+   /* at the top no chips are cut off */
+
+
+
 /* every chip on, or all off: beside the search */
-.ribbon .chip-all:disabled { opacity: .35; }
 body.is-simple .chip-all { display: none; }
 
 /* an open paper: a see-through square in its corner closes it; it stays there on the screen as the paper scrolls */
@@ -3481,13 +3346,7 @@ body.is-simple .chip-all { display: none; }
 .tree-level-name { padding: 0 2px; line-height: var(--tree-h); color: var(--text-3); }
 
 /* the split moving: the chips lie still at full height, the line and the papers slide over them (views: foldHandle, lift) */
-.view.is-riding { overflow: hidden; }
-.view.is-riding > .labels-top.filter-panel.is-open:not(#_) { position: absolute; left: 0; right: 0; top: var(--ride-top); height: var(--ride-max); min-height: 0 !important; max-height: none !important; margin: 0; }
-.view.is-riding > .fold-handle.has-topics, .view.is-riding > .view-body, .view.is-riding > .pull-refresh { position: absolute; left: 0; right: 0; bottom: auto; margin: 0; background: var(--bg); will-change: transform; }
-.view.is-riding > .fold-handle.has-topics { top: var(--ride-top); z-index: 5; }
-.view.is-riding > .pull-refresh { top: var(--ride-strip); z-index: 4; }
-.view.is-riding > .view-body { top: var(--ride-body); height: calc(100% - var(--ride-body)); padding-bottom: 100vh; box-sizing: border-box; box-shadow: 0 -8px 0 var(--bg); z-index: 4; }
-.view.is-landing > .fold-handle.has-topics, .view.is-landing > .view-body, .view.is-landing > .pull-refresh { transition: transform .22s cubic-bezier(.2, .7, .3, 1); }
+
 
 /* the button that finds or opens a paper's preprint, in its three-dot window: a box as the others, purple, its icon and
    word as the PDF's. A bar runs in it while it looks; full purple: found; struck through and grey: none */
@@ -3504,13 +3363,7 @@ html[data-theme="day"] .pcard-toolwin .pcard-pre.is-have { background: #6A58D6; 
 @media (prefers-reduced-motion: reduce) { .pcard-pre .pdf-bar { animation: none; width: 100%; opacity: .5; } }
 
 /* the topics (Keywords, Journals, Authors): the chips are swiped to the left or the right; a dot for each says which shows */
-.lib-pager { display: flex; justify-content: center; flex: none; height: 13px; margin: 0; }
-.topic-dot { position: relative; flex: none; width: 18px; height: 13px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
-.topic-dot::before { content: ''; position: absolute; left: 6px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); opacity: .45; transition: opacity .15s ease, background .15s ease; }
-.topic-dot::after { content: ''; position: absolute; left: 0; right: 0; top: -6px; bottom: -4px; }
-.topic-dot.is-on::before { background: var(--text); opacity: 1; }
-.topic-dot:hover::before { opacity: 1; }
-.view-feed.is-net .lib-pager { display: none; }
+
 
 /* the Tree's first lines (Concept, keyword, alias): far apart, each easily tapped */
 .kw-tree .tree-line.is-level { --tree-h: 40px; align-items: center; }
@@ -3585,3 +3438,73 @@ html[data-theme="day"] .askp-n { color: #8A5A00; }
   .pick-bar .btn { min-width: 44px; padding-left: 8px; padding-right: 8px; }
   .pick-bar .btn > .icon { margin-right: 0; }
 }
+
+/* ================================================================ a library's filters: a drawer from the left over the papers,
+   opened by the button at the left end of the top bar; docked in the left column on a wide screen (web.css). The papers
+   have the screen to themselves; what is on shows in one row under the search. */
+.ribbon .drawer-btn { position: relative; flex: none; margin-right: 2px; color: var(--text-2); }
+.ribbon .drawer-btn.is-on { color: var(--text); }
+.drawer-btn[hidden] { display: none; }
+.drawer-count { position: absolute; top: 3px; right: 1px; min-width: 15px; height: 15px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--amber); color: #111;
+  font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+.drawer-count[hidden] { display: none; }
+.drawer { position: fixed; inset: 0; z-index: 40; overflow: hidden; visibility: hidden; transition: visibility 0s .24s; }
+.drawer.is-on { visibility: visible; transition: none; }
+.drawer-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); opacity: 0; transition: opacity .24s ease; touch-action: none; }
+.drawer.is-on > .drawer-scrim { opacity: 1; }
+.drawer-panel { display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; min-height: 0; background: var(--bg); color: var(--text); }
+.drawer > .drawer-panel { position: absolute; left: 0; top: 0; bottom: 0; width: min(88%, 400px); border-right: 1px solid var(--line); transform: translate3d(-100%, 0, 0);
+  transition: transform .24s cubic-bezier(.2, .7, .3, 1); padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0); }
+.drawer.is-on > .drawer-panel { transform: none; box-shadow: 8px 0 32px rgba(0, 0, 0, .35); }
+.drawer.is-dragged > .drawer-panel, .drawer.is-dragged > .drawer-scrim { transition: none; }
+@media (prefers-reduced-motion: reduce) { .drawer, .drawer > .drawer-panel, .drawer-scrim { transition: none !important; } }
+/* its parts: the search, the topics and the tools, the chips (the only part that scrolls), the foot */
+.drawer-panel > .drawer-find { flex: none; padding-right: 12px; }
+.drawer-bar { flex: none; display: flex; align-items: stretch; height: 40px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--line); }
+.drawer-tabs { flex: 1 1 auto; display: flex; min-width: 0; }
+.topic-tab { position: relative; flex: none; padding: 0 9px; color: var(--text-3); font-size: var(--fs-s); font-weight: 500; white-space: nowrap; }
+.topic-tab:hover { color: var(--text); }
+.topic-tab.is-on { color: var(--text); }
+.topic-tab.is-on::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: -1px; height: 2px; background: var(--amber); }
+.topic-tab:focus-visible { outline: 2px solid var(--text-2); outline-offset: -3px; border-radius: 6px; }
+.drawer-tools { flex: none; display: flex; align-items: center; }
+.drawer-tools .icon-btn { width: 36px; height: 36px; }
+.drawer-tools .icon-btn:disabled { opacity: .35; }
+.drawer-panel.is-net .topic-tab, .drawer-panel.is-net .chip-logic-btn, .drawer-panel.is-net .chip-all { visibility: hidden; }
+.drawer-panel > .labels-top.filter-panel { position: relative; flex: 1 1 auto; min-height: 0; max-height: none; display: flex; flex-direction: column; overflow: hidden; padding: 8px 6px 0 52px; border: 0; }
+.drawer-panel.is-net > .labels-top.filter-panel { padding-right: 8px; }
+.drawer-panel .labels-inner, .drawer-panel .labels-inner > .label-cloud:not(.year-row), .drawer-panel .feed-filters, .drawer-panel .filter-secs { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.drawer-panel .labels-inner > :not(.label-cloud):not(.feed-filters), .drawer-panel .labels-inner > .year-row { flex: none; }
+.drawer-panel .labels-inner > .label-cloud { gap: 0; }
+.drawer-panel .kw-pages { height: auto; flex: 1 1 auto; min-height: 0; }
+.drawer-panel .kw-page { height: auto; max-height: none; }
+.drawer-panel .kw-page > .filter-sec { flex: 1 1 auto; }
+.drawer-panel .kw-page .filter-sec > .filter-body, .drawer-panel .kw-page .filter-sec > .label-cloud { padding-bottom: 14px; }
+/* how recent, beside the chips: as tall as it needs, not as the screen is */
+.lib-span { position: absolute; top: 8px; height: min(300px, calc(100% - 16px)); touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.drawer-foot { flex: none; display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 0 12px 0 6px; border-top: 1px solid var(--line); touch-action: pan-y; }
+.star-pick { display: inline-flex; align-items: center; height: 36px; padding: 0 8px; color: var(--text-3); font-size: var(--fs-m); white-space: nowrap; }
+.star-pick .star-dot { flex: none; width: 15px; text-align: center; }
+.star-pick .star-dot.is-on { color: var(--amber); }
+.star-pick .star-all { flex: none; margin-left: 6px; font-size: var(--fs-s); font-weight: 500; color: var(--text); }
+.star-pick.is-on .star-all { color: var(--text-3); opacity: .55; }
+.is-visit .star-pick { display: none; }   /* their stars are not shared: nothing to filter by */
+.drawer-clear { height: 36px; margin-left: auto; padding: 0 10px; color: var(--text-2); font-size: var(--fs-s); font-weight: 500; }
+.drawer-clear:disabled { opacity: .35; }
+.drawer-show { height: 34px; padding: 0 14px; border-radius: 8px; background: var(--raised); color: var(--text); font-size: var(--fs-s); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.drawer-show:active { opacity: .7; }
+/* the edge it is drawn back by */
+.drawer-grip { position: absolute; top: 0; bottom: 0; right: -18px; width: 18px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: ew-resize; }
+.drawer-grip span { width: 4px; height: 44px; border-radius: 2px; background: rgba(255, 255, 255, .55); }
+/* what is on: one row, each with its own cross; longer than the screen: swiped sideways */
+.filter-tokens { flex: none; display: flex; align-items: center; gap: 6px; padding: 2px 16px 6px; overflow-x: auto; scrollbar-width: none; }
+.filter-tokens::-webkit-scrollbar { display: none; }
+.filter-tokens[hidden], .filter-tokens.is-away { display: none; }
+.filter-token { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; max-width: 220px; padding: 0 8px 0 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 6px; background: var(--raised);
+  color: var(--text); font-size: var(--fs-s); line-height: 24px; }
+.filter-token-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-token .icon { flex: none; color: var(--text-3); }
+.filter-token.is-clear { border-color: transparent; background: none; padding: 0 6px; color: var(--text-2); font-weight: 500; }
+.drawer-panel .words-concepts { padding-top: 0 !important; margin-top: 0 !important; }
+/* the first box of papers right under the search */
+.view-folders .boxes-host:first-child > .shelf-box:first-child, .view-feed .boxes-host:first-child > .shelf-box:first-child { margin-top: 0; }

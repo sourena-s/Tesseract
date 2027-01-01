@@ -6,9 +6,10 @@
   // the top one instead of leaving Tesseract. Closing one inside the page takes its step back out of the history.
   var hist = { on: false, skip: 0, owed: 0, timer: null, popping: false };
   var TAB_HASH = { folders: 'private', feed: 'public', library: 'search', network: 'network' };
+  function depthNow() { return stack.length + D.overlayCount() + (openDrawer ? 1 : 0); }   // (the filters' drawer is a step too)
   function historyStep() {
     if (!hist.on || hist.popping) return;
-    try { root.history.pushState({ tesseract: stack.length + D.overlayCount() }, ''); } catch (e) { /* not allowed */ }
+    try { root.history.pushState({ tesseract: depthNow() }, ''); } catch (e) { /* not allowed */ }
   }
   function historyOwe() {
     if (!hist.on || hist.popping) return;
@@ -32,7 +33,7 @@
     try { root.history.replaceState({ tesseract: 0 }, ''); } catch (e) { /* not allowed */ }
     root.addEventListener('popstate', guard(function (e) {
       if (hist.skip) { hist.skip--; return; }
-      var before = stack.length + D.overlayCount();
+      var before = depthNow();
       // Forward (or a step whose screen is gone): nothing to close
       var depth = e.state && typeof e.state.tesseract === 'number' ? e.state.tesseract : 0;
       if (depth >= before) return;
@@ -43,7 +44,7 @@
         else handled = back();
       } finally { hist.popping = false; }
       // handled without closing anything (choosing ended, or back to the Personal library): keep a step to come back to
-      if (handled && stack.length + D.overlayCount() === before) historyStep();
+      if (handled && depthNow() === before) historyStep();
     }));
     // the app opens on the Personal library (the #tab the address keeps is not followed at start), unless the link asks
     // for a tab with ?open= (private, public, search, network), as a tap on a new-papers notification does
@@ -61,7 +62,7 @@
       if (e.key === 'Escape') {
         if (D.hasOverlay()) return;
         if (typing) { t.blur(); return; }
-        if (pick || stack.length > 1) { e.preventDefault(); back(); }
+        if (pick || openDrawer || stack.length > 1) { e.preventDefault(); back(); }
         return;
       }
       if (typing || D.hasOverlay()) return;

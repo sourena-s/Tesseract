@@ -126,7 +126,7 @@ const CSL = JSON.stringify({ type: 'article-journal', title: 'Sleep and the brai
   ok(!(await isOn(1, 'Memory')) && await all3(), 'None: off again');
   ok(!(await page.isVisible('.view-folders .labels-clear')), 'no X beside the search');
 
-  ok(await page.$('.view-folders .fold-handle .star-pick'), 'the stars button on the split bar');
+  ok(await page.$('.view-folders .drawer-foot .star-pick'), 'the stars button at the foot of the filters');
 
   // one page filters at a time; swiped to another, its chips all show off; a chip tapped there drops the other filter
   await toPage(2);
